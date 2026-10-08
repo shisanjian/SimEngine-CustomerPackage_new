@@ -27,7 +27,7 @@
  * - simapi::ClockModeEvent（切换逻辑/墙钟推进）
 
  * - simapi::EchoAckEvent（含嵌套与常用容器示例）
- * - simapi::CreateModuleEvent / DeleteModuleEvent / ModuleOpResultEvent（见 ModuleEvents.h）
+ * - simapi::CreateModuleEvent / DeleteModuleEvent / InjectDataEvent / ModuleOpResultEvent（见 ModuleEvents.h）
 
  */
 

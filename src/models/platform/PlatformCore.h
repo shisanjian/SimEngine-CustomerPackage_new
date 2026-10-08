@@ -47,6 +47,27 @@ public:
     /** @brief 改地速（米/秒）。 */
     void setSpeedMps(double speedMps);
 
+    /** @brief 改纬度（度）。 */
+    void setLatitude(double latitude);
+    /** @brief 改经度（度）。 */
+    void setLongitude(double longitude);
+    /** @brief 改高度（米）。 */
+    void setAltitudeM(double altitudeM);
+
+    /**
+     * @brief 解析插件 injectData 的字段，写进本机运行时状态（不是 NED cPar）。
+     *
+     * 认识的键：
+     *   latitude / longitude / altitudeM  位置
+     *   headingDeg                       绝对航向（度）
+     *   headingDegDelta                  在当前航向上再转（度），例如 "30"
+     *   speedMps                         地速
+     *   alive                            "0"/"false" 摧毁
+     *   targetId / commandSuperior       字符串
+     * 不认识的键忽略。组件收到 inject 时默认也会调到这里。
+     */
+    void applyPluginData(const class EngineInjectMessage *msg);
+
     /**
      * @brief 标记存活。从 true→false 时取消移动定时并打日志。
      * @param alive false=被摧毁

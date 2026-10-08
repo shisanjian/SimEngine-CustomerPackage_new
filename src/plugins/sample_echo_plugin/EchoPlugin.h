@@ -107,6 +107,7 @@ private:
     /**
      * @brief 【示例】空网络停在时间 0 时，按 CombatScenario.ned 动态创建三架飞机，再 resume。
      * 必须在 startPaused(EmptyNetwork) 成功之后调用。
+     * resume 之后有 injectData 示例：给 commander 传 headingDegDelta / speedMps。
      */
     simfw::Result loadModelsThenRun();
 

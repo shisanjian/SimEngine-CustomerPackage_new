@@ -186,11 +186,59 @@ public:
     virtual double realtimeScale() const = 0;
 
     /**
-     * @brief 向指定 simple 模块注入自消息（仿真线程写入 FES）。
+     * @brief injectAt / injectData：外部插件给模型投递消息（成对，请一起看）。
+     *
+     * injectAt：只有消息名，没有字段。仿真线程 new 一条普通 cMessage，模型只能看 getName()。
+     * injectData：紧挨在下面。带字符串键值，仿真线程 new EngineInjectMessage。
+     * 带数据请用 injectData，不要用 injectAt。
+     *
+     * 两条都是入队，任意线程可调，下一帧由仿真线程 scheduleAt。simTimeSec 早于当前时刻则改到现在。
+     * 路径可以是 simple（EmptyNetwork.commander.core），也可以是平台外壳（EmptyNetwork.commander），
+     * 外壳会投到里面的 core。
+     *
+     * 外部插件示例（EchoPlugin 在 resume 之后也调了一次）：
+     * @code
+     * std::map<std::string, std::string> fields;
+     * fields["headingDegDelta"] = "30";   // 相对当前航向再转 30°
+     * fields["speedMps"] = "220";
+     * engine->injectData("EmptyNetwork.commander", "pluginSteer", fields,
+     *                    engine->simTimeSec());
+     * // 或发总线 InjectDataEvent，主题 simengine/inject_data，字段相同。
+     * @endcode
+     *
+     * 模型解析示例（PlatformCore::applyPluginData / 组件 onInjectData）：
+     * @code
+     * EngineInjectMessage *inj = dynamic_cast<EngineInjectMessage *>(msg);
+     * if (!inj) { ... }  // 不是插件数据
+     * double deg = 0.0;
+     * if (inj->fieldAsDouble("headingDegDelta", &deg)) {
+     *     setHeadingDeg(headingDeg_ + deg);
+     * }
+     * if (inj->hasField("targetId")) {
+     *     targetId_ = inj->field("targetId");
+     * }
+     * @endcode
+     *
+     * PlatformCore 已认识的键：latitude / longitude / altitudeM / headingDeg /
+     * headingDegDelta / speedMps / alive / targetId / commandSuperior。
+     * 其它模型覆盖 ComponentBase::onInjectData 自己读 fields()。这是改运行时状态，不是改 NED cPar。
+     *
      * @param simTimeSec 到达仿真时刻；若早于当前 simTime 则改到现在
      */
     virtual bool injectAt(const std::string &modulePath, const std::string &msgName,
                           double simTimeSec) = 0;
+
+    /**
+     * @brief 与 injectAt 成对：带字段的投递。声明紧挨 injectAt。
+     *
+     * @param modulePath 目标模块全路径；平台外壳会投到 core
+     * @param msgName    报文名字，日志/调试用，如 "pluginSteer"
+     * @param fields     模型解释的键值。数字也写成字符串，如 "30"、"39.90"
+     * @param simTimeSec 到达仿真时刻；早于当前时刻则改到现在
+     */
+    virtual bool injectData(const std::string &modulePath, const std::string &msgName,
+                            const std::map<std::string, std::string> &fields,
+                            double simTimeSec) = 0;
 
     /**
      * @brief 当前未来事件集中尚未执行的事件个数。
@@ -357,10 +405,11 @@ public:
     virtual bool waitUntilModulesLoaded(int timeoutMs) = 0;
 };
 
-/** @brief queryInterface 接口 ID（2.9：可停在时间 0 再动态加载模型）。 */
-static const char *kSimulationControlIid = "simengine.ISimulationControl/2.9";
+/** @brief queryInterface 接口 ID（2.10：运行中可向模型投递字段数据）。 */
+static const char *kSimulationControlIid = "simengine.ISimulationControl/2.10";
 
 /** @brief 旧 IID 仍然返回同一个接口指针。新方法加在虚表末尾。 */
+static const char *kSimulationControlIid29 = "simengine.ISimulationControl/2.9";
 static const char *kSimulationControlIid28 = "simengine.ISimulationControl/2.8";
 static const char *kSimulationControlIid27 = "simengine.ISimulationControl/2.7";
 static const char *kSimulationControlIid26 = "simengine.ISimulationControl/2.6";

@@ -17,6 +17,7 @@
 
 #include "adapter/EngineClockSchedulers.h"
 #include "adapter/ModuleRuntime.h"
+#include "platform/EngineInjectMessage.h"
 
 #include "omnetpp/cenvir.h"
 #include "omnetpp/cevent.h"
@@ -241,13 +242,24 @@ void EngineScheduler::flushInjects() {
     for (const PendingInject &inj : batch) {
         cModule *mod = sim->findModuleByPath(inj.modulePath.c_str());
         cSimpleModule *simple = dynamic_cast<cSimpleModule *>(mod);
+        if (!simple && mod) {
+            simple = dynamic_cast<cSimpleModule *>(mod->getSubmodule("core"));
+        }
         if (!simple) {
             continue;
         }
-        cMessage *msg = new cMessage(inj.msgName.c_str());
         const simtime_t t = SimTime(inj.simTimeSec);
         const simtime_t now = sim->getSimTime();
-        simple->scheduleAt(t < now ? now : t, msg);
+        const simtime_t at = t < now ? now : t;
+        if (inj.withPayload) {
+            models::EngineInjectMessage *msg =
+                new models::EngineInjectMessage(inj.msgName.empty() ? "pluginData" : inj.msgName.c_str());
+            msg->setFields(inj.fields);
+            simple->scheduleAt(at, msg);
+        } else {
+            cMessage *msg = new cMessage(inj.msgName.c_str());
+            simple->scheduleAt(at, msg);
+        }
     }
 }
 

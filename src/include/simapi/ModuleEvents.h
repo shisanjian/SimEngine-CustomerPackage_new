@@ -6,6 +6,7 @@
  *
  * 查询请走 ISimulationControl::listModules / getModuleInfo / moduleExists（建议先 pause）。
  * 创建/删除：createModule / deleteModule 或本文件总线消息，均为异步入队，下一帧 flush。
+ * 向已有模块传数据：injectData 或 InjectDataEvent，同样入队后由仿真线程投递。
  * 调用方不必 pause、不必自建线程；内部由仿真线程 flush，总线工作线程派发回执。
  */
 
@@ -24,6 +25,33 @@ struct CreateModuleEvent {
     CreateModuleEvent() {}
 
     static const char *topic() { return "simengine/create_module"; }
+};
+
+/**
+ * @brief 总线版 injectData。主题：simengine/inject_data
+ *
+ * 与 ISimulationControl::injectAt / injectData 成对：这条带字段，injectAt 只有名字。
+ * simengine.core 订阅后转调 injectData。字段、路径规则与接口相同。
+ *
+ * 外部插件示例：
+ * @code
+ * simapi::InjectDataEvent ev;
+ * ev.modulePath = "EmptyNetwork.commander";
+ * ev.msgName = "pluginSteer";
+ * ev.fields["headingDegDelta"] = "30";
+ * ev.simTimeSec = engine->simTimeSec();
+ * ctx->eventBus().publish(ev);
+ * @endcode
+ */
+struct InjectDataEvent {
+    std::string modulePath;  ///< 目标模块全路径；平台外壳会投到 core
+    std::string msgName;     ///< 报文名字，日志用
+    std::map<std::string, std::string> fields;  ///< 模型解释的键值，数字也写成字符串
+    double simTimeSec;       ///< 到达仿真时刻；早于当前时刻则改到现在
+
+    InjectDataEvent() : simTimeSec(0.0) {}
+
+    static const char *topic() { return "simengine/inject_data"; }
 };
 
 /** @brief 请求删除模块（递归子模块）。主题：simengine/delete_module */

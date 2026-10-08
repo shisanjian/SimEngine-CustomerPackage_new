@@ -16,7 +16,7 @@ namespace simengine_plugin {
 /** 构造插件，初始化成员并在引擎结束时发布状态事件。 */
 SimEnginePlugin::SimEnginePlugin()
     : ctx_(0), state_(simfw::PluginState::Discovered), subEchoAck_(), subClockMode_(),
-      subCreateMod_(), subDeleteMod_() {
+      subCreateMod_(), subDeleteMod_(), subInjectData_() {
     engine_.setFinishedCallback([this](bool ok) {
         simlogger::PerfStats::reportIfEnabled();  // 开关关闭时什么都不做
         publishState(ok ? "sim_end_ok" : "sim_end_fail");
@@ -104,6 +104,11 @@ simfw::Result SimEnginePlugin::onInit() {
     subDeleteMod_ = ctx_->eventBus().subscribe<simapi::DeleteModuleEvent>(
         [this](const simapi::DeleteModuleEvent &ev) { engine_.deleteModule(ev.modulePath); });
 
+    subInjectData_ = ctx_->eventBus().subscribe<simapi::InjectDataEvent>(
+        [this](const simapi::InjectDataEvent &ev) {
+            engine_.injectData(ev.modulePath, ev.msgName, ev.fields, ev.simTimeSec);
+        });
+
     state_ = simfw::PluginState::Initialized;
     publishState("initialized");
     return simfw::Result::success();
@@ -142,6 +147,10 @@ simfw::Result SimEnginePlugin::onUnload() {
         ctx_->eventBus().unsubscribe(simapi::DeleteModuleEvent::topic(), subDeleteMod_);
         subDeleteMod_ = simfw::EventBus::Handle();
     }
+    if (ctx_ && subInjectData_.id != 0) {
+        ctx_->eventBus().unsubscribe(simapi::InjectDataEvent::topic(), subInjectData_);
+        subInjectData_ = simfw::EventBus::Handle();
+    }
     engine_.setEventBus(0);
     ctx_ = 0;
     return simfw::Result::success();
@@ -150,6 +159,7 @@ simfw::Result SimEnginePlugin::onUnload() {
 /** 按 IID 返回本插件的 ISimulationControl 指针。 */
 void *SimEnginePlugin::queryInterface(const char *iid) {
     if (iid && (std::string(iid) == simengine::kSimulationControlIid ||
+                std::string(iid) == simengine::kSimulationControlIid29 ||
                 std::string(iid) == simengine::kSimulationControlIid28 ||
                 std::string(iid) == simengine::kSimulationControlIid27 ||
                 std::string(iid) == simengine::kSimulationControlIid26 ||
@@ -276,9 +286,17 @@ double SimEnginePlugin::realtimeScale() const {
     return engine_.realtimeScale();
 }
 
+/** 与 injectData 成对：只有消息名。 */
 bool SimEnginePlugin::injectAt(const std::string &modulePath, const std::string &msgName,
                                double simTimeSec) {
     return engine_.injectAt(modulePath, msgName, simTimeSec);
+}
+
+/** 与 injectAt 成对：带字段，转给引擎入队。 */
+bool SimEnginePlugin::injectData(const std::string &modulePath, const std::string &msgName,
+                                 const std::map<std::string, std::string> &fields,
+                                 double simTimeSec) {
+    return engine_.injectData(modulePath, msgName, fields, simTimeSec);
 }
 
 int SimEnginePlugin::pendingEventCount() const {

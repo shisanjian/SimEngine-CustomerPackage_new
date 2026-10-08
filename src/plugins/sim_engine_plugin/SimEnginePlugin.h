@@ -5,7 +5,7 @@
  * @brief 仿真引擎插件：IPlugin + ISimulationControl(2.5)
  *
  * 发布：StateEvent / HeartbeatEvent / ModuleOpResultEvent
- * 订阅：EchoAckEvent、ClockModeEvent、CreateModuleEvent、DeleteModuleEvent
+ * 订阅：EchoAckEvent、ClockModeEvent、CreateModuleEvent、DeleteModuleEvent、InjectDataEvent
  */
 
 #include "engine/SimulationEngine.h"
@@ -77,9 +77,18 @@ public:
     simengine::ClockMode clockMode() const override;
     /** @brief 当前实时倍率 */
     double realtimeScale() const override;
-    /** @brief 注入自消息 */
+    /**
+     * @brief 与 injectData 成对。injectAt 只有消息名；带字段用 injectData。
+     * 说明和示例见 ISimulationControl.h 里 injectAt 的注释。
+     */
     bool injectAt(const std::string &modulePath, const std::string &msgName,
                   double simTimeSec) override;
+    /**
+     * @brief 与 injectAt 成对。外部插件向模型传递键值数据。声明紧挨 injectAt。
+     */
+    bool injectData(const std::string &modulePath, const std::string &msgName,
+                    const std::map<std::string, std::string> &fields,
+                    double simTimeSec) override;
     int pendingEventCount() const override;
     bool peekNextEventTime(double *simTimeSec) const override;
     std::vector<simengine::PendingEventInfo> queryEvents(double tBeginSec,
@@ -147,6 +156,7 @@ private:
     simfw::EventBus::Handle subClockMode_; /**< ClockModeEvent 订阅句柄 */
     simfw::EventBus::Handle subCreateMod_; /**< CreateModuleEvent 订阅句柄 */
     simfw::EventBus::Handle subDeleteMod_; /**< DeleteModuleEvent 订阅句柄 */
+    simfw::EventBus::Handle subInjectData_; /**< InjectDataEvent 订阅句柄 */
 };
 
 }  // namespace simengine_plugin

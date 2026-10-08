@@ -429,6 +429,13 @@ bool SimulationEngine::injectAt(const std::string &modulePath, const std::string
     return adapter_->injectAt(modulePath, msgName, simTimeSec, ctx_);  // 入队
 }  // injectAt 结束
 
+bool SimulationEngine::injectData(const std::string &modulePath, const std::string &msgName,
+                                  const std::map<std::string, std::string> &fields,
+                                  double simTimeSec) {
+    return adapter_ ? adapter_->injectData(modulePath, msgName, fields, simTimeSec, ctx_)
+                    : false;
+}
+
 int SimulationEngine::pendingEventCount() const {
     return adapter_ ? adapter_->pendingEventCount() : 0;
 }

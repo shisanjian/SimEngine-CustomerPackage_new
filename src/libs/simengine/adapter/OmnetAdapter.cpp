@@ -432,6 +432,23 @@ bool OmnetAdapter::injectAt(const std::string &modulePath, const std::string &ms
     return true;  // 已入队
 }  // injectAt 结束
 
+bool OmnetAdapter::injectData(const std::string &modulePath, const std::string &msgName,
+                              const std::map<std::string, std::string> &fields, double simTimeSec,
+                              EngineContext &ctx) {
+    if (!scheduler_) {
+        ctx.lastError = "OmnetAdapter not initialized";
+        return false;
+    }
+    PendingInject inj;
+    inj.modulePath = modulePath;
+    inj.msgName = msgName;
+    inj.simTimeSec = simTimeSec;
+    inj.fields = fields;
+    inj.withPayload = true;
+    scheduler_->queueInject(std::move(inj));
+    return true;
+}
+
 namespace {
 
 PendingEventInfo describeEvent(cEvent *ev) {

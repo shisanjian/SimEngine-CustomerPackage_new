@@ -47,11 +47,28 @@ void ComponentBase::handleMessage(cMessage *msg) {  // 每当有消息送达本�
         delete cm;                    // 所有权在这里结束；转发必须事先 dup
         return;                       // 作战报文处理完毕，提前返回
     }  // CombatMessage 分支结束
+    EngineInjectMessage *inj = dynamic_cast<EngineInjectMessage *>(msg);
+    if (inj) {
+        onInjectData(inj);
+        delete inj;
+        return;
+    }
     delete msg;  // 未知 cMessage，释放避免泄漏
 }  // handleMessage 结束
 
 /** 默认不处理作战报文；CommRadio / FireControl / C2 / 导航覆盖。 */
 void ComponentBase::onCombatMessage(CombatMessage * /*msg*/) {}  // 派生类覆盖；基类空实现
+
+/**
+ * @brief 默认解析：平台组件收到插件数据时，转给 core 写运动学。
+ * 投到外壳或 core 时走 PlatformCore::handleMessage；投到 nav/radar 等走这里。
+ */
+void ComponentBase::onInjectData(EngineInjectMessage *msg) {
+    PlatformCore *host = hostPlatform();
+    if (host) {
+        host->applyPluginData(msg);  // 与直接投到 core 同一套键
+    }
+}
 
 /** 默认仿真结束无统计；雷达/火控等覆盖后打印计数。 */
 void ComponentBase::finish() {}  // 派生类覆盖；基类空实现

@@ -41,10 +41,13 @@ private:
     bool waitUntilSafe(int64_t targetTime);
 };
 
+/** @brief injectAt / injectData 共用入队项。withPayload=false 只有名字。 */
 struct PendingInject {
-    std::string modulePath;
+    std::string modulePath;  ///< 目标路径；compound 则改投 core
     std::string msgName;
     double simTimeSec = 0.0;
+    std::map<std::string, std::string> fields;  ///< injectData 的键值
+    bool withPayload = false;  ///< true=EngineInjectMessage；false=injectAt 的空壳 cMessage
 };
 
 struct PendingModuleOp {

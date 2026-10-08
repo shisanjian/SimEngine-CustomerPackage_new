@@ -8,6 +8,7 @@
  *   3) 发布 simapi::EchoAckEvent
  *   4) 动态模块示例：ISimulationControl::createModule / deleteModule
  *      以及 CreateModuleEvent / DeleteModuleEvent（回执 ModuleOpResultEvent）
+ *   5) injectAt（只有名字）与 injectData（带字段）成对；resume 后有 injectData 示例
  *
  * onStart 的示例顺序：startPaused(EmptyNetwork) 停在仿真时间 0
  * → 按 CombatScenario.ned 动态创建 commander / striker / target
@@ -449,6 +450,29 @@ simfw::Result EchoPlugin::loadModelsThenRun() {
         return simfw::Result::error(simfw::Status::Failed, "resume 失败: " + engine_->lastError());
     }
     ctx_->logInfo("resume 完成，仿真从时间 0 开始运行");
+
+    // ---- 外部插件向模型传数据（injectData，与 injectAt 成对）----
+    // injectAt 只有消息名，模型看不见角度。要改航向/速度必须走 injectData。
+    // 路径写平台外壳即可，引擎会投到 EmptyNetwork.commander.core。
+    // 模型侧：PlatformCore::applyPluginData 用 fieldAsDouble("headingDegDelta") 解析。
+    {
+        std::map<std::string, std::string> fields;
+        fields["headingDegDelta"] = "30";  // 相对当前航向再转 30°；绝对航向用 headingDeg
+        fields["speedMps"] = "180";        // 数字也写成字符串
+        if (!engine_->injectData("EmptyNetwork.commander", "pluginSteer", fields,
+                                 engine_->simTimeSec())) {
+            ctx_->logError(std::string("injectData 失败: ") + engine_->lastError());
+        } else {
+            ctx_->logInfo("injectData 示例：commander headingDegDelta=30 speedMps=180");
+        }
+        // 等价写法（总线，simengine.core 会转调 injectData）：
+        // simapi::InjectDataEvent ev;
+        // ev.modulePath = "EmptyNetwork.commander";
+        // ev.msgName = "pluginSteer";
+        // ev.fields["headingDegDelta"] = "30";
+        // ev.simTimeSec = engine_->simTimeSec();
+        // ctx_->eventBus().publish(ev);
+    }
     if (engine_->clockMode() == simengine::ClockMode::Wall) {
         startWallScaleDemo();
     }

@@ -13,6 +13,7 @@
 
 #include "platform/CombatMessage.h"
 #include "platform/CombatTypes.h"
+#include "platform/EngineInjectMessage.h"
 
 #include <omnetpp.h>
 #include <string>
@@ -49,7 +50,7 @@ protected:
     void initialize(int stage) override;
 
     /**
-     * @brief 入门消息。CombatMessage 交给 onCombatMessage 后由本函数 delete。
+     * @brief 入门消息。CombatMessage / EngineInjectMessage 处理后由本函数 delete。
      * @param msg 定时消息请在派生类里先拦截，不要落到这里被删
      */
     void handleMessage(omnetpp::cMessage *msg) override;
@@ -68,6 +69,25 @@ protected:
      * @param msg 基类返回后会 delete；转发必须 msg->dup()
      */
     virtual void onCombatMessage(CombatMessage *msg);
+
+    /**
+     * @brief 外部插件 injectData 送到本组件时的解析入口。
+     *
+     * 基类默认：把报文交给本机 core->applyPluginData（航向、速度、位置等）。
+     * 火控、雷达要收自己的键，覆盖本函数，用 msg->field / fieldAsDouble 解析。
+     * 基类返回后会 delete msg，转发必须先 dup。
+     *
+     * @code
+     * void FireControl::onInjectData(EngineInjectMessage *msg) {
+     *     double n = 0.0;
+     *     if (msg->fieldAsDouble("magazine", &n)) {
+     *         magazine_ = static_cast<int>(n);
+     *     }
+     *     ComponentBase::onInjectData(msg);  // 仍把航向等交给 core
+     * }
+     * @endcode
+     */
+    virtual void onInjectData(EngineInjectMessage *msg);
 
     /**
      * @brief 投到本平台另一组件的 in 门（所有权交给对方）。

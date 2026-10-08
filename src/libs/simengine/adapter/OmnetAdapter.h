@@ -68,8 +68,13 @@ public:
 
     /** @brief 把 ctx 的 ClockMode / 倍率同步到官方调度器。 */
     void applyClockMode(EngineContext &ctx);
+    /** @brief 与 injectData 成对：只入队消息名。 */
     bool injectAt(const std::string &modulePath, const std::string &msgName, double simTimeSec,
                   EngineContext &ctx);
+    /** @brief 与 injectAt 成对：入队消息名和字段。 */
+    bool injectData(const std::string &modulePath, const std::string &msgName,
+                    const std::map<std::string, std::string> &fields, double simTimeSec,
+                    EngineContext &ctx);
 
     int pendingEventCount() const;
     bool peekNextEventTime(double *simTimeSec) const;

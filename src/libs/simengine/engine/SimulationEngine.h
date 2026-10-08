@@ -168,7 +168,16 @@ public:
     /** @brief 当前 realtimeScale。 */
     double realtimeScale() const;
 
+    /**
+     * @brief 与 injectData 成对。injectAt 只有消息名；带字段用 injectData。
+     * 插件用法、模型解析见 ISimulationControl.h 中 injectAt 的注释。
+     */
     bool injectAt(const std::string &modulePath, const std::string &msgName, double simTimeSec);
+    /**
+     * @brief 与 injectAt 成对。向已有模块投递字符串键值，仿真线程写入 EngineInjectMessage。
+     */
+    bool injectData(const std::string &modulePath, const std::string &msgName,
+                    const std::map<std::string, std::string> &fields, double simTimeSec);
 
     int pendingEventCount() const;
     bool peekNextEventTime(double *simTimeSec) const;

@@ -6,7 +6,8 @@
  * 飞机只做匀速推进；导弹额外检测杀伤半径并 deleteModule 父 compound。
  */
 
-#include "PlatformCore.h"  // 包含本类声明，提供 PlatformCore 成员与接口定义
+#include "PlatformCore.h"          // 包含本类声明，提供 PlatformCore 成员与接口定义
+#include "EngineInjectMessage.h"   // 插件 injectData 投递的字段报文
 
 #include "weapons/DynamicSpawner.h"    // 包含动态生成器：launchMissile 转调 spawnMissile
 #include "platform/GeoUtils.h"          // 包含地理工具：按航向推进、两点距离
@@ -133,6 +134,12 @@ void PlatformCore::handleMessage(cMessage *msg) {  // 每当有消息送达本�
         destroyShell();  // 调用 deleteModule 删除父外壳
         return;  // 拆外壳消息处理完毕，提前返回
     }  // destroyShellEvent_ 分支结束
+    EngineInjectMessage *inj = dynamic_cast<EngineInjectMessage *>(msg);
+    if (inj) {
+        applyPluginData(inj);
+        delete inj;
+        return;
+    }
     delete msg;  // 未知消息，释放以防内存泄漏
 }  // handleMessage 结束
 
@@ -242,6 +249,63 @@ void PlatformCore::setHeadingDeg(double headingDeg) {  // 外部组件（如 nav
 void PlatformCore::setSpeedMps(double speedMps) {  // 外部调用以更新地速
     speedMps_ = speedMps;  // 写入新速度；火控发射后导弹用自己的速度，飞机一般不改
 }  // setSpeedMps 结束
+
+void PlatformCore::setLatitude(double latitude) {
+    latitude_ = latitude;
+}
+
+void PlatformCore::setLongitude(double longitude) {
+    longitude_ = longitude;
+}
+
+void PlatformCore::setAltitudeM(double altitudeM) {
+    altitudeM_ = altitudeM;
+}
+
+/**
+ * @brief 模型侧解析 injectData：按键更新成员。插件示例见 ISimulationControl::injectAt 注释。
+ *
+ * 数字键用 fieldAsDouble（"30" → 30.0）；文本键用 hasField + field。
+ * headingDeg 覆盖航向；headingDegDelta 在当前航向上累加后再归一化。
+ */
+void PlatformCore::applyPluginData(const EngineInjectMessage *msg) {
+    if (!msg) {
+        return;
+    }
+    double v = 0.0;
+    if (msg->fieldAsDouble("latitude", &v)) {  // 插件 fields["latitude"]="39.90"
+        setLatitude(v);
+    }
+    if (msg->fieldAsDouble("longitude", &v)) {
+        setLongitude(v);
+    }
+    if (msg->fieldAsDouble("altitudeM", &v)) {
+        setAltitudeM(v);
+    }
+    if (msg->fieldAsDouble("headingDeg", &v)) {
+        setHeadingDeg(v);
+    }
+    if (msg->fieldAsDouble("headingDegDelta", &v)) {
+        setHeadingDeg(headingDeg_ + v);
+    }
+    if (msg->fieldAsDouble("speedMps", &v)) {
+        setSpeedMps(v);
+    }
+    if (msg->hasField("targetId")) {
+        targetId_ = msg->field("targetId");
+    }
+    if (msg->hasField("commandSuperior")) {
+        commandSuperior_ = msg->field("commandSuperior");
+    }
+    if (msg->hasField("alive")) {
+        const std::string a = msg->field("alive");
+        setAlive(!(a == "0" || a == "false" || a == "False"));
+    }
+    SIM_INFO(simlogger::LogCategory::Model)
+        << "[平台] " << platformId_ << " 收到插件数据 位置=(" << latitude_ << ", " << longitude_
+        << ") 航向=" << headingDeg_ << " 速度=" << speedMps_ << " 时刻=" << simTime() << "\n"
+        << std::flush;
+}
 
 /**
  * @brief 从存活变为摧毁时停机动；雷达之后会跳过本平台。

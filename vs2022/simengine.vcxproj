@@ -86,6 +86,9 @@
     <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\ComponentBase.cc">
       <Filter>models\platform</Filter>
     </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\EngineInjectMessage.cc">
+      <Filter>models\platform</Filter>
+    </ClCompile>
     <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\NavigationComponent.cc">
       <Filter>models\platform</Filter>
     </ClCompile>
@@ -158,6 +161,9 @@
       <Filter>models\platform</Filter>
     </ClInclude>
     <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\ComponentBase.h">
+      <Filter>models\platform</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\EngineInjectMessage.h">
       <Filter>models\platform</Filter>
     </ClInclude>
     <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\GeoUtils.h">
