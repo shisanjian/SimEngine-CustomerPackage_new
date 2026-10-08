@@ -1,0 +1,70 @@
+// =============================================================================
+// plugins.json — SimHost 插件装载清单（本解析器支持 // 行注释）
+// =============================================================================
+//
+// 仓库固定位置：config/plugins.json（不要放在 src/plugins/ 下）
+// 运行时默认：<产物根>/config/plugins.json（与 bin/ 同级）
+// 产物布局：
+//   <root>/bin/SimHost.exe + DLL + plugins/
+//   <root>/config/plugins.json
+//   <root>/config/ned/           ← 主模型 NED Root（package simengine.*）
+//   <root>/config/scenarios/     ← 场景 NED Root（package simengine.scenarios）
+//
+// 【这个文件干什么？】
+//   告诉宿主：要装哪些插件、按什么顺序启动（onStart）。
+//
+// 【“id” 到底填什么？（最重要）】
+//   填插件代码里清单的 id，不是随便起的名字，也不是文件夹名。
+//
+//   在插件源码里一般是这样写的（makeManifest）：
+//       m.id = "simengine.core";     // ← 这里的字符串才是配置里要用的 id
+//       m.id = "sample.echo";
+//
+//   本工程当前两个插件的 id 固定为：
+//       simengine.core   → 对应 DLL：SimEnginePlugin.dll
+//       sample.echo      → 对应 DLL：SampleEchoPlugin.dll
+//
+//   命名习惯（推荐，不是强制）：
+//       公司或产品.模块   例如  simengine.core / sample.echo / acme.radar
+//       小写字母 + 点号分隔，不要空格。
+//
+// 【不想写 id 时，也可以写 DLL 名】
+//   下面三种字段三选一即可（优先用 id）：
+//       "id":  "sample.echo"              ← 推荐
+//       "dll": "SampleEchoPlugin.dll"     ← 或文件名
+//       "dll": "SampleEchoPlugin"         ← 或去掉 .dll 的名字
+//       "name": ...                       ← 同 dll，兼容写法
+//
+// 【数组顺序 = 启动顺序】
+//   plugins 数组里靠前的先 onStart。
+//   有依赖时：被依赖的必须写在前面。
+//   例如 sample.echo 依赖 simengine.core，所以引擎必须排在控制插件前面。
+//
+// 【enabled】
+//   true  = 装载并启动
+//   false = 本项跳过（相当于临时关掉，不用删掉整段）
+//   缺省不写时当作 true。
+//
+// 【简写形式（可选）】
+//   "plugins": [ "simengine.core", "sample.echo" ]
+//
+// 【找不到本文件或 plugins 为空时】
+//   宿主会装载 plugins 目录下全部 DLL，顺序按依赖关系自动排。
+// =============================================================================
+
+{
+  "version": 1,
+  "description": "插件装载清单",
+  "plugins": [
+    {
+      "id": "simengine.core",
+      "enabled": true,
+      "comment": "id 来自 SimEnginePlugin 的 m.id；DLL 名是 SimEnginePlugin.dll"
+    },
+    {
+      "id": "sample.echo",
+      "enabled": true,
+      "comment": "id 来自 EchoPlugin 的 m.id；启动仿真；含动态模块增删示例（接口+总线）"
+    }
+  ]
+}

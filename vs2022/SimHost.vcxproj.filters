@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="simhost">
+      <UniqueIdentifier>{8c6541a7-d349-4748-8d50-7bcfdb1b8dac}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\apps\simhost\main.cpp">
+      <Filter>simhost</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+
+  </ItemGroup>
+</Project>

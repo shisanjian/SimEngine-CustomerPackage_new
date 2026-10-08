@@ -1,0 +1,13 @@
+prefix=/mingw64
+exec_prefix=${prefix}
+libdir=${exec_prefix}/lib
+includedir=${prefix}/include/libde265
+
+Name: libde265
+Description: H.265/HEVC video decoder.
+URL: https://github.com/strukturag/libde265
+Version: 1.0.8
+Requires: 
+Libs: -lde265 -L${exec_prefix}/lib
+Libs.private:  -lstdc++
+Cflags: -I${prefix}/include/libde265

@@ -1,0 +1,12 @@
+libdir=/mingw64/lib
+includedir=/mingw64/include
+
+Name: JasPer
+Description: Image Processing/Coding Tool Kit with JPEG-2000 Support
+Version: 3.0.6
+
+Requires.private: libheif libjpeg
+Libs: -L${libdir} -ljasper
+Libs.private: -lpthread -lgcc_s
+Cflags: -I${includedir}/jasper -I${includedir}
+Cflags.private: -DLIBJASPER_STATIC_DEFINE

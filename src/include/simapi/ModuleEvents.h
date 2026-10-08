@@ -1,0 +1,57 @@
+#pragma once
+
+/**
+ * @file ModuleEvents.h
+ * @brief 运行中增删 NED 模块的总线消息（插件 → simengine.core → 回执）。
+ *
+ * 查询请走 ISimulationControl::listModules / getModuleInfo / moduleExists（建议先 pause）。
+ * 创建/删除：createModule / deleteModule 或本文件总线消息，均为异步入队，下一帧 flush。
+ * 调用方不必 pause、不必自建线程；内部由仿真线程 flush，总线工作线程派发回执。
+ */
+
+#include <map>
+#include <string>
+
+namespace simapi {
+
+/** @brief 请求动态创建子模块。主题：simengine/create_module */
+struct CreateModuleEvent {
+    std::string parentPath;  ///< 父模块全路径；空=网络根
+    std::string nedType;     ///< NED 类型，如 simengine.tests.DummySimple
+    std::string instanceName; ///< 实例名；空则自动 dyn_N
+    std::map<std::string, std::string> params; ///< 在 finalizeParameters 前写入的 NED 参数
+
+    CreateModuleEvent() {}
+
+    static const char *topic() { return "simengine/create_module"; }
+};
+
+/** @brief 请求删除模块（递归子模块）。主题：simengine/delete_module */
+struct DeleteModuleEvent {
+    std::string modulePath;  ///< 要删的模块全路径，不能是网络根
+
+    DeleteModuleEvent() {}
+    explicit DeleteModuleEvent(std::string path) : modulePath(std::move(path)) {}
+
+    static const char *topic() { return "simengine/delete_module"; }
+};
+
+/**
+ * @brief 创建/删除结果。主题：simengine/module_op_result
+ *
+ * ok=true 且 op=create 时 modulePath 为新模块全路径。
+ */
+struct ModuleOpResultEvent {
+    bool ok;
+    std::string op;          ///< "create" 或 "delete"
+    std::string modulePath;  ///< 目标/新模块路径
+    std::string message;     ///< 失败原因或 "ok"
+
+    ModuleOpResultEvent() : ok(false) {}
+    ModuleOpResultEvent(bool o, std::string operation, std::string path, std::string msg)
+        : ok(o), op(std::move(operation)), modulePath(std::move(path)), message(std::move(msg)) {}
+
+    static const char *topic() { return "simengine/module_op_result"; }
+};
+
+}  // namespace simapi

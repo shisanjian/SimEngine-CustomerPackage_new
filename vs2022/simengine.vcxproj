@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{6F2A1B10-8C3E-4D91-9A22-22BB00000002}</ProjectGuid>
+    <Keyword>MakeFileProj</Keyword>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <ProjectName>simengine</ProjectName>
+    <BuildInParallel>false</BuildInParallel>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Makefile</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Makefile</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <NMakeBuildCommandLine>powershell -NoProfile -ExecutionPolicy Bypass -File "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\scripts\vs_cmake_build.ps1" -BuildDir "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw-debug" -Target simengine</NMakeBuildCommandLine>
+    <NMakeReBuildCommandLine>powershell -NoProfile -ExecutionPolicy Bypass -File "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\scripts\vs_cmake_build.ps1" -BuildDir "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw-debug" -Target simengine</NMakeReBuildCommandLine>
+    <NMakeCleanCommandLine>powershell -NoProfile -ExecutionPolicy Bypass -File "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\scripts\vs_cmake_build.ps1" -BuildDir "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw-debug" -Action clean</NMakeCleanCommandLine>
+    <NMakeOutput>D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw-debug\bin\libsimengine.dll</NMakeOutput>
+    <NMakePreprocessorDefinitions>SIMENGINE_BUILD;OMNETPPLIBS_IMPORT;WITH_NETBUILDER;_DEBUG</NMakePreprocessorDefinitions>
+    <NMakeIncludeSearchPath>D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\third_party\eventpp\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\third_party\omnetpp-6.0.3\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simauth;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simauth\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simengine;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\sample_echo_plugin;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\sim_engine_plugin;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\apps\simhost;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_auth;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_cmessage_load;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_cmessage_priority;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_eventbus_isolate;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_eventbus_load;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_eventbus_priority;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_event_control;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_log_maintenance;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_module_dyn;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_perf_stats;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_record_replay</NMakeIncludeSearchPath>
+    <OutDir>D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw-debug\</OutDir>
+    <IntDir>D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw-debug\int\simengine\Debug\</IntDir>
+
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <NMakeBuildCommandLine>powershell -NoProfile -ExecutionPolicy Bypass -File "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\scripts\vs_cmake_build.ps1" -BuildDir "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw" -Target simengine</NMakeBuildCommandLine>
+    <NMakeReBuildCommandLine>powershell -NoProfile -ExecutionPolicy Bypass -File "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\scripts\vs_cmake_build.ps1" -BuildDir "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw" -Target simengine</NMakeReBuildCommandLine>
+    <NMakeCleanCommandLine>powershell -NoProfile -ExecutionPolicy Bypass -File "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\scripts\vs_cmake_build.ps1" -BuildDir "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw" -Action clean</NMakeCleanCommandLine>
+    <NMakeOutput>D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw\bin\libsimengine.dll</NMakeOutput>
+    <NMakePreprocessorDefinitions>SIMENGINE_BUILD;OMNETPPLIBS_IMPORT;WITH_NETBUILDER;NDEBUG</NMakePreprocessorDefinitions>
+    <NMakeIncludeSearchPath>D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\third_party\eventpp\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\third_party\omnetpp-6.0.3\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simauth;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simauth\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simengine;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\sample_echo_plugin;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\sim_engine_plugin;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\apps\simhost;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_auth;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_cmessage_load;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_cmessage_priority;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_eventbus_isolate;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_eventbus_load;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_eventbus_priority;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_event_control;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_log_maintenance;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_module_dyn;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_perf_stats;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_record_replay</NMakeIncludeSearchPath>
+    <OutDir>D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw\</OutDir>
+    <IntDir>D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw\int\simengine\Release\</IntDir>
+
+  </PropertyGroup>
+  <ItemGroup>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simengine\adapter\EngineClockSchedulers.cpp">
+      <Filter>adapter</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simengine\adapter\MinimalEnv.cpp">
+      <Filter>adapter</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simengine\adapter\ModuleRuntime.cpp">
+      <Filter>adapter</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simengine\adapter\OmnetAdapter.cpp">
+      <Filter>adapter</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simengine\engine\EngineContext.cpp">
+      <Filter>engine</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simengine\engine\SimulationEngine.cpp">
+      <Filter>engine</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\comm\CommRadio.cc">
+      <Filter>models\comm</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\AircraftPlatform.cc">
+      <Filter>models\platform</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\CombatMessage.cc">
+      <Filter>models\platform</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\CommandControl.cc">
+      <Filter>models\platform</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\ComponentBase.cc">
+      <Filter>models\platform</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\NavigationComponent.cc">
+      <Filter>models\platform</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\PlatformCore.cc">
+      <Filter>models\platform</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\PlatformRegistry.cc">
+      <Filter>models\platform</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\TutorialModule.cc">
+      <Filter>models\platform</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\samples\DynDemoSimple.cc">
+      <Filter>models\samples</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\sensors\Radar.cc">
+      <Filter>models\sensors</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\sensors\RadarNonBlocking.cc">
+      <Filter>models\sensors</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\sensors\RadarSensor.cc">
+      <Filter>models\sensors</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\weapons\DynamicSpawner.cc">
+      <Filter>models\weapons</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\weapons\FireControl.cc">
+      <Filter>models\weapons</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\weapons\Seeker.cc">
+      <Filter>models\weapons</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simengine\adapter\EngineClockSchedulers.h">
+      <Filter>adapter</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simengine\adapter\MinimalEnv.h">
+      <Filter>adapter</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simengine\adapter\ModuleRuntime.h">
+      <Filter>adapter</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simengine\adapter\OmnetAdapter.h">
+      <Filter>adapter</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simengine\engine\EngineContext.h">
+      <Filter>engine</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simengine\engine\Export.h">
+      <Filter>engine</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simengine\engine\SimulationEngine.h">
+      <Filter>engine</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\comm\CommRadio.h">
+      <Filter>models\comm</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\AircraftPlatform.h">
+      <Filter>models\platform</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\CombatMessage.h">
+      <Filter>models\platform</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\CombatTypes.h">
+      <Filter>models\platform</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\CommandControl.h">
+      <Filter>models\platform</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\ComponentBase.h">
+      <Filter>models\platform</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\GeoUtils.h">
+      <Filter>models\platform</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\NavigationComponent.h">
+      <Filter>models\platform</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\PlatformCore.h">
+      <Filter>models\platform</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\PlatformRegistry.h">
+      <Filter>models\platform</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\platform\TutorialModule.h">
+      <Filter>models\platform</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\samples\DynDemoSimple.h">
+      <Filter>models\samples</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\sensors\Radar.h">
+      <Filter>models\sensors</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\sensors\RadarNonBlocking.h">
+      <Filter>models\sensors</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\sensors\RadarScanUtils.h">
+      <Filter>models\sensors</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\sensors\RadarSensor.h">
+      <Filter>models\sensors</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\weapons\DynamicSpawner.h">
+      <Filter>models\weapons</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\weapons\FireControl.h">
+      <Filter>models\weapons</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models\weapons\Seeker.h">
+      <Filter>models\weapons</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="simfw.vcxproj">
+      <Project>{6F2A1B10-8C3E-4D91-9A22-22BB00000001}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

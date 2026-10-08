@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="include">
+      <UniqueIdentifier>{21efc5bc-eba5-443b-86ee-56ccd13cf1bc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\simrecord">
+      <UniqueIdentifier>{72f384a2-99ef-4513-8b2e-9398e685cd2c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src">
+      <UniqueIdentifier>{72ea1084-4576-479d-8919-e339fbb266ca}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\src\Codec.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\src\PluginDataStore.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\src\Recorder.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\src\ReplayService.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\src\ReplaySession.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\src\RunStore.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\include\simrecord\Export.h">
+      <Filter>include\simrecord</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\include\simrecord\Facts.h">
+      <Filter>include\simrecord</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\include\simrecord\PluginDataStore.h">
+      <Filter>include\simrecord</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\include\simrecord\Recorder.h">
+      <Filter>include\simrecord</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\include\simrecord\RecordQuery.h">
+      <Filter>include\simrecord</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\include\simrecord\ReplayService.h">
+      <Filter>include\simrecord</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\include\simrecord\ReplaySession.h">
+      <Filter>include\simrecord</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\include\simrecord\RunStore.h">
+      <Filter>include\simrecord</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\src\Codec.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\src\RecordIo.h">
+      <Filter>src</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

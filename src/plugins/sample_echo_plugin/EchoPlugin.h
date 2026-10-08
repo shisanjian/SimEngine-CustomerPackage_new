@@ -1,0 +1,158 @@
+#pragma once
+
+
+
+/**
+
+ * @file EchoPlugin.h
+
+ * @brief 示例控制插件 — 启动一场仿真并订阅状态；不阻塞、不决定宿主退出
+
+ *
+
+ * 订阅：StateEvent、HeartbeatEvent
+
+ * 发布：EchoAckEvent
+
+ * 引擎启停/重启也可由其它持有 ISimulationControl 的插件完成。
+
+ */
+
+
+
+#include "simfw/EventBus.h"
+
+#include "simfw/IPlugin.h"
+
+#include "simapi/BusEvents.h"
+
+#include "simapi/ISimulationControl.h"
+
+#include <atomic>
+#include <future>
+#include <string>
+
+
+
+namespace sample {
+
+
+
+class EchoPlugin : public simfw::IPlugin {
+
+public:
+
+    /** @brief 构造示例控制插件 */
+
+    EchoPlugin();
+
+    /** @brief 虚析构 */
+
+    virtual ~EchoPlugin();
+
+
+
+    /** @brief 返回插件唯一标识 */
+
+    const char *id() const override { return "sample.echo"; }
+
+    /** @brief 返回当前插件生命周期状态 */
+
+    simfw::PluginState state() const override { return state_; }
+
+
+
+    /** @brief 装载阶段：保存宿主上下文 */
+
+    simfw::Result onLoad(simfw::IPluginContext &ctx) override;
+
+    /** @brief 初始化：订阅引擎 State / Heartbeat 事件 */
+
+    simfw::Result onInit() override;
+
+    /** @brief 启动：先停在时间 0，加载示例模型后再让仿真跑起来 */
+
+    simfw::Result onStart() override;
+
+    /** @brief 停止：宿主卸载时请求引擎停机 */
+
+    simfw::Result onStop() override;
+
+    /** @brief 卸载：取消总线订阅并清空上下文 */
+
+    simfw::Result onUnload() override;
+
+
+
+private:
+
+    /** @brief 处理引擎状态事件并发布回执 */
+
+    void onEngineState(const simapi::StateEvent &ev);
+
+    /** @brief 从宿主参数解析 NED 目录、网络名与时间上限 */
+
+    void resolveScenario(std::string *nedFolder, std::string *networkName,
+
+                         double *timeLimitSec) const;
+
+    /** @brief 查找 simengine.core 并取得 ISimulationControl */
+
+    simengine::ISimulationControl *acquireEngine() const;
+
+    /** @brief 初始化、加载 NED，并停在仿真时间 0 */
+
+    simfw::Result runSimulation();
+
+    /**
+     * @brief 【示例】空网络停在时间 0 时，按 CombatScenario.ned 动态创建三架飞机，再 resume。
+     * 必须在 startPaused(EmptyNetwork) 成功之后调用。
+     */
+    simfw::Result loadModelsThenRun();
+
+    /** @brief Wall 示例：运行中交替用 setRealtimeScale 与总线 ClockModeEvent 切倍率 */
+
+    void startWallScaleDemo();
+
+    /** @brief 停止倍率演示任务（宿主线程池） */
+
+    void stopWallScaleDemo();
+
+    /**
+     * @brief 【动态模块示例】只调 ISimulationControl::createModule；后续由回执回调串起来。
+     * 调用方不必 new 线程。
+     */
+    void startDynModuleDemo();
+    void onModuleOpResult(const simapi::ModuleOpResultEvent &ev);
+    void publishBusCreateB();
+    bool pathEndsWith(const std::string &path, const char *name) const;
+
+
+
+    simfw::IPluginContext *ctx_;                 /**< 宿主插件上下文指针 */
+
+    simfw::PluginState state_;                   /**< 插件生命周期状态 */
+
+    simengine::ISimulationControl *engine_;      /**< 已取得的仿真控制接口 */
+
+
+
+    simfw::EventBus::Handle subState_;           /**< StateEvent 订阅句柄 */
+
+    simfw::EventBus::Handle subHeartbeat_;       /**< HeartbeatEvent 订阅句柄 */
+
+    std::atomic<bool> scaleDemoStop_;            /**< 通知倍率演示退出 */
+
+    std::future<void> scaleDemoFut_;             /**< Wall 倍率演示：宿主线程池任务 */
+
+    simfw::EventBus::Handle subModuleOp_;        /**< ModuleOpResultEvent：增删回执 */
+
+    std::atomic<int> dynDemoStep_;               /**< 0=关 1=createA 2=delA 3=createB 4=delB */
+
+};
+
+
+
+}  // namespace sample
+
+

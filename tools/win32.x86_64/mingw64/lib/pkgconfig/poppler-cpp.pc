@@ -1,0 +1,12 @@
+prefix=/mingw64
+libdir=/mingw64/lib
+includedir=/mingw64/include
+
+Name: poppler-cpp
+Description: cpp backend for Poppler PDF rendering library
+Version: 22.07.0
+Requires: 
+Requires.private: poppler = 22.07.0
+
+Libs: -L${libdir} -lpoppler-cpp
+Cflags: -I${includedir}/poppler/cpp

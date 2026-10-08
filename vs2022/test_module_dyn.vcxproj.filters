@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="test_module_dyn">
+      <UniqueIdentifier>{896e2d2c-0e8a-4bc7-85e5-c7705636d78b}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_module_dyn\main.cpp">
+      <Filter>test_module_dyn</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_module_dyn\PauseHost.cc">
+      <Filter>test_module_dyn</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_module_dyn\PauseHost.h">
+      <Filter>test_module_dyn</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

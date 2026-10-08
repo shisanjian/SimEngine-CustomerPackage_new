@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="include">
+      <UniqueIdentifier>{21efc5bc-eba5-443b-86ee-56ccd13cf1bc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\simfw">
+      <UniqueIdentifier>{44b65f4e-2e97-4dd8-8112-a6e656275852}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src">
+      <UniqueIdentifier>{72ea1084-4576-479d-8919-e339fbb266ca}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\src\ActivityGate.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\src\DynamicLibrary.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\src\EventBus.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\src\PluginLoadConfig.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\src\PluginManager.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\src\ThreadPool.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\include\simfw\ActivityGate.h">
+      <Filter>include\simfw</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\include\simfw\DynamicLibrary.h">
+      <Filter>include\simfw</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\include\simfw\EventBus.h">
+      <Filter>include\simfw</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\include\simfw\Export.h">
+      <Filter>include\simfw</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\include\simfw\IPlugin.h">
+      <Filter>include\simfw</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\include\simfw\IPluginContext.h">
+      <Filter>include\simfw</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\include\simfw\PluginLoadConfig.h">
+      <Filter>include\simfw</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\include\simfw\PluginManager.h">
+      <Filter>include\simfw</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\include\simfw\Status.h">
+      <Filter>include\simfw</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\include\simfw\ThreadPool.h">
+      <Filter>include\simfw</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\include\simfw\Types.h">
+      <Filter>include\simfw</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

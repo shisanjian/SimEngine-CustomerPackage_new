@@ -1,0 +1,5 @@
+﻿OMNeT++ SDK extract for SimEngine
+Source: H:\20S_liuPro\project\omnetpp-6.0.3-windows-x86_64\omnetpp-6.0.3
+Version: 6.0.3
+Toolchain: clang / MinGW-w64 (NOT MSVC ABI)
+Extracted: 2026-08-03 09:48:59

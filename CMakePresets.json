@@ -1,0 +1,42 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 20,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "windows-mingw-debug",
+      "displayName": "Windows MinGW clang Debug (breakpoints)",
+      "description": "Debug symbols for GDB. Use with VS2022 Debug|x64 + GDB debugger.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/vs2022-mingw-debug",
+      "toolchainFile": "${sourceDir}/cmake/mingw-clang-toolchain.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "OMNETPP_ROOT": "${sourceDir}/third_party/omnetpp-6.0.3",
+        "OMNETPP_TOOLS": "${sourceDir}/tools/win32.x86_64"
+      }
+    },
+    {
+      "name": "windows-mingw-release",
+      "displayName": "Windows MinGW clang Release",
+      "inherits": "windows-mingw-debug",
+      "binaryDir": "${sourceDir}/build/vs2022-mingw",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "windows-mingw-debug",
+      "configurePreset": "windows-mingw-debug"
+    },
+    {
+      "name": "windows-mingw-release",
+      "configurePreset": "windows-mingw-release"
+    }
+  ]
+}

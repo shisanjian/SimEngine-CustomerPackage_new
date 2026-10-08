@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="test_event_control">
+      <UniqueIdentifier>{07b52ff8-2df4-44d3-8abd-0c23094ba0a7}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_event_control\FaultProbe.cc">
+      <Filter>test_event_control</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_event_control\main.cpp">
+      <Filter>test_event_control</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_event_control\QueryProbe.cc">
+      <Filter>test_event_control</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_event_control\FaultProbe.h">
+      <Filter>test_event_control</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_event_control\QueryProbe.h">
+      <Filter>test_event_control</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

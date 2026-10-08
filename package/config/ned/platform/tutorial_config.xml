@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  教学用外部 XML：NED 中 xmldoc("tutorial_config.xml") 加载
+  本文件列出 TutorialModule 全部示例参数，供 C++ 用 xmlValue() 逐项解析。
+  注意：不要加 DOCTYPE（当前解析器为内置 yxml）。
+-->
+<tutorialConfig>
+    <!-- string -->
+    <moduleName>老师模块(XML)</moduleName>
+
+    <!-- bool：解析时按 true/false、1/0 识别 -->
+    <enableVerbose>true</enableVerbose>
+
+    <!-- int -->
+    <maxTicks>20</maxTicks>
+    <lessonId>101</lessonId>
+    <doubleMaxTicks>40</doubleMaxTicks>
+
+    <!-- double（无单位数值；单位在属性 unit 中说明） -->
+    <gain>2.0</gain>
+    <tickInterval unit="s">1</tickInterval>
+    <distance unit="m">250</distance>
+
+    <!-- 对应 NED volatile noise 的“配置侧参考值”（实际仿真仍用 NED volatile） -->
+    <noise>0.25</noise>
+
+    <!-- 接收端示例参数（TutorialSink） -->
+    <sinkName>学生模块(XML)</sinkName>
+
+    <note>由 MinimalEnv::getXMLDocument 解析；字段名与 NED 参数一一对应</note>
+</tutorialConfig>

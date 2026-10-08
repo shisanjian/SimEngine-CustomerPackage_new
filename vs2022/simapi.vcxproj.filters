@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="imapi">
+      <UniqueIdentifier>{5b1aef8a-2ff9-4071-8037-957dc9eaa118}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\include\simapi\BusEvents.h">
+      <Filter>imapi</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\include\simapi\EventPriority.h">
+      <Filter>imapi</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\include\simapi\FixedString.h">
+      <Filter>imapi</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\include\simapi\ISimulationControl.h">
+      <Filter>imapi</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\include\simapi\ModuleEvents.h">
+      <Filter>imapi</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

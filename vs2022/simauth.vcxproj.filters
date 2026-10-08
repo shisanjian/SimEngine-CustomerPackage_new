@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="include">
+      <UniqueIdentifier>{21efc5bc-eba5-443b-86ee-56ccd13cf1bc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\simauth">
+      <UniqueIdentifier>{c626821e-dade-45ae-8086-711253ca53b7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src">
+      <UniqueIdentifier>{72ea1084-4576-479d-8919-e339fbb266ca}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simauth\src\AuthService.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simauth\src\FileAccountStore.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simauth\src\Sha256.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simauth\include\simauth\AuthService.h">
+      <Filter>include\simauth</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simauth\include\simauth\AuthTypes.h">
+      <Filter>include\simauth</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simauth\include\simauth\Export.h">
+      <Filter>include\simauth</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simauth\include\simauth\FileAccountStore.h">
+      <Filter>include\simauth</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simauth\include\simauth\IAccountStore.h">
+      <Filter>include\simauth</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simauth\include\simauth\Sha256.h">
+      <Filter>include\simauth</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simauth\src\Sha256.h">
+      <Filter>src</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

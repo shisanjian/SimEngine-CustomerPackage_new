@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="include">
+      <UniqueIdentifier>{21efc5bc-eba5-443b-86ee-56ccd13cf1bc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\simlogger">
+      <UniqueIdentifier>{072ca446-e557-4c2b-86e7-6d11a574d029}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\simlogger\sinks">
+      <UniqueIdentifier>{22023ba6-3cd5-4d0d-87c3-d5b0ed033707}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src">
+      <UniqueIdentifier>{72ea1084-4576-479d-8919-e339fbb266ca}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\sinks">
+      <UniqueIdentifier>{6f8f5ecc-b768-4242-8931-338bf7f2b5bb}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\src\AsyncLogQueue.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\src\LogConfigFile.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\src\LogContext.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\src\LogFormatter.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\src\LogMaintenance.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\src\PathUtil.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\src\PerfStats.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\src\SimLogger.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\src\sinks\ConsoleSink.cpp">
+      <Filter>src\sinks</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\src\sinks\DatabaseSink.cpp">
+      <Filter>src\sinks</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\src\sinks\FileSink.cpp">
+      <Filter>src\sinks</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\include\simlogger\Export.h">
+      <Filter>include\simlogger</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\include\simlogger\LogConfig.h">
+      <Filter>include\simlogger</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\include\simlogger\LogConfigFile.h">
+      <Filter>include\simlogger</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\include\simlogger\LogContext.h">
+      <Filter>include\simlogger</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\include\simlogger\LogLevel.h">
+      <Filter>include\simlogger</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\include\simlogger\LogMaintenance.h">
+      <Filter>include\simlogger</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\include\simlogger\LogRecord.h">
+      <Filter>include\simlogger</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\include\simlogger\PerfStats.h">
+      <Filter>include\simlogger</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\include\simlogger\SimLogger.h">
+      <Filter>include\simlogger</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\include\simlogger\sinks\DatabaseSink.h">
+      <Filter>include\simlogger\sinks</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\include\simlogger\sinks\ILogSink.h">
+      <Filter>include\simlogger\sinks</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\src\AsyncLogQueue.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\src\LogFormatter.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\src\PathUtil.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\src\sinks\ConsoleSink.h">
+      <Filter>src\sinks</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\src\sinks\FileSink.h">
+      <Filter>src\sinks</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

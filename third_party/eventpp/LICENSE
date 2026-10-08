@@ -1,0 +1,11 @@
+Apache License
+Version 2.0, January 2004
+http://www.apache.org/licenses/
+
+This directory vendors a minimal subset of the eventpp public API
+(EventQueue / CallbackList style) for offline builds when the full
+upstream repository cannot be fetched.
+
+Upstream project: https://github.com/wqking/eventpp (Apache-2.0)
+When network is available, prefer replacing this tree with the official
+headers via: scripts\fetch_eventpp.ps1
