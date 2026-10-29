@@ -56,6 +56,15 @@ set(SPDLOG_BUILD_SHARED OFF CACHE BOOL "" FORCE)
 set(SPDLOG_BUILD_PIC ON CACHE BOOL "" FORCE)
 add_subdirectory(third_party/spdlog EXCLUDE_FROM_ALL)
 
+# GoogleTest 1.15.2 随仓库放在 third_party/googletest，配置阶段不访问网络。
+# 固定这一版，以便 Windows MinGW 与银河麒麟 V10 都按 C++14 编译。
+set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
+set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+set(gtest_build_tests OFF CACHE BOOL "" FORCE)
+set(gtest_build_samples OFF CACHE BOOL "" FORCE)
+add_subdirectory(third_party/googletest EXCLUDE_FROM_ALL)
+
 # 所有源码树：增删文件夹/文件后下次 cmake --build 必须重新 configure。
 foreach(_tree IN ITEMS src/include src/libs src/plugins src/apps src/models src/tests)
     simengine_watch_source_tree(DIR "${CMAKE_SOURCE_DIR}/${_tree}")
@@ -65,6 +74,7 @@ add_subdirectory(src/include)
 add_subdirectory(src/libs)
 add_subdirectory(src/plugins)
 add_subdirectory(src/apps)
+enable_testing()
 add_subdirectory(src/tests)
 
 # 源文件/库/插件/app 增减后，下次 cmake --build 会重配并刷新 VS Makefile 工程。

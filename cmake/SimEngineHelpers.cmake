@@ -334,6 +334,48 @@ function(simengine_add_executable app_name)
     endif()
 endfunction()
 
+# ---------------------------------------------------------------------------
+# GoogleTest 可执行文件。Windows MinGW 与银河麒麟共用这一入口。
+# 源目录里不要再写 main，入口由 GTest::gtest_main 提供。
+# LINK_LIBS 追加在 GTest 之后，例如 simapi、simfw。
+# INCLUDES 用于只带头文件、不链动态库的代码（例如 MiniJson.h）。
+# ---------------------------------------------------------------------------
+function(simengine_add_gtest test_name)
+    cmake_parse_arguments(ARG "" "DIR" "LINK_LIBS;DEFINES;INCLUDES" ${ARGN})
+    if(NOT ARG_DIR)
+        set(ARG_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+    endif()
+    set(_libs GTest::gtest_main Threads::Threads)
+    if(ARG_LINK_LIBS)
+        list(APPEND _libs ${ARG_LINK_LIBS})
+    endif()
+    simengine_add_executable(${test_name}
+        DIR "${ARG_DIR}"
+        KIND TEST
+        LINK_LIBS ${_libs}
+        DEFINES ${ARG_DEFINES}
+    )
+    if(ARG_INCLUDES)
+        target_include_directories(${test_name} PRIVATE ${ARG_INCLUDES})
+    endif()
+    include(GoogleTest)
+    if(CMAKE_VERSION VERSION_GREATER_EQUAL "3.18")
+        gtest_discover_tests(${test_name}
+            TEST_PREFIX "${test_name}."
+            DISCOVERY_MODE PRE_TEST
+            WORKING_DIRECTORY "${SIMENGINE_BIN_DIR}"
+            PROPERTIES TIMEOUT 60
+        )
+    else()
+        add_test(
+            NAME ${test_name}
+            COMMAND ${test_name}
+            WORKING_DIRECTORY "${SIMENGINE_BIN_DIR}"
+        )
+        set_tests_properties(${test_name} PROPERTIES TIMEOUT 60)
+    endif()
+endfunction()
+
 # CMake 重配后刷新 VS2022 Makefile 工程（新库/插件/app/源文件）。
 function(simengine_sync_vs2022)
     if(NOT WIN32)

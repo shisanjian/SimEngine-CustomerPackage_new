@@ -10,6 +10,12 @@
 #         在该目录放 CMakeLists.txt，调用
 #         simengine_add_executable(<名字> DIR "${CMAKE_CURRENT_SOURCE_DIR}" KIND TEST ...)
 #   2b. 普通测试（默认链 simfw + simapi）：不必写 CMakeLists.txt
+#   2c. GoogleTest（源文件不要写 main，入口在 gtest_main）：
+#         simengine_add_gtest(<名字> DIR "${CMAKE_CURRENT_SOURCE_DIR}"
+#             LINK_LIBS simapi
+#             INCLUDES "${CMAKE_SOURCE_DIR}/src/libs/simfw/include")
+#       示例：test_gtest_tutorial、test_gtest_minijson、test_gtest_wire
+#       写法见 doc/GTest示例与扩展.md
 #
 # KIND TEST 与 src/apps 的区别：
 #   - 不会加入 SIMENGINE_APP_TARGETS，SimHost 不会依赖测试工程
