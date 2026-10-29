@@ -8,7 +8,7 @@
  *   3) 发布 simapi::EchoAckEvent
  *   4) 动态模块示例：ISimulationControl::createModule / deleteModule
  *      以及 CreateModuleEvent / DeleteModuleEvent（回执 ModuleOpResultEvent）
- *   5) injectAt（只有名字）与 injectData（带字段）成对；resume 后有 injectData 示例
+ *   5) injectAt（只有名字）与 injectData（带字段）成对；resume 后有字符串键值和二进制整包两条例子
  *
  * onStart 的示例顺序：startPaused(EmptyNetwork) 停在仿真时间 0
  * → 按 CombatScenario.ned 动态创建 commander / striker / target
@@ -17,6 +17,10 @@
  */
 
 #include "EchoPlugin.h"
+
+#include "simapi/SteerBlob.h"
+#include "simdb/Crud.h"              // 宿主已经建好连接池，插件按结构体字段查询
+#include "simrecord/IRecordQuery.h"  // 仿真结束后向记录插件查询，只打日志
 
 #include <atomic>
 #include <chrono>
@@ -77,6 +81,30 @@ std::string resolveNedFolder(const std::string &requested, const std::string &ho
     return requested;
 }
 
+struct CurrentUser {
+    std::string name;
+};
+
+/**
+ * 插件使用数据库的例子。连接池由 SimHost 在装载插件之前建好。
+ * 字段登记在结构体上，这里不写 SQL。查询失败不阻止插件装载。
+ */
+void logDatabaseUsage(simfw::IPluginContext &ctx, const char *pluginId) {
+    simdb::Database &db = simdb::Database::instance();
+    if (!db.isAvailable()) {
+        ctx.logInfo(std::string(pluginId) + " 数据库未就绪，跳过示例: " + db.lastError());
+        return;
+    }
+    simdb::Table<CurrentUser> login = simdb::table<CurrentUser>("DUAL");
+    login.column("USER", &CurrentUser::name);
+    const simdb::Rows<CurrentUser> found = simdb::selectRows(db, login);
+    if (!found.ok() || found.records.empty()) {
+        ctx.logInfo(std::string(pluginId) + " 数据库示例查询失败: " + found.error);
+        return;
+    }
+    ctx.logInfo(std::string(pluginId) + " 按结构体读到当前用户=" + found.records[0].name);
+}
+
 /** 判断状态文案是否表示仿真已结束或异步启动失败。 */
 bool isTerminalStateMessage(const char *msg) {
     if (!msg) {
@@ -85,6 +113,37 @@ bool isTerminalStateMessage(const char *msg) {
     return std::strcmp(msg, "sim_end_ok") == 0 ||
            std::strcmp(msg, "sim_end_fail") == 0 ||
            std::strcmp(msg, "sim_start_async_fail") == 0;
+}
+
+/**
+ * 向 sample.record 查询这场仿真过程记录，结果写日志。
+ * 查到的是 ManeuverFact 等发布结构体。本插件不写记录文件。
+ */
+void logRecordQuery(simfw::IPluginContext *ctx) {
+    if (!ctx) {
+        return;
+    }
+    simfw::IPlugin *plugin = ctx->findPlugin("sample.record");
+    if (!plugin) {
+        ctx->logInfo("未装载 sample.record，跳过记录查询");
+        return;
+    }
+    void *raw = plugin->queryInterface(simrecord::kRecordQueryIid);
+    simrecord::IRecordQuery *query = static_cast<simrecord::IRecordQuery *>(raw);
+    if (!query) {
+        ctx->logInfo("sample.record 没有查询接口");
+        return;
+    }
+    // tEndSec < 0：不设上限，取出过滤后留下的全部事实。
+    const std::vector<simrecord::ManeuverFact> moves = query->maneuvers(0.0, -1.0);
+    const std::vector<simrecord::DetectionFact> seen = query->detections(0.0, -1.0);
+    const std::vector<simrecord::LaunchFact> fired = query->launches(0.0, -1.0);
+    const std::vector<simrecord::HitFact> hits = query->hits(0.0, -1.0);
+    ctx->logInfo("Echo 查询记录 机动=" + std::to_string(moves.size()) +
+                 " 探测=" + std::to_string(seen.size()) +
+                 " 发射=" + std::to_string(fired.size()) +
+                 " 命中=" + std::to_string(hits.size()) +
+                 " 文件=" + query->recordFile());
 }
 
 /** 从 argv 解析 --clock=；未写该开关则不改 inOut。 */
@@ -130,8 +189,10 @@ EchoPlugin::~EchoPlugin() {
 /** 装载时保存宿主上下文并将状态标为 Loaded。 */
 simfw::Result EchoPlugin::onLoad(simfw::IPluginContext &ctx) {
     ctx_ = &ctx;
+    healthBeat_.bind(ctx, this->id());
     state_ = simfw::PluginState::Loaded;
     ctx_->logInfo("SampleEchoPlugin 已装载（eventpp 总线示例）");
+    logDatabaseUsage(*ctx_, "sample.echo");
     return simfw::Result::success();
 }
 
@@ -169,6 +230,7 @@ void EchoPlugin::onEngineState(const simapi::StateEvent &ev) {
         ctx_->logInfo(
             std::string("EchoPlugin 观测到仿真终态（宿主继续运行，可再次 start/restart）: ") +
             ev.message);
+        logRecordQuery(ctx_);                              // 只打日志，不把插件数据写入记录
     }
 }
 
@@ -194,6 +256,8 @@ simfw::Result EchoPlugin::onInit() {
     subModuleOp_ = ctx_->eventBus().subscribe<simapi::ModuleOpResultEvent>(
         [this](const simapi::ModuleOpResultEvent &ev) { onModuleOpResult(ev); });
 
+    healthBeat_.attachToTick(*ctx_);
+    healthBeat_.setState(simfw::PluginState::Initialized);
     state_ = simfw::PluginState::Initialized;
     ctx_->logInfo("SampleEchoPlugin 已订阅 StateEvent + HeartbeatEvent + ModuleOpResultEvent");
     return simfw::Result::success();
@@ -473,6 +537,36 @@ simfw::Result EchoPlugin::loadModelsThenRun() {
         // ev.simTimeSec = engine_->simTimeSec();
         // ctx_->eventBus().publish(ev);
     }
+
+    {
+        simapi::SteerBlob cmd;
+        cmd.headingDegDelta = 15.0;
+        cmd.speedMps = 200.0;
+        cmd.samples[0] = 1.0;
+        cmd.samples[1] = 2.0;
+        cmd.samples[2] = 0.0;
+        cmd.samples[3] = 0.0;
+        cmd.sampleCount = 2;
+        if (!engine_->injectData("EmptyNetwork.commander", "pluginSteerBlob",
+                                 simapi::kSteerBlobTypeId, &cmd, sizeof(cmd),
+                                 engine_->simTimeSec())) {
+            ctx_->logError(std::string("injectData 二进制失败: ") + engine_->lastError());
+        } else {
+            ctx_->logInfo("injectData 二进制已入队 typeId=" +
+                          std::to_string(simapi::kSteerBlobTypeId) +
+                          " bytes=" + std::to_string(sizeof(cmd)));
+        }
+
+        simapi::InjectDataEvent blobEv;
+        blobEv.modulePath = "EmptyNetwork.commander";
+        blobEv.msgName = "pluginSteerBlob";
+        blobEv.setPayload(simapi::kSteerBlobTypeId, &cmd, sizeof(cmd));
+        blobEv.simTimeSec = engine_->simTimeSec();
+        ctx_->eventBus().publish(blobEv);
+        ctx_->logInfo("InjectDataEvent 二进制已发布 typeId=" +
+                      std::to_string(blobEv.typeId) +
+                      " bytes=" + std::to_string(blobEv.bytes.size()));
+    }
     if (engine_->clockMode() == simengine::ClockMode::Wall) {
         startWallScaleDemo();
     }
@@ -645,6 +739,7 @@ void EchoPlugin::stopWallScaleDemo() {
 
 /** 插件启动：标记 Running，异步拉起仿真后立即返回。 */
 simfw::Result EchoPlugin::onStart() {
+    healthBeat_.setState(simfw::PluginState::Running);
     state_ = simfw::PluginState::Running;
     if (!ctx_) {
         return simfw::Result::error(simfw::Status::BadState, "no context");
@@ -668,6 +763,7 @@ simfw::Result EchoPlugin::onStop() {
         engine_->stop();
         engine_ = 0;
     }
+    healthBeat_.beat(simfw::PluginState::Stopped);
     state_ = simfw::PluginState::Stopped;
     return simfw::Result::success();
 }
@@ -688,6 +784,7 @@ simfw::Result EchoPlugin::onUnload() {
             subModuleOp_ = simfw::EventBus::Handle();
         }
     }
+    healthBeat_.detachFromTick();
     ctx_ = 0;
     return simfw::Result::success();
 }

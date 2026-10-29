@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{6F2A1B10-8C3E-4D91-9A22-451F3A0DA242}</ProjectGuid>
+    <Keyword>MakeFileProj</Keyword>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <ProjectName>test_shutdown_race</ProjectName>
+    <BuildInParallel>false</BuildInParallel>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Makefile</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Makefile</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <NMakeBuildCommandLine>powershell -NoProfile -ExecutionPolicy Bypass -File "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\scripts\vs_cmake_build.ps1" -BuildDir "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw-debug" -Target test_shutdown_race</NMakeBuildCommandLine>
+    <NMakeReBuildCommandLine>powershell -NoProfile -ExecutionPolicy Bypass -File "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\scripts\vs_cmake_build.ps1" -BuildDir "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw-debug" -Target test_shutdown_race</NMakeReBuildCommandLine>
+    <NMakeCleanCommandLine>powershell -NoProfile -ExecutionPolicy Bypass -File "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\scripts\vs_cmake_build.ps1" -BuildDir "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw-debug" -Action clean</NMakeCleanCommandLine>
+    <NMakeOutput>D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw-debug\bin\test_shutdown_race.exe</NMakeOutput>
+    <NMakePreprocessorDefinitions>_DEBUG</NMakePreprocessorDefinitions>
+    <NMakeIncludeSearchPath>D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\third_party\eventpp\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\third_party\omnetpp-6.0.3\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simauth;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simauth\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simdb;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simdb\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simengine;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\health_sink;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\monitor_status;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\net_bridge;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\sample_echo_plugin;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\sample_record_plugin;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\sim_engine_plugin;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\test_heartbeat_a;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\test_heartbeat_b;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\apps\simhost;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_auth;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_cmessage_load;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_cmessage_priority;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_eventbus_isolate;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_eventbus_load;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_eventbus_priority;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_event_control;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_gtest_minijson;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_gtest_tutorial;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_gtest_wire;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_log_maintenance;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_module_dyn;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_perf_stats;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_record_replay;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_shutdown_race;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_simdb;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_simdb_crud;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_simdb_faults</NMakeIncludeSearchPath>
+    <OutDir>D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw-debug\</OutDir>
+    <IntDir>D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw-debug\int\test_shutdown_race\Debug\</IntDir>
+    <LocalDebuggerCommand>D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw-debug\bin\test_shutdown_race.exe</LocalDebuggerCommand>
+    <LocalDebuggerWorkingDirectory>D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw-debug\bin</LocalDebuggerWorkingDirectory>
+    <LocalDebuggerDebuggerType>NativeOnly</LocalDebuggerDebuggerType>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+    <LocalDebuggerEnvironment>PATH=D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\tools\win32.x86_64\mingw64\bin;$(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <NMakeBuildCommandLine>powershell -NoProfile -ExecutionPolicy Bypass -File "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\scripts\vs_cmake_build.ps1" -BuildDir "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw" -Target test_shutdown_race</NMakeBuildCommandLine>
+    <NMakeReBuildCommandLine>powershell -NoProfile -ExecutionPolicy Bypass -File "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\scripts\vs_cmake_build.ps1" -BuildDir "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw" -Target test_shutdown_race</NMakeReBuildCommandLine>
+    <NMakeCleanCommandLine>powershell -NoProfile -ExecutionPolicy Bypass -File "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\scripts\vs_cmake_build.ps1" -BuildDir "D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw" -Action clean</NMakeCleanCommandLine>
+    <NMakeOutput>D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw\bin\test_shutdown_race.exe</NMakeOutput>
+    <NMakePreprocessorDefinitions>NDEBUG</NMakePreprocessorDefinitions>
+    <NMakeIncludeSearchPath>D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\models;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\third_party\eventpp\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\third_party\omnetpp-6.0.3\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\logger\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simauth;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simauth\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simdb;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simdb\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simengine;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\include;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\health_sink;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\monitor_status;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\net_bridge;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\sample_echo_plugin;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\sample_record_plugin;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\sim_engine_plugin;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\test_heartbeat_a;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\test_heartbeat_b;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\apps\simhost;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_auth;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_cmessage_load;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_cmessage_priority;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_eventbus_isolate;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_eventbus_load;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_eventbus_priority;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_event_control;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_gtest_minijson;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_gtest_tutorial;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_gtest_wire;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_log_maintenance;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_module_dyn;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_perf_stats;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_record_replay;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_shutdown_race;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_simdb;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_simdb_crud;D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_simdb_faults</NMakeIncludeSearchPath>
+    <OutDir>D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw\</OutDir>
+    <IntDir>D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw\int\test_shutdown_race\Release\</IntDir>
+    <LocalDebuggerCommand>D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw\bin\test_shutdown_race.exe</LocalDebuggerCommand>
+    <LocalDebuggerWorkingDirectory>D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\build\vs2022-mingw\bin</LocalDebuggerWorkingDirectory>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+  </PropertyGroup>
+  <ItemGroup>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_shutdown_race\main.cpp">
+      <Filter>test_shutdown_race</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="test_record_replay.vcxproj">
+      <Project>{6F2A1B10-8C3E-4D91-9A22-58E891225094}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

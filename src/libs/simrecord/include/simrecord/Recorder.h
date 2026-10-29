@@ -4,13 +4,13 @@
  * @file Recorder.h
  * @brief 把总线消息和仿真事实写进记录文件。仿真线程只入队，单独一条写线程落盘。
  *
- * 使用示例：
- *   simrecord::RecordOptions opt;
- *   opt.scenario = "CombatScenario";
- *   simrecord::Recorder::instance().start("records/20260928_145012_交战.srec", opt);
- *   // 模型在算出位置、探测、发射、命中时调用 note*。没开始录制时这些调用立刻返回。
- *   simrecord::Recorder::instance().attach(bus);  // 同时录下 State/Heartbeat 等总线消息
- *   simrecord::Recorder::instance().stop();       // 写索引和校验，写线程结束后返回
+ * 默认不记录任何主题。只有名单里存在、并且 record 为 true 的主题才会入队。
+ * 启动时由 SimHost 读取 config/record.json。运行中用下面的增删改查改名单，立刻生效，不写回文件。
+ * 下次启动仍以配置文件为准。
+ *
+ * 可编译的逐步示例在 src/tests/test_record_replay/main.cpp 的 teachTopicRecording。
+ * 模型不调用 note*。模型 publishFact，记录插件过滤后再调用 note*。
+ * attach 会订阅状态、心跳等总线消息；主题没打开时这些回调直接丢掉，不计丢帧。
  *
  * 不使用线程池：多个工人并行写会打乱帧顺序。
  */
@@ -21,12 +21,22 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace simfw {
 class EventBus;
 }
 
 namespace simrecord {
+
+/**
+ * @brief 一条主题的记录开关。
+ * 名单里没有这项时不记录。有这项但 record 为 false 时也不记录，查询仍能看到它。
+ */
+struct TopicRecord {
+    std::string topic;   ///< 主题名，与总线上的 topic() 相同，例如 simrecord/maneuver
+    bool record = true; ///< true 才写入当前记录文件
+};
 
 /** @brief 一场录制的选项。holdWriter 只用于把队列撑满以观察丢帧，生产保持 false。 */
 struct RecordOptions {
@@ -50,6 +60,7 @@ SIMRECORD_API std::string makeRecordFileName(const std::string &directory,
 /**
  * @brief 进程内录制器。同一时间只录一个文件。
  * 命令类主题（退出、改时钟、创建模块、删除模块）会写入文件，回放默认不重发。
+ * 主题名单默认是空的，空名单表示什么都不记。
  */
 class SIMRECORD_API Recorder {
 public:
@@ -94,6 +105,78 @@ public:
     void noteLaunch(const LaunchFact &fact);        ///< 一次发射成功
     void noteHit(const HitFact &fact);              ///< 一次命中
     void noteHostQuit(const std::string &reason, double simTimeSec);  ///< 命令：退出。会记录，默认不回放
+
+    /**
+     * @brief 记下当前仿真秒。引擎在执行每个事件之前调用。
+     * 机动、探测、发射、命中、心跳用它们自己结构体里的仿真秒，不用这个值。
+     * 状态、退出、改时钟、建模块、删模块、模块操作结果没有自己的仿真秒，帧上的时刻用这里最近一次记下的值。
+     * 还没人调用时，这个值是 0。
+     */
+    void setSimTimeSec(double simTimeSec);
+    /** @brief 最近一次 setSimTimeSec 写入的仿真秒。 */
+    double simTimeSec() const;
+
+    /**
+     * @brief 用配置文件整份替换当前主题名单。成功后旧名单不再保留。
+     *
+     * 文件是 JSON，允许 // 行注释。必须有 topics 数组，可以是空数组，空数组表示什么都不记。
+     * 数组元素有两种写法：
+     *   字符串                     主题名，record 当作 true
+     *   {"name":"...","record":true/false}   没写 record 时当作 true
+     * 同一个名字出现多次时，后面的 record 覆盖前面的，名单里只留一条。
+     *
+     * 打不开、不是上述格式、name 为空、record 不是 true/false 时返回 false。
+     * 失败不改当前名单。原因在 lastError。
+     */
+    bool loadTopicConfig(const std::string &path);
+
+    /**
+     * @brief 增加一个主题，record 设为 true。
+     * 名字为空时失败，lastError 为「主题名为空」。
+     * 名单里已经有这个名字时失败，lastError 为「主题已存在」，不改原来的开关。
+     */
+    bool addTopic(const std::string &topic);
+    /**
+     * @brief 一次增加多个主题，已存在或名字为空的跳过。
+     * @return 新加上的个数。一个都没加上且列表非空时，lastError 是最后一条跳过原因。
+     */
+    int addTopics(const std::vector<std::string> &topics);
+    /**
+     * @brief 从名单删掉一个主题。删掉后这个主题不再记录，查询也看不到。
+     * 名单里没有时失败，lastError 为「主题不存在」。
+     */
+    bool removeTopic(const std::string &topic);
+    /**
+     * @brief 一次删掉多个。名单里没有的名字跳过。
+     * @return 实际删掉的个数
+     */
+    int removeTopics(const std::vector<std::string> &topics);
+    /**
+     * @brief 修改一个已有主题的开关。不新增。
+     * 名单里没有时失败，lastError 为「主题不存在」。
+     * record 为 false 时这项还在，queryTopic 能查到，但 note* 和总线回调不再入队。
+     */
+    bool updateTopic(const std::string &topic, bool record);
+    /**
+     * @brief 一次修改多个已有主题的开关。名单里没有的跳过，不新增。
+     * @return 实际改到的个数。开关值与原来相同也算改到。
+     */
+    int updateTopics(const std::vector<TopicRecord> &topics);
+    /**
+     * @brief 查一个主题在不在名单里。
+     * @param record 非空时写出开关。主题不存在时写成 false。
+     * @return 名单里有这项时为 true，与 record 是开是关无关
+     */
+    bool queryTopic(const std::string &topic, bool *record) const;
+    /** @brief 查出全部主题，顺序与加入顺序一致。配置文件按文件里的顺序。 */
+    std::vector<TopicRecord> queryTopics() const;
+    /**
+     * @brief 按给出的名字查。结果顺序与 topics 一致。
+     * 名单里没有的名字不出现在结果里，所以结果可能比 topics 短。
+     */
+    std::vector<TopicRecord> queryTopics(const std::vector<std::string> &topics) const;
+    /** @brief 名单里有这项，并且 record 为 true。关闭或不存在都返回 false。 */
+    bool topicEnabled(const std::string &topic) const;
 
     uint64_t accepted() const;              ///< 成功入队的帧数
     uint64_t dropped() const;               ///< 因队列满丢弃的帧数

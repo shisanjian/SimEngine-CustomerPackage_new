@@ -16,7 +16,7 @@ namespace simengine_plugin {
 /** 构造插件，初始化成员并在引擎结束时发布状态事件。 */
 SimEnginePlugin::SimEnginePlugin()
     : ctx_(0), state_(simfw::PluginState::Discovered), subEchoAck_(), subClockMode_(),
-      subCreateMod_(), subDeleteMod_(), subInjectData_() {
+      subCreateMod_(), subDeleteMod_(), subInjectData_(), subMonitorTick_() {
     engine_.setFinishedCallback([this](bool ok) {
         simlogger::PerfStats::reportIfEnabled();  // 开关关闭时什么都不做
         publishState(ok ? "sim_end_ok" : "sim_end_fail");
@@ -57,6 +57,7 @@ void SimEnginePlugin::publishHeartbeat(unsigned long long tick) {
 simfw::Result SimEnginePlugin::onLoad(simfw::IPluginContext &ctx) {
     ctx_ = &ctx;
     engine_.setEventBus(&ctx.eventBus());             // 录制只订这条仿真总线
+    healthBeat_.bind(ctx, this->id());
     state_ = simfw::PluginState::Loaded;
     ctx_->logInfo("SimEnginePlugin loaded");
     return simfw::Result::success();
@@ -106,9 +107,23 @@ simfw::Result SimEnginePlugin::onInit() {
 
     subInjectData_ = ctx_->eventBus().subscribe<simapi::InjectDataEvent>(
         [this](const simapi::InjectDataEvent &ev) {
-            engine_.injectData(ev.modulePath, ev.msgName, ev.fields, ev.simTimeSec);
+            if (ev.typeId != 0) {
+                const void *data = ev.bytes.empty() ? 0 : ev.bytes.data();
+                engine_.injectData(ev.modulePath, ev.msgName, ev.typeId, data, ev.bytes.size(),
+                                   ev.simTimeSec);
+            } else {
+                engine_.injectData(ev.modulePath, ev.msgName, ev.fields, ev.simTimeSec);
+            }
         });
 
+    healthBeat_.attachToTick(*ctx_);
+    // 监控每发一拍 simfw/monitor_tick，这里回一条 simengine/state。回调在总线线程。
+    subMonitorTick_ = ctx_->eventBus().subscribe<simapi::MonitorTickEvent>(
+        [this](const simapi::MonitorTickEvent &ev) {
+            const std::string msg = "monitor_tick seq=" + std::to_string(ev.seq);
+            publishState(msg.c_str());
+        });
+    healthBeat_.setState(simfw::PluginState::Initialized);
     state_ = simfw::PluginState::Initialized;
     publishState("initialized");
     return simfw::Result::success();
@@ -116,6 +131,7 @@ simfw::Result SimEnginePlugin::onInit() {
 
 /** 插件启动时标记 Running 并发布状态。 */
 simfw::Result SimEnginePlugin::onStart() {
+    healthBeat_.setState(simfw::PluginState::Running);
     state_ = simfw::PluginState::Running;
     publishState("running");
     return simfw::Result::success();
@@ -124,6 +140,7 @@ simfw::Result SimEnginePlugin::onStart() {
 /** 停止引擎并将插件状态标为 Stopped。 */
 simfw::Result SimEnginePlugin::onStop() {
     engine_.stop();
+    healthBeat_.beat(simfw::PluginState::Stopped);
     state_ = simfw::PluginState::Stopped;
     publishState("stopped");
     return simfw::Result::success();
@@ -151,6 +168,11 @@ simfw::Result SimEnginePlugin::onUnload() {
         ctx_->eventBus().unsubscribe(simapi::InjectDataEvent::topic(), subInjectData_);
         subInjectData_ = simfw::EventBus::Handle();
     }
+    if (ctx_ && subMonitorTick_.id != 0) {
+        ctx_->eventBus().unsubscribe(simapi::MonitorTickEvent::topic(), subMonitorTick_);
+        subMonitorTick_ = simfw::EventBus::Handle();
+    }
+    healthBeat_.detachFromTick();
     engine_.setEventBus(0);
     ctx_ = 0;
     return simfw::Result::success();
@@ -159,6 +181,7 @@ simfw::Result SimEnginePlugin::onUnload() {
 /** 按 IID 返回本插件的 ISimulationControl 指针。 */
 void *SimEnginePlugin::queryInterface(const char *iid) {
     if (iid && (std::string(iid) == simengine::kSimulationControlIid ||
+                std::string(iid) == simengine::kSimulationControlIid210 ||
                 std::string(iid) == simengine::kSimulationControlIid29 ||
                 std::string(iid) == simengine::kSimulationControlIid28 ||
                 std::string(iid) == simengine::kSimulationControlIid27 ||
@@ -297,6 +320,12 @@ bool SimEnginePlugin::injectData(const std::string &modulePath, const std::strin
                                  const std::map<std::string, std::string> &fields,
                                  double simTimeSec) {
     return engine_.injectData(modulePath, msgName, fields, simTimeSec);
+}
+
+bool SimEnginePlugin::injectData(const std::string &modulePath, const std::string &msgName,
+                                 std::uint32_t typeId, const void *data, std::size_t size,
+                                 double simTimeSec) {
+    return engine_.injectData(modulePath, msgName, typeId, data, size, simTimeSec);
 }
 
 int SimEnginePlugin::pendingEventCount() const {

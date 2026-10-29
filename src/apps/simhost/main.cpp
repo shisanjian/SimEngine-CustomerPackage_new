@@ -39,8 +39,10 @@
 #include "simfw/PluginManager.h"
 
 #include "simauth/AuthService.h"
+#include "simdb/Database.h"
 #include "simlogger/LogConfigFile.h"
 #include "simlogger/SimLogger.h"
+#include "simrecord/Recorder.h"
 
 
 
@@ -293,6 +295,25 @@ int main(int argc, char **argv) {
     if (!simauth::AuthService::instance().lastError().empty()) {
         std::cerr << "用户文件未加载：" << simauth::AuthService::instance().lastError() << std::endl;
     }
+    const std::string recordConfigPath = productRoot + "/config/record.json";
+    if (!simrecord::Recorder::instance().loadTopicConfig(recordConfigPath)) {
+        std::cerr << "记录主题使用默认（不记录）："
+                  << simrecord::Recorder::instance().lastError() << std::endl;
+    }
+    const std::string databaseConfigPath = productRoot + "/config/database.json";
+    const bool databaseReady = simdb::Database::instance().initialize(databaseConfigPath);
+    std::string databaseUser;
+    if (!databaseReady) {
+        std::cerr << "数据库未连接：" << simdb::Database::instance().lastError() << std::endl;
+    } else {
+        const simdb::QueryResult who = simdb::Database::instance().query("SELECT USER");
+        if (who.ok() && !who.rows.empty() && !who.rows[0].empty() && !who.rows[0][0].isNull()) {
+            databaseUser = who.rows[0][0].asString();
+        } else {
+            databaseUser = who.ok() ? "没有用户行" : who.error;
+            std::cerr << "数据库已连接但读取当前用户失败：" << databaseUser << std::endl;
+        }
+    }
     SIM_LOG_SCOPE_C("SimHost", simlogger::LogCategory::System);
     SIM_INFO() << "SimHost 启动（常驻；总线 HostQuitEvent 退出）"
                << " 产物根目录=" << productRoot
@@ -300,6 +321,10 @@ int main(int argc, char **argv) {
                << " 清单文件=" << defaultConfig
                << " 日志配置=" << loggerConfigPath
                << " 用户文件=" << usersPath
+               << " 记录配置=" << recordConfigPath
+               << " 数据库配置=" << databaseConfigPath
+               << " 数据库=" << (databaseReady ? "已连接" : "未连接")
+               << " 数据库用户=" << databaseUser
                << " 认证=关闭"
                << " 退出方式=publish HostQuitEvent / Ctrl+C";
 
@@ -363,6 +388,7 @@ int main(int argc, char **argv) {
 
         g_pm = 0;
 
+        simdb::Database::instance().shutdown();
         simlogger::SimLogger::instance().shutdown();
 
         return 1;
@@ -444,6 +470,7 @@ int main(int argc, char **argv) {
 
     SIM_INFO() << "SimHost 退出。";
 
+    simdb::Database::instance().shutdown();
     simlogger::SimLogger::instance().shutdown();
 
     return 0;

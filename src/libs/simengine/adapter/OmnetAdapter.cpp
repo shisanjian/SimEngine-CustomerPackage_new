@@ -13,6 +13,7 @@
 
 #include <omnetpp.h>  // cSimulation、cModuleType、SimTime、CodeFragments
 #include "simlogger/PerfStats.h"  // 每执行一个事件记一次，异常隔离另计
+#include "simrecord/Recorder.h"   // 事件执行前把仿真时刻交给录制器
 
 #include <algorithm>   // 范围查询结果按时刻排序
 #include <chrono>      // 暂停时 sleep
@@ -352,6 +353,7 @@ bool OmnetAdapter::run(EngineContext &ctx) {  // 阻塞运行离散事件主循�
 
             try {
                 simlogger::PerfStats::noteEventExecuted();  // 取出并执行的事件，含随后被隔离的那一次
+                simrecord::Recorder::instance().setSimTimeSec(SIMTIME_DBL(event->getArrivalTime()));
                 getSimulation()->executeEvent(event);  // 调目标模块 handleMessage
             } catch (cTerminationException &) {
                 throw;  // 时间上限 / endSimulation：仍当正常结束
@@ -445,6 +447,40 @@ bool OmnetAdapter::injectData(const std::string &modulePath, const std::string &
     inj.simTimeSec = simTimeSec;
     inj.fields = fields;
     inj.withPayload = true;
+    scheduler_->queueInject(std::move(inj));
+    return true;
+}
+
+bool OmnetAdapter::injectData(const std::string &modulePath, const std::string &msgName,
+                              std::uint32_t typeId, const void *data, std::size_t size,
+                              double simTimeSec, EngineContext &ctx) {
+    if (!scheduler_) {
+        ctx.lastError = "OmnetAdapter not initialized";
+        return false;
+    }
+    if (size > 0 && !data) {
+        ctx.lastError = "injectData blob: data is null";
+        return false;
+    }
+    if (typeId == 0 && size != 0) {
+        ctx.lastError = "injectData blob: typeId 0 requires empty payload";
+        return false;
+    }
+    if (typeId != 0 && size == 0) {
+        ctx.lastError = "injectData blob: typeId requires payload bytes";
+        return false;
+    }
+    PendingInject inj;
+    inj.modulePath = modulePath;
+    inj.msgName = msgName;
+    inj.simTimeSec = simTimeSec;
+    inj.typeId = typeId;
+    inj.withPayload = true;
+    inj.binary = true;
+    if (size > 0) {
+        const std::uint8_t *begin = static_cast<const std::uint8_t *>(data);
+        inj.bytes.assign(begin, begin + size);
+    }
     scheduler_->queueInject(std::move(inj));
     return true;
 }

@@ -19,9 +19,74 @@ function Get-ProductRoot {
     Split-Path -Parent (Split-Path -Parent $BuildDir)
 }
 
+# ---------------------------------------------------------------------------
+# 陈旧构建树自愈（产品目录被“移动/复制”后）：
+#   CMakeCache 里记录的是旧绝对路径（build dir / source dir / clang.exe），
+#   直接 cmake --build 会报 "CMakeCache.txt directory ... is different" 或
+#   找不到 clang++.exe。此处检测到即只清 CMake/Ninja 状态（保留 bin\、config\
+#   等产物）后重新 configure，无需手工删 build 目录。
+# ---------------------------------------------------------------------------
+
+function Normalize-PathKey([string]$p) {
+    if ([string]::IsNullOrWhiteSpace($p)) { return "" }
+    $t = $p.Trim().Trim('"').Replace('\', '/')
+    while ($t.Length -gt 1 -and $t.EndsWith('/')) { $t = $t.Substring(0, $t.Length - 1) }
+    return $t.ToLowerInvariant()
+}
+
+function Get-CacheValue([string]$cachePath, [string]$key) {
+    $m = Select-String -LiteralPath $cachePath -Pattern ('^' + [regex]::Escape($key) + ':[^=]*=(.*)$') -List
+    if ($null -eq $m) { return "" }
+    return $m.Matches[0].Groups[1].Value.Trim()
+}
+
+function Get-StaleCacheReason([string]$cachePath, [string]$buildDir, [string]$root) {
+    $own = ""
+    $header = Get-Content -LiteralPath $cachePath -TotalCount 3 -ErrorAction SilentlyContinue |
+        Where-Object { $_ -like '# For build in directory:*' }
+    if ($header) { $own = ($header -replace '^# For build in directory:\s*', '').Trim() }
+    if ($own -and (Normalize-PathKey $own) -ne (Normalize-PathKey $buildDir)) {
+        return "cache was generated in '$own'"
+    }
+    $src = Get-CacheValue $cachePath 'CMAKE_HOME_DIRECTORY'
+    if ($src -and (Normalize-PathKey $src) -ne (Normalize-PathKey $root)) {
+        return "cache points to source dir '$src'"
+    }
+    foreach ($k in @('CMAKE_COMMAND', 'CMAKE_CXX_COMPILER', 'CMAKE_MAKE_PROGRAM')) {
+        $v = Get-CacheValue $cachePath $k
+        if ($v -and ($v -match '^[A-Za-z]:[\\/]' -or $v.StartsWith('/'))) {
+            if (-not (Test-Path -LiteralPath $v)) { return "cached $k is missing: $v" }
+        }
+    }
+    return ""
+}
+
+function Reset-CmakeState([string]$dir) {
+    foreach ($name in @('CMakeCache.txt', 'build.ninja', 'rules.ninja', 'cmake_install.cmake',
+                        '.ninja_deps', '.ninja_log', 'CMakeScripts')) {
+        $p = Join-Path $dir $name
+        if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force }
+    }
+    $cmakeFiles = Join-Path $dir 'CMakeFiles'
+    if (Test-Path -LiteralPath $cmakeFiles) { Remove-Item -LiteralPath $cmakeFiles -Recurse -Force }
+    Write-Host "Cleaned stale CMake/Ninja state in $dir (bin/ and config/ outputs kept)"
+}
+
 function Ensure-CmakeConfigured {
-    if (Test-Path -LiteralPath (Join-Path $BuildDir 'CMakeCache.txt')) {
-        return
+    $cachePath = Join-Path $BuildDir 'CMakeCache.txt'
+    if (Test-Path -LiteralPath $cachePath) {
+        $reason = Get-StaleCacheReason $cachePath $BuildDir (Get-ProductRoot)
+        if ($reason) {
+            Write-Host "Stale build tree detected: $reason"
+            Write-Host "This happens after moving/copying the product folder; the cache will be rebuilt."
+            Reset-CmakeState $BuildDir
+            if ($Action -eq 'clean') {
+                Write-Host "Cleaned stale build tree in $BuildDir"
+                exit 0
+            }
+        } else {
+            return
+        }
     }
     if ($Action -eq 'clean') {
         Write-Host "No CMake cache in $BuildDir; nothing to clean"
@@ -72,6 +137,13 @@ function Invoke-RefreshVsProjects {
     if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) {
         throw "write_vs_makefile_sln.ps1 failed ($LASTEXITCODE)"
     }
+}
+
+# 工具链自带的 cmake.exe 在 tools\...\mingw64\bin：缓存已存在时不会走上面的配置分支，
+# 这里统一前置到 PATH，避免直接调用 cmake 时报 CommandNotFound（VS 生成解决方案时同理由此受益）。
+$toolchainBin = Join-Path (Get-ProductRoot) "tools\win32.x86_64\mingw64\bin"
+if (Test-Path -LiteralPath $toolchainBin) {
+    $env:PATH = "$toolchainBin;$env:PATH"
 }
 
 $md5 = [System.Security.Cryptography.MD5]::Create()

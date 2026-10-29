@@ -37,6 +37,31 @@ struct Frame {
     std::vector<unsigned char> payload;
 };
 
+/** @brief topics 为空表示不过滤。否则帧主题必须在名单里。 */
+bool topicSelected(const std::string &frameTopic, const std::vector<std::string> &topics) {
+    if (topics.empty()) {
+        return true;
+    }
+    for (std::size_t i = 0; i < topics.size(); ++i) {
+        if (topics[i] == frameTopic) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** @brief 把一帧写成查询字节里的一条。布局与 decodeSerializedFrames 对应。 */
+void appendSerializedFrame(std::vector<unsigned char> *out, const StoredFrame &frame) {
+    io::appendF64(out, frame.simTimeSec);
+    io::appendU64(out, frame.seq);
+    io::appendU32(out, frame.flags);
+    io::appendStr(out, frame.topic);
+    io::appendU32(out, static_cast<uint32_t>(frame.payload.size()));
+    if (!frame.payload.empty()) {
+        out->insert(out->end(), frame.payload.begin(), frame.payload.end());
+    }
+}
+
 /** 从内存文件里按小端读一个 u32。调用方保证剩下的字节够。 */
 uint32_t readU32(const unsigned char *p) {
     return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) |
@@ -380,6 +405,15 @@ std::string ReplaySession::lastError() const {
 
 bool ReplaySession::collectStored(const std::string &topic, double tBeginSec, double tEndSec,
                                   std::vector<StoredFrame> *out) const {
+    std::vector<std::string> topics;
+    if (!topic.empty()) {
+        topics.push_back(topic);
+    }
+    return collectStored(topics, tBeginSec, tEndSec, TimeOrder::Ascending, out);
+}
+
+bool ReplaySession::collectStored(const std::vector<std::string> &topics, double tBeginSec, double tEndSec,
+                                  TimeOrder order, std::vector<StoredFrame> *out) const {
     if (!out) {
         return false;
     }
@@ -398,7 +432,7 @@ bool ReplaySession::collectStored(const std::string &topic, double tBeginSec, do
         if (!readFrame(impl_->file, impl_->index[i].offset, &frame)) {
             return false;                                   // 载荷 CRC 不对，不把半截帧交出去
         }
-        if (!topic.empty() && frame.topic != topic) {
+        if (!topicSelected(frame.topic, topics)) {
             continue;
         }
         StoredFrame stored;
@@ -408,6 +442,36 @@ bool ReplaySession::collectStored(const std::string &topic, double tBeginSec, do
         stored.topic = frame.topic;
         stored.payload.swap(frame.payload);
         out->push_back(std::move(stored));
+    }
+    if (order == TimeOrder::Descending) {
+        std::reverse(out->begin(), out->end());            // 索引已按时刻升序，反转后就是倒序
+    }
+    return true;
+}
+
+bool ReplaySession::collectSerialized(const std::string &topic, double tBeginSec, double tEndSec,
+                                      TimeOrder order, std::vector<unsigned char> *out) const {
+    std::vector<std::string> topics;
+    if (!topic.empty()) {
+        topics.push_back(topic);
+    }
+    return collectSerialized(topics, tBeginSec, tEndSec, order, out);
+}
+
+bool ReplaySession::collectSerialized(const std::vector<std::string> &topics, double tBeginSec,
+                                      double tEndSec, TimeOrder order,
+                                      std::vector<unsigned char> *out) const {
+    if (!out) {
+        return false;
+    }
+    std::vector<StoredFrame> frames;
+    if (!collectStored(topics, tBeginSec, tEndSec, order, &frames)) {
+        return false;
+    }
+    out->clear();
+    io::appendU32(out, static_cast<uint32_t>(frames.size()));
+    for (std::size_t i = 0; i < frames.size(); ++i) {
+        appendSerializedFrame(out, frames[i]);
     }
     return true;
 }
@@ -452,6 +516,94 @@ bool decodeStoredLaunch(const StoredFrame &frame, LaunchFact *out) {
 bool decodeStoredHit(const StoredFrame &frame, HitFact *out) {
     return frame.topic == HitFact::topic() &&
            codec::decodeHitBytes(frame.payload.data(), frame.payload.size(), out);
+}
+
+namespace {
+
+bool openAndQuery(const std::string &path, const std::vector<std::string> &topics, double tBeginSec,
+                  double tEndSec, TimeOrder order, std::vector<StoredFrame> *frames,
+                  std::vector<unsigned char> *bytes, std::string *error) {
+    ReplaySession session;
+    if (!session.open(path)) {
+        if (error) {
+            *error = session.lastError();
+        }
+        return false;
+    }
+    const bool ok = frames ? session.collectStored(topics, tBeginSec, tEndSec, order, frames)
+                           : session.collectSerialized(topics, tBeginSec, tEndSec, order, bytes);
+    if (!ok) {
+        if (error) {
+            *error = session.lastError().empty() ? std::string("查询记录失败") : session.lastError();
+        }
+        return false;
+    }
+    if (error) {
+        error->clear();
+    }
+    return true;
+}
+
+std::vector<std::string> oneTopic(const std::string &topic) {
+    std::vector<std::string> topics;
+    if (!topic.empty()) {
+        topics.push_back(topic);
+    }
+    return topics;
+}
+
+}  // namespace
+
+bool queryBySimTime(const std::string &path, const std::string &topic, double tBeginSec, double tEndSec,
+                    TimeOrder order, std::vector<StoredFrame> *out, std::string *error) {
+    return openAndQuery(path, oneTopic(topic), tBeginSec, tEndSec, order, out, 0, error);
+}
+
+bool queryBySimTime(const std::string &path, const std::vector<std::string> &topics, double tBeginSec,
+                    double tEndSec, TimeOrder order, std::vector<StoredFrame> *out, std::string *error) {
+    return openAndQuery(path, topics, tBeginSec, tEndSec, order, out, 0, error);
+}
+
+bool querySerializedBySimTime(const std::string &path, const std::string &topic, double tBeginSec,
+                              double tEndSec, TimeOrder order, std::vector<unsigned char> *out,
+                              std::string *error) {
+    return openAndQuery(path, oneTopic(topic), tBeginSec, tEndSec, order, 0, out, error);
+}
+
+bool querySerializedBySimTime(const std::string &path, const std::vector<std::string> &topics,
+                              double tBeginSec, double tEndSec, TimeOrder order,
+                              std::vector<unsigned char> *out, std::string *error) {
+    return openAndQuery(path, topics, tBeginSec, tEndSec, order, 0, out, error);
+}
+
+bool decodeSerializedFrames(const std::vector<unsigned char> &bytes, std::vector<StoredFrame> *out) {
+    if (!out) {
+        return false;
+    }
+    out->clear();
+    io::Cursor cur(bytes.empty() ? 0 : bytes.data(), bytes.size());
+    uint32_t count = 0;
+    if (!cur.u32(&count)) {
+        return false;
+    }
+    for (uint32_t i = 0; i < count; ++i) {
+        StoredFrame frame;
+        uint32_t flags = 0;
+        std::string payload;
+        if (!cur.f64(&frame.simTimeSec) || !cur.u64(&frame.seq) || !cur.u32(&flags) || !cur.str(&frame.topic) ||
+            !cur.str(&payload)) {
+            out->clear();
+            return false;
+        }
+        frame.flags = flags;
+        frame.payload.assign(payload.begin(), payload.end());
+        out->push_back(std::move(frame));
+    }
+    if (cur.remaining() != 0) {
+        out->clear();
+        return false;
+    }
+    return true;
 }
 
 }  // namespace simrecord

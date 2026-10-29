@@ -15,13 +15,22 @@
     <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\include\simapi\EventPriority.h">
       <Filter>imapi</Filter>
     </ClInclude>
-    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\include\simapi\FixedString.h">
-      <Filter>imapi</Filter>
-    </ClInclude>
     <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\include\simapi\ISimulationControl.h">
       <Filter>imapi</Filter>
     </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\include\simapi\link_wire.h">
+      <Filter>imapi</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\include\simapi\link_wire_map.h">
+      <Filter>imapi</Filter>
+    </ClInclude>
     <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\include\simapi\ModuleEvents.h">
+      <Filter>imapi</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\include\simapi\monitor_api.h">
+      <Filter>imapi</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\include\simapi\SteerBlob.h">
       <Filter>imapi</Filter>
     </ClInclude>
   </ItemGroup>

@@ -19,6 +19,7 @@
 #include "adapter/ModuleRuntime.h"
 #include "platform/EngineInjectMessage.h"
 
+#include "omnetpp/ccontextswitcher.h"
 #include "omnetpp/cenvir.h"
 #include "omnetpp/cevent.h"
 #include "omnetpp/cexception.h"
@@ -251,10 +252,17 @@ void EngineScheduler::flushInjects() {
         const simtime_t t = SimTime(inj.simTimeSec);
         const simtime_t now = sim->getSimTime();
         const simtime_t at = t < now ? now : t;
+        // flush 在调度器里，默认主人是 globalOwningContext。切到目标模块再 new，
+        // 报文才会归这个模块，scheduleAt 才收。
+        cContextSwitcher ctx(simple);
         if (inj.withPayload) {
             models::EngineInjectMessage *msg =
                 new models::EngineInjectMessage(inj.msgName.empty() ? "pluginData" : inj.msgName.c_str());
-            msg->setFields(inj.fields);
+            if (inj.binary) {
+                msg->setPayload(inj.typeId, inj.bytes);
+            } else {
+                msg->setFields(inj.fields);
+            }
             simple->scheduleAt(at, msg);
         } else {
             cMessage *msg = new cMessage(inj.msgName.c_str());

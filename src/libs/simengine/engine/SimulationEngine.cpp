@@ -9,6 +9,7 @@
 #include "engine/SimulationEngine.h"  // 本类声明：initialize / startAsync / stop 等
 
 #include "simauth/AuthService.h"       // 认证开启时，启停要有会话
+#include "simrecord/FactPublish.h"     // 把宿主总线交给模型，模型用它发布仿真事实
 #include "simrecord/Recorder.h"        // 这次运行可选的记录文件
 #include "simrecord/ReplayService.h"   // 运行中的回放请求，走另一条总线
 
@@ -29,7 +30,7 @@ omnetpp::cStaticFlag g_omnetStaticFlag;  // 本翻译单元静态对象，进程
 SimulationEngine::SimulationEngine()  // 构造引擎并创建适配器
     : adapter_(new adapter::OmnetAdapter()),  // 拥有 OmnetAdapter，负责内核生命周期
       simThreadActive_(false),                // 工作线程尚未跑 run()，对外 isBusy() 为假
-      recordBus_(0) {}                        // 还没有仿真总线；模型事实仍可写入记录文件
+      recordBus_(0) {}                        // 还没有仿真总线；模型要等 setEventBus 之后才能发布事实
 
 /**
  * @brief 析构：先停线程再关内核，避免 DLL 卸载后 OMNeT 仍在跑。
@@ -84,9 +85,8 @@ bool SimulationEngine::beginRunRecording(const std::string &scenarioName, const 
         ctx_.lastError = rec.lastError();
         return false;
     }
-    if (recordBus_) {                                       // 只订仿真总线。回放总线不在这里
-        rec.attach(*recordBus_);
-    }
+    // 不在这里订阅总线。模型把机动、探测、发射、命中 publish 出去，
+    // 外部记录插件过滤后再 note* 写入上面这个文件。插件消息不进记录。
     activeRecordFile_ = path;
     return true;
 }
@@ -436,6 +436,13 @@ bool SimulationEngine::injectData(const std::string &modulePath, const std::stri
                     : false;
 }
 
+bool SimulationEngine::injectData(const std::string &modulePath, const std::string &msgName,
+                                  std::uint32_t typeId, const void *data, std::size_t size,
+                                  double simTimeSec) {
+    return adapter_ ? adapter_->injectData(modulePath, msgName, typeId, data, size, simTimeSec, ctx_)
+                    : false;
+}
+
 int SimulationEngine::pendingEventCount() const {
     return adapter_ ? adapter_->pendingEventCount() : 0;
 }
@@ -555,6 +562,7 @@ std::string SimulationEngine::nedFolder() const {  // 返回上次加载的 NED 
 void SimulationEngine::setEventBus(simfw::EventBus *bus) {
     std::lock_guard<std::mutex> lock(mu_);
     recordBus_ = bus;                                   // 不拥有。卸载插件前要先停仿真
+    simrecord::bindFactBus(bus);                        // 模型 publishFact 发到这条总线
 }
 
 bool SimulationEngine::requestReplay(const std::string &recordFile, double scale,

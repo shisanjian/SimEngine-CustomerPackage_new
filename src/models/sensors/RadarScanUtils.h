@@ -10,7 +10,7 @@
 
 #include <omnetpp.h>
 #include "simlogger/SimLogger.h"
-#include "simrecord/Recorder.h"  // 旧雷达演示：探测到时同样写事实
+#include "simrecord/FactPublish.h"  // 旧雷达演示：探测到时同样发到总线
 #include <string>
 #include <vector>
 
@@ -91,7 +91,7 @@ inline void applyScanResult(const RadarScanResult &result, const std::string &ra
         seen.distanceKm = result.distanceKm;
         seen.latitude = result.target.latitude;
         seen.longitude = result.target.longitude;
-        simrecord::noteDetection(seen);
+        simrecord::publishFact(seen);              // 主题 simrecord/detection
     } else {
         SIM_INFO(simlogger::LogCategory::Model) << "  【未探测到】[" << radarId << "] 目标=" << result.target.platformId
                   << " 位置=(" << result.target.latitude << ", "

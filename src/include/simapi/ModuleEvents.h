@@ -10,8 +10,11 @@
  * 调用方不必 pause、不必自建线程；内部由仿真线程 flush，总线工作线程派发回执。
  */
 
+#include <cstddef>
+#include <cstdint>
 #include <map>
 #include <string>
+#include <vector>
 
 namespace simapi {
 
@@ -31,7 +34,8 @@ struct CreateModuleEvent {
  * @brief 总线版 injectData。主题：simengine/inject_data
  *
  * 与 ISimulationControl::injectAt / injectData 成对：这条带字段，injectAt 只有名字。
- * simengine.core 订阅后转调 injectData。字段、路径规则与接口相同。
+ * simengine.core 订阅后转调 injectData。typeId 为 0 时用 fields；
+ * typeId 非 0 时用 bytes，转成二进制 injectData。
  *
  * 外部插件示例：
  * @code
@@ -46,10 +50,22 @@ struct CreateModuleEvent {
 struct InjectDataEvent {
     std::string modulePath;  ///< 目标模块全路径；平台外壳会投到 core
     std::string msgName;     ///< 报文名字，日志用
-    std::map<std::string, std::string> fields;  ///< 模型解释的键值，数字也写成字符串
+    std::map<std::string, std::string> fields;  ///< typeId 为 0 时的键值，数字也写成字符串
+    std::uint32_t typeId;    ///< 0=字符串键值；非 0=二进制，对应 SteerBlob.h 里的编号
+    std::vector<std::uint8_t> bytes;  ///< typeId 非 0 时的结构体字节
     double simTimeSec;       ///< 到达仿真时刻；早于当前时刻则改到现在
 
-    InjectDataEvent() : simTimeSec(0.0) {}
+    InjectDataEvent() : typeId(0), simTimeSec(0.0) {}
+
+    /** @brief 把结构体拷进 bytes，并记下类型编号。data 为空或 size 为 0 时 bytes 为空。 */
+    void setPayload(std::uint32_t id, const void *data, std::size_t size) {
+        typeId = id;
+        bytes.clear();
+        if (data && size > 0) {
+            const unsigned char *raw = static_cast<const unsigned char *>(data);
+            bytes.assign(raw, raw + size);
+        }
+    }
 
     static const char *topic() { return "simengine/inject_data"; }
 };

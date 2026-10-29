@@ -20,9 +20,25 @@
 //       m.id = "simengine.core";     // ← 这里的字符串才是配置里要用的 id
 //       m.id = "sample.echo";
 //
-//   本工程当前两个插件的 id 固定为：
-//       simengine.core   → 对应 DLL：SimEnginePlugin.dll
-//       sample.echo      → 对应 DLL：SampleEchoPlugin.dll
+//   本工程当前插件的 id 固定为：
+//       simengine.core          → 对应 DLL：SimEnginePlugin.dll
+//       sample.record           → 对应 DLL：SampleRecordPlugin.dll
+//                                 （须排在 sample.echo 前面，记录文件在仿真开始前打开）
+//       sample.echo             → 对应 DLL：SampleEchoPlugin.dll
+//       test.heartbeat.a        → 对应 DLL：TestHeartbeatAPlugin.dll
+//                                 （自测：恒在线样板，挂监控统一节拍自动上报）
+//       test.heartbeat.b        → 对应 DLL：TestHeartbeatBPlugin.dll
+//                                 （自测：自有线程自主心跳，每 10s 静默 5s 演示断联/恢复）
+//       test.health.sink        → 对应 DLL：HealthSinkPlugin.dll
+//                                 （自测：订阅健康表并实时写 config/logs/health_table.log）
+//       monitor.status          → 对应 DLL：MonitorStatusPlugin.dll
+//                                 （状态监控：本端插件/显控心跳 + 对端热备整表判定，
+//                                   配置见 config/monitor.json）
+//       net.bridge              → 对应 DLL：NetBridgePlugin.dll
+//                                 （内部网络组件：TCP 接入显控/对端热备，
+//                                   配置见 config/netbridge.json）
+//
+//   三项自测插件排在 monitor.status 之前。监控最后装载，避免依赖先启动的插件再回头订阅。
 //
 //   命名习惯（推荐，不是强制）：
 //       公司或产品.模块   例如  simengine.core / sample.echo / acme.radar
@@ -62,9 +78,39 @@
       "comment": "id 来自 SimEnginePlugin 的 m.id；DLL 名是 SimEnginePlugin.dll"
     },
     {
+      "id": "sample.record",
+      "enabled": true,
+      "comment": "订阅模型发出的仿真事实，过滤后写入 records/*.srec；须排在 sample.echo 前面，文件才会在仿真开始前打开"
+    },
+    {
       "id": "sample.echo",
       "enabled": true,
-      "comment": "id 来自 EchoPlugin 的 m.id；DLL 名是 SampleEchoPlugin.dll；必须写在引擎后面"
+      "comment": "id 来自 EchoPlugin 的 m.id；启动仿真；含动态模块增删示例（接口+总线）"
+    },
+    {
+      "id": "test.heartbeat.a",
+      "enabled": true,
+      "comment": "自测：恒在线（四步接入 + 监控统一节拍）"
+    },
+    {
+      "id": "test.heartbeat.b",
+      "enabled": true,
+      "comment": "自测：自有线程心跳，每 10s 静默 5s"
+    },
+    {
+      "id": "test.health.sink",
+      "enabled": true,
+      "comment": "自测：健康表写入 config/logs/health_table.log"
+    },
+    {
+      "id": "monitor.status",
+      "enabled": true,
+      "comment": "状态监控（本端插件/显控/对端热备），配置见 config/monitor.json"
+    },
+    {
+      "id": "net.bridge",
+      "enabled": true,
+      "comment": "内部网络组件（TCP 接入显控/对端热备），配置见 config/netbridge.json。排在 monitor.status 之后"
     }
   ]
 }

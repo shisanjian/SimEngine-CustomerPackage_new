@@ -39,7 +39,7 @@ void ComponentBase::initializeComponent(int /*stage*/) {}  // 派生类覆盖；
  * 派生类的扫描/移动定时消息必须在覆盖的 handleMessage 里先拦掉，
  * 否则会走进这里被当成未知消息删掉。
  */
-void ComponentBase::handleMessage(cMessage *msg) {  // 每当有消息送达本模块时由内核调用
+void ComponentBase::handleMessage(cMessage *msg) {// 每当有消息送达本模块时由内核调用
     SIM_LOG_SCOPE(getFullPath());
     CombatMessage *cm = dynamic_cast<CombatMessage *>(msg);  // 尝试转为作战报文；不是则为 nullptr
     if (cm) {                         // 是航迹、交战命令、制导等作战报文

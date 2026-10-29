@@ -9,13 +9,43 @@ function(simengine_apply_flags target_name)
     endif()
 endfunction()
 
+# 每个我们链接的模块占 16MB，从 0x20000000 往上排。
+# 预编译的 libstdc++/libgcc/libopp 由 RebasePrebuiltDlls.cmake 排在 0x10000000 一带。
+# 两边关掉 ASLR 后，跨 DLL 的 32 位伪重定位距离才稳定落在 2GB 以内。
+set(_simengine_image_base 536870912) # 0x20000000
+set_property(GLOBAL PROPERTY SIMENGINE_NEXT_IMAGE_BASE ${_simengine_image_base})
+
+function(simengine_format_hex out_var value)
+    set(digits "0123456789abcdef")
+    set(hex "")
+    set(v "${value}")
+    if(v EQUAL 0)
+        set(${out_var} "0" PARENT_SCOPE)
+        return()
+    endif()
+    while(v GREATER 0)
+        math(EXPR d "${v} % 16")
+        string(SUBSTRING "${digits}" ${d} 1 digit)
+        set(hex "${digit}${hex}")
+        math(EXPR v "${v} / 16")
+    endwhile()
+    set(${out_var} "${hex}" PARENT_SCOPE)
+endfunction()
+
 function(simengine_mingw_link target_name)
     if(MINGW OR CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+        get_property(_base GLOBAL PROPERTY SIMENGINE_NEXT_IMAGE_BASE)
+        if(NOT _base)
+            set(_base 536870912)
+        endif()
+        math(EXPR _next "${_base} + 16777216") # 16 MiB，大于当前最大的 liblogger
+        set_property(GLOBAL PROPERTY SIMENGINE_NEXT_IMAGE_BASE ${_next})
+        simengine_format_hex(_base_hex ${_base})
         target_link_options(${target_name} PRIVATE
             "-fuse-ld=lld"
-            # 64 位高熵 ASLR 会把 DLL 放到相距超过 2GB 的地址。
-            # MinGW 启动时用 32 位伪重定位修正跨 DLL 的数据引用，超出范围就在加载插件时失败。
             "-Wl,--disable-high-entropy-va"
+            "-Wl,--disable-dynamicbase"
+            "-Wl,--image-base,0x${_base_hex}"
         )
         target_link_libraries(${target_name} PRIVATE stdc++)
     endif()

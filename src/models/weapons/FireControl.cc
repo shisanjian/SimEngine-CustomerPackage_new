@@ -13,7 +13,7 @@
 #include "platform/PlatformRegistry.h"  // 包含平台名册：确认目标仍活着
 
 #include "simlogger/SimLogger.h"  // 提供统一日志
-#include "simrecord/Recorder.h"   // 发射成功时写一条事实
+#include "simrecord/FactPublish.h"  // 发射成功时把事实发到总线
 #include <sstream>   // 提供 std::ostringstream，拼导弹 platformId
 
 using namespace omnetpp;  // 引入 OMNeT++ 命名空间，使 cMessage、simTime 等可直接书写
@@ -187,7 +187,7 @@ void FireControl::tryLaunch() {  // 自动或命令延迟到期时调用
         fired.latitude = spec.latitude;
         fired.longitude = spec.longitude;
         fired.headingDeg = spec.headingDeg;
-        simrecord::noteLaunch(fired);             // 回放不会因此再创建导弹
+        simrecord::publishFact(fired);            // 主题 simrecord/launch。回放不会因此再创建导弹
         CombatMessage *ack = new CombatMessage("launchAck");  // 创建发射回执报文
         ack->setKind(CK_LAUNCH_ACK);              // 设置报文种类为发射确认
         ack->setTargetId(spec.platformId);        // 借用 targetId 字段填导弹 ID

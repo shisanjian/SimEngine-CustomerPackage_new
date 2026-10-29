@@ -13,8 +13,11 @@
 #include "platform/GeoUtils.h"          // 包含地理工具：按航向推进、两点距离
 #include "platform/PlatformRegistry.h"  // 包含平台名册：add / remove / find / subordinatesOf
 
+#include "simapi/SteerBlob.h"
 #include "simlogger/SimLogger.h"  // 统一日志
-#include "simrecord/Recorder.h"   // 机动和命中写入录制队列
+#include "simrecord/FactPublish.h"  // 机动和命中发到总线，由外部记录插件过滤后落盘
+
+#include <cstring>
 
 using namespace omnetpp;  // 引入 OMNeT++ 命名空间，使 cMessage、simTime、Define_Module 等可直接书写
 
@@ -165,7 +168,7 @@ void PlatformCore::advanceMotion() {  // 每个移动周期调用一次，更新
     move.headingDeg = headingDeg_;
     move.speedMps = speedMps_;
     move.alive = alive_ ? 1 : 0;
-    simrecord::noteManeuver(move);                            // 未录制时立刻返回
+    simrecord::publishFact(move);                          // 主题 simrecord/maneuver。没绑总线时直接返回
 
     if (kind_ != PlatformKind::Missile || targetId_.empty()) {  // 非导弹或未指定目标
         return;  // 飞机或未指定目标：只飞不撞，直接返回
@@ -201,7 +204,7 @@ void PlatformCore::detonateOn(PlatformCore *target) {  // 导弹进入杀伤半�
     hit.distanceKm = GeoUtils::distanceKm(latitude_, longitude_, target->latitude(), target->longitude());
     hit.latitude = latitude_;
     hit.longitude = longitude_;
-    simrecord::noteHit(hit);                                   // 回放只重发这条结果，不会再引爆
+    simrecord::publishFact(hit);                               // 主题 simrecord/hit。外部插件记下后，回放只重发这条结果
 
     target->setAlive(false);  // 标记目标不再存活；雷达之后跳过它
     alive_ = false;           // 标记本弹不再推进
@@ -271,6 +274,13 @@ void PlatformCore::setAltitudeM(double altitudeM) {
 void PlatformCore::applyPluginData(const EngineInjectMessage *msg) {
     if (!msg) {
         return;
+    }
+    if (msg->typeId() == simapi::kSteerBlobTypeId &&
+        msg->payloadSize() == sizeof(simapi::SteerBlob) && msg->payloadData()) {
+        simapi::SteerBlob cmd;
+        std::memcpy(&cmd, msg->payloadData(), sizeof(cmd));
+        setHeadingDeg(headingDeg_ + cmd.headingDegDelta);
+        setSpeedMps(cmd.speedMps);
     }
     double v = 0.0;
     if (msg->fieldAsDouble("latitude", &v)) {  // 插件 fields["latitude"]="39.90"

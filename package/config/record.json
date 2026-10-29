@@ -1,0 +1,31 @@
+// =============================================================================
+// 数据记录主题。字段名和取值用英文，说明写在注释里。
+// =============================================================================
+//
+// 改完保存，重新打开软件后生效。
+// 请改软件目录下 config\record.json 这一份。
+// 文件打不开或 topics 写错时，这一份不生效，软件默认什么都不记录。
+//
+// record 为 true 的主题才会写入 records\*.srec。
+// 名单里没有的主题也不记录。下面每一项默认都是 false。
+// 运行中还可以通过录制器的增删改查改这份名单，改完立刻生效，不写回这个文件。
+// 下次启动仍以这个文件为准。
+// 调用顺序见 src/tests/test_record_replay/main.cpp 里的 teachTopicRecording。
+// =============================================================================
+
+{
+  "topics": [
+    { "name": "simrecord/maneuver", "record": false },
+    { "name": "simrecord/detection", "record": false },
+    { "name": "simrecord/launch", "record": false },
+    { "name": "simrecord/hit", "record": false },
+    { "name": "simengine/state", "record": false },
+    { "name": "simengine/heartbeat", "record": false },
+    { "name": "simhost/quit", "record": false },
+    { "name": "simengine/clock_mode", "record": false },
+    { "name": "simengine/create_module", "record": false },
+    { "name": "simengine/delete_module", "record": false },
+    { "name": "simengine/module_op_result", "record": false },
+    { "name": "sample/echo_ack", "record": false }
+  ]
+}

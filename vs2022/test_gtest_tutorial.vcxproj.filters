@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="test_gtest_tutorial">
+      <UniqueIdentifier>{70344daa-f53e-4d75-8bd7-5aed31c36f16}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_gtest_tutorial\Assertions.cpp">
+      <Filter>test_gtest_tutorial</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_gtest_tutorial\Fixture.cpp">
+      <Filter>test_gtest_tutorial</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_gtest_tutorial\Parameters.cpp">
+      <Filter>test_gtest_tutorial</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\test_gtest_tutorial\sample_port.h">
+      <Filter>test_gtest_tutorial</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

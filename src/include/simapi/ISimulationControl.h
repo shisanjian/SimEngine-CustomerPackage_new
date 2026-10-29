@@ -9,11 +9,14 @@
  *   → queryInterface(kSimulationControlIid)
  *   → startAsync / pause / resume / stop / restart / changeScenario ...
  *
- * IID 版本 2.8：仿真过程中可选择开启或关掉回放。2.7、2.6、2.5 的 IID 仍可 queryInterface。
+ * IID 版本 2.11：injectData 增加 typeId + 字节块重载，与字符串键值共存。
+ * 2.10 及更早的 IID 仍可 queryInterface。
  */
 
 #include "simfw/Status.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
@@ -235,6 +238,8 @@ public:
      * @param msgName    报文名字，日志/调试用，如 "pluginSteer"
      * @param fields     模型解释的键值。数字也写成字符串，如 "30"、"39.90"
      * @param simTimeSec 到达仿真时刻；早于当前时刻则改到现在
+     *
+     * 整包字节走本类末尾的同名重载（typeId + data + size），两条互不影响。
      */
     virtual bool injectData(const std::string &modulePath, const std::string &msgName,
                             const std::map<std::string, std::string> &fields,
@@ -403,12 +408,32 @@ public:
      * @return 队列已空为 true。超时或当前没停在暂停上为 false，原因见 lastError
      */
     virtual bool waitUntilModulesLoaded(int timeoutMs) = 0;
+
+    /**
+     * @brief injectData 的二进制重载，与字符串键值版共存。声明在虚表末尾。
+     *
+     * 返回前把 data 的 size 个字节拷进队列。msgName 只用于日志，格式由 typeId 区分。
+     * 调用见 EchoPlugin，接收见 PlatformCore::applyPluginData，结构体见 SteerBlob.h。
+     *
+     * @param modulePath 目标模块全路径；平台外壳会投到 core
+     * @param msgName    报文名字，只用于日志。空串时仿真线程记成 "pluginData"
+     * @param typeId     格式编号。0 只能配空包；非 0 必须带与该编号对应的结构体字节
+     * @param data       结构体首地址。size 为 0 时可以为 nullptr
+     * @param size       字节数，一般写 sizeof(结构体)
+     * @param simTimeSec 到达仿真时刻；早于当前时刻则改到现在
+     * @return 已入队为 true。调度器未就绪、data 为空但 size 大于 0、
+     *         typeId 为 0 但 size 不为 0、typeId 非 0 但 size 为 0 时为 false，原因见 lastError
+     */
+    virtual bool injectData(const std::string &modulePath, const std::string &msgName,
+                            std::uint32_t typeId, const void *data, std::size_t size,
+                            double simTimeSec) = 0;
 };
 
-/** @brief queryInterface 接口 ID（2.10：运行中可向模型投递字段数据）。 */
-static const char *kSimulationControlIid = "simengine.ISimulationControl/2.10";
+/** @brief queryInterface 接口 ID（2.11：injectData 增加 typeId + 字节块重载）。 */
+static const char *kSimulationControlIid = "simengine.ISimulationControl/2.11";
 
 /** @brief 旧 IID 仍然返回同一个接口指针。新方法加在虚表末尾。 */
+static const char *kSimulationControlIid210 = "simengine.ISimulationControl/2.10";
 static const char *kSimulationControlIid29 = "simengine.ISimulationControl/2.9";
 static const char *kSimulationControlIid28 = "simengine.ISimulationControl/2.8";
 static const char *kSimulationControlIid27 = "simengine.ISimulationControl/2.7";

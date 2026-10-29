@@ -1,0 +1,36 @@
+// =============================================================================
+// 达梦数据库连接。字段名用英文，说明写在注释里。
+// =============================================================================
+//
+// 请改软件目录下 config\database.json 这一份。编译时如果这份还不存在，才会从源码拷过去。
+// enabled 为 false 时，宿主照常启动，不连接数据库。
+// 密码也可以不写在这里，而由环境变量 SIMENGINE_DB_PASSWORD 覆盖。
+// 表名和列名不能当作问号参数传入。
+// Windows 要在系统目录的 dm_svc.conf 里写 CHAR_CODE=(PG_UTF8)，中文才能按 UTF-8 读写。
+// 麒麟上同一行写在 /etc/dm_svc.conf。
+// =============================================================================
+
+{
+  "database": {
+    "enabled": true,
+    "driver": "DM8 ODBC DRIVER",
+    "host": "127.0.0.1",
+    "port": 5236,
+    "database": "DAMENG",
+    "username": "SYSDBA",
+    "password": "",
+    "pool": {
+      "minSize": 1,
+      "maxSize": 4,
+      "acquireTimeoutMs": 3000,
+      "connectTimeoutSec": 5,
+      "queryTimeoutSec": 10,
+      "reconnectIntervalMs": 1000
+    },
+    "asyncWrite": {
+      "enabled": true,
+      "workers": 1,
+      "queueSize": 1000
+    }
+  }
+}

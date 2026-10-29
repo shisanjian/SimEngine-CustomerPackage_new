@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="sample_record_plugin">
+      <UniqueIdentifier>{a85eacdd-a331-47fe-8dd6-2bcfc16e763a}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\sample_record_plugin\RecordPlugin.cpp">
+      <Filter>sample_record_plugin</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\sample_record_plugin\RecordPlugin.h">
+      <Filter>sample_record_plugin</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

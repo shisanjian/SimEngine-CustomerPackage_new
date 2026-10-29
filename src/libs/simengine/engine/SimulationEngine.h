@@ -18,6 +18,8 @@
 #include "simapi/ISimulationControl.h"
 
 #include <atomic>
+#include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -84,8 +86,8 @@ public:
     bool startAsync(const std::string &networkName, double timeLimitSec, const RecordLaunch &record);
 
     /**
-     * @brief 录制总线消息时订阅的总线，应是仿真宿主那条。回放不要传这条。
-     * 空指针时仍录模型直接写下的机动、探测、发射、命中。
+     * @brief 模型发布仿真事实用的总线，应是仿真宿主那条。回放不要传这条。
+     * 外部记录插件订阅这条总线上的机动、探测、发射、命中。
      */
     void setEventBus(simfw::EventBus *bus);
 
@@ -178,6 +180,11 @@ public:
      */
     bool injectData(const std::string &modulePath, const std::string &msgName,
                     const std::map<std::string, std::string> &fields, double simTimeSec);
+    /**
+     * @brief 二进制重载。说明、结构体限制和调用示例见 ISimulationControl 末尾的同名函数。
+     */
+    bool injectData(const std::string &modulePath, const std::string &msgName,
+                    std::uint32_t typeId, const void *data, std::size_t size, double simTimeSec);
 
     int pendingEventCount() const;
     bool peekNextEventTime(double *simTimeSec) const;
@@ -240,7 +247,7 @@ private:
     std::thread worker_;                              ///< 仿真工作线程
     std::atomic<bool> simThreadActive_{false};        ///< run() 期间为 true
     FinishedCallback finishedCb_;                     ///< 可为空
-    simfw::EventBus *recordBus_;                      ///< 仿真总线，录制时订阅；不拥有
+    simfw::EventBus *recordBus_;                      ///< 模型发布事实的仿真总线；不拥有
     RecordLaunch recordLaunch_;                       ///< 最近一次成功启动时的录制选择，restart 沿用
     std::string activeRecordFile_;                    ///< 最近一次这场仿真打开的记录文件
 };

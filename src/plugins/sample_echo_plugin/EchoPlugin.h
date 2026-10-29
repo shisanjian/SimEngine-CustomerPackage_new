@@ -28,6 +28,8 @@
 
 #include "simapi/ISimulationControl.h"
 
+#include "simapi/monitor_api.h"
+
 #include <atomic>
 #include <future>
 #include <string>
@@ -149,6 +151,8 @@ private:
     simfw::EventBus::Handle subModuleOp_;        /**< ModuleOpResultEvent：增删回执 */
 
     std::atomic<int> dynDemoStep_;               /**< 0=关 1=createA 2=delA 3=createB 4=delB */
+
+    simapi::PluginHeartbeatSender healthBeat_;   /**< 状态监控心跳，id=sample.echo */
 
 };
 

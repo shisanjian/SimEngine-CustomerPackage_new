@@ -12,7 +12,7 @@
 #include "platform/PlatformRegistry.h"  // 包含平台名册：all() 列出全部平台
 
 #include "simlogger/SimLogger.h"  // 统一日志：SIM_INFO / SIM_DEBUG / SIM_LOG_SCOPE，只写文件
-#include "simrecord/Recorder.h"   // 探测到目标时写一条事实
+#include "simrecord/FactPublish.h"  // 探测到目标时把事实发到总线
 
 using namespace omnetpp;  // 引入 OMNeT++ 命名空间，使 cMessage、simTime 等可直接书写
 
@@ -126,7 +126,7 @@ void RadarSensor::performScan() {  // 每个扫描周期执行一次完整探测
             seen.distanceKm = d;
             seen.latitude = tgt->latitude();
             seen.longitude = tgt->longitude();
-            simrecord::noteDetection(seen);            // 回放时第一条对应该目标的记录就是发现时刻
+            simrecord::publishFact(seen);             // 主题 simrecord/detection。回放时第一条就是发现时刻
 
             if (!host->commandSuperior().empty()) {  // 若配置了上级指挥平台
                 CombatMessage *toC2 = new CombatMessage("trackToC2");  // 创建给上级 C2 的航迹报文副本

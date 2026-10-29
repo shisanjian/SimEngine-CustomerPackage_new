@@ -128,7 +128,7 @@ public:
         return queue_.removeListener(topic, handle);
     }
 
-    /** @brief 立即处理队列中已入队的全部事件。 */
+    /** @brief 立即处理队列中已入队的全部事件。调用方线程同步执行回调。 */
     void flush() { queue_.process(); }
 
     /**
@@ -136,8 +136,18 @@ public:
      *
      * 用于一次塞入多条不同优先级事件后再按优先级弹出。
      * 未 pause 时，工作线程可能在下一条 publish 之前就把队头处理掉。
+     * 本函数不等待正在执行的回调；要等它返回用 waitIdle()。
      */
     void pauseDispatch();
+
+    /**
+     * @brief 让后台线程不再取新事件，并等到它手里正在执行的回调返回。
+     *
+     * 已经入队、还没开始的事件留在队列里。卸载插件前先调用本函数，再 flush()，
+     * 这样回调不会和 onUnload / delete 叠在一起。函数返回时后台派发仍是暂停的，
+     * 用完后要 resumeDispatch()。不要在总线回调里调用，否则会等自己返回。
+     */
+    void waitIdle();
 
     /** @brief 恢复派发；已积压的事件按优先级立即开始处理。 */
     void resumeDispatch();
@@ -159,9 +169,10 @@ private:
     std::atomic<int> isolatedListenerFaults_; ///< 已隔离的监听器异常次数
     mutable std::mutex faultMu_;              ///< 保护 lastListenerFault_
     std::string lastListenerFault_;           ///< 最近一次异常说明
-    std::mutex pauseMu_;          ///< 与 pauseCv_ 配套，避免 pause 时空转
-    std::condition_variable pauseCv_;
-    std::thread worker_;          ///< 异步处理事件的工作线程
+    std::mutex dispatchMu_;             ///< 保护 dispatchDepth_，并和 dispatchCv_ 配套
+    std::condition_variable dispatchCv_; ///< 暂停期间睡觉；回调结束时叫醒 waitIdle
+    int dispatchDepth_;                 ///< 1 表示后台线程正在执行回调
+    std::thread worker_;                ///< 异步处理事件的工作线程
 };
 
 }  // namespace simfw

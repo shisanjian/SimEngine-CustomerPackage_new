@@ -28,6 +28,8 @@ EngineInjectMessage &EngineInjectMessage::operator=(const EngineInjectMessage &o
 
 void EngineInjectMessage::copyFrom(const EngineInjectMessage &other) {
     fields_ = other.fields_;
+    typeId_ = other.typeId_;
+    payload_ = other.payload_;
 }
 
 bool EngineInjectMessage::hasField(const std::string &key) const {

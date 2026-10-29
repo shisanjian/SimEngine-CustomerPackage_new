@@ -25,14 +25,18 @@ ThreadPool::ThreadPool(std::size_t threadCount) : stop_(false) {
 }
 
 ThreadPool::~ThreadPool() {
-    // 1) 标记停止（持锁改 stop_，避免和 submit 竞态）
+    // 先把没开始的任务从队列拿出来。工人看到「已停止且队列空」才会退出；
+    // 若留在队列里，析构期间它们仍会被执行。
+    std::queue<std::function<void()> > dropped;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         stop_ = true;
+        std::swap(tasks_, dropped);
     }
-    // 2) 叫醒所有可能还在 wait 的工人，让它们检查 stop_ 并决定退出
     cv_.notify_all();
-    // 3) join：主线程卡在这里，直到每个工人都从 workerLoop return
+    // 在 join 之前丢掉这些任务，让还在 future::get() 上等待的调用方立刻得到 broken_promise，
+    // 而不是跟着正在跑的那个任务一起干等。packaged_task 析构时写入 broken_promise。
+    dropped = std::queue<std::function<void()> >();
     for (std::size_t i = 0; i < workers_.size(); ++i) {
         if (workers_[i].joinable()) {
             workers_[i].join();
@@ -88,9 +92,13 @@ ThreadPool &defaultThreadPool() {
             return (n < 2u) ? 2u : n;
         }();
 
-    // C++ 静态局部变量：第一次进函数时构造，之后线程安全地复用同一对象
-    static ThreadPool pool(kDefault);
-    return pool;
+    // 故意用堆上的对象，且从不 delete。
+    // 若写成函数内的静态 ThreadPool，进程退出时 ExitProcess 会先拆掉其它线程，
+    // 再在 libsimfw 的 DLL_PROCESS_DETACH 里析构它。析构要 join 工人，那些线程
+    // 已经不在了，join 会永久等下去，加载器锁不放开，taskkill 也杀不掉。
+    // 池占用的内存和线程由操作系统在进程结束时回收。
+    static ThreadPool *pool = new ThreadPool(kDefault);
+    return *pool;
 }
 
 }  // namespace simfw

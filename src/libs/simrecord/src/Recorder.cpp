@@ -18,9 +18,11 @@
 #include "simrecord/RunStore.h"
 #include "simapi/BusEvents.h"
 #include "simfw/EventBus.h"
+#include "simfw/MiniJson.h"
 #include "simauth/AuthService.h"
 #include "simlogger/PerfStats.h"
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
@@ -219,7 +221,18 @@ public:  // 外层 Recorder 的成员函数要读写这些字段，不能设成 
           accepted(0),
           dropped(0),
           bytesWritten(0),
+          simTimeBits(0),
           bus(0) {}
+
+    /** @brief 在已持有 mu 时按名字找主题。没有返回 -1。 */
+    int findTopic(const std::string &topic) const {
+        for (std::size_t i = 0; i < topics.size(); ++i) {
+            if (topics[i].topic == topic) {
+                return static_cast<int>(i);
+            }
+        }
+        return -1;
+    }
 
     /**
      * 写线程主循环。start 里启动，stop 把 stopping 置真并 join 它。
@@ -329,7 +342,7 @@ public:  // 外层 Recorder 的成员函数要读写这些字段，不能设成 
 
     /**
      * 仿真线程和总线线程共用的入队口。不写文件。
-     * 没在录制或录制已暂停时直接返回，不算丢帧。
+     * 没在录制、录制已暂停，或该主题没有打开记录时直接返回，不算丢帧。
      * 正在停止或队列达到 capacity 时丢弃并计数。
      * 入队成功后 notify_one，写线程被唤醒后按序号顺序落盘。
      */
@@ -342,6 +355,11 @@ public:  // 外层 Recorder 的成员函数要读写这些字段，不能设成 
             return false;
         }
         std::lock_guard<std::mutex> lock(mu);
+        // 名单里没有，或这项的 record 为 false：丢掉，不算队列满。运行中改名单后下一拍就按新名单判断。
+        const int index = findTopic(topic);
+        if (index < 0 || !topics[static_cast<std::size_t>(index)].record) {
+            return false;
+        }
         if (stopping.load() || queue.size() >= capacity) {
             dropped.fetch_add(1);
             simlogger::PerfStats::noteRecordDropped(1);
@@ -368,7 +386,8 @@ public:  // 外层 Recorder 的成员函数要读写这些字段，不能设成 
     std::atomic<uint64_t> accepted;                             // 成功入队的帧数
     std::atomic<uint64_t> dropped;                              // 队列满或正在停止时丢掉的帧数
     std::atomic<uint64_t> bytesWritten;                         // 含文件头。stop 收尾后改成整个文件长度
-    std::mutex mu;                                              // 保护 queue、path、lastError、nextSeq
+    std::atomic<uint64_t> simTimeBits;                          // 仿真秒的内存位，避免 atomic<double>
+    std::mutex mu;                                              // 保护 queue、path、lastError、nextSeq、topics
     std::condition_variable cv;                                 // 入队或 stop 时唤醒写线程
     std::deque<Item> queue;                                     // 待写帧，前端先写，保证与入队顺序一致
     std::ofstream file;                                         // start 打开，writeTrailer 关闭。只由写线程写帧
@@ -383,6 +402,7 @@ public:  // 外层 Recorder 的成员函数要读写这些字段，不能设成 
         simfw::EventBus::Handle handle;
     };
     std::vector<Watch> watches;
+    std::vector<TopicRecord> topics;                            // 要记录的主题。空表示全部不记
 };
 
 Recorder::Recorder() : impl_(new Impl()) {}
@@ -536,7 +556,7 @@ void Recorder::attach(simfw::EventBus &bus) {
         bus.subscribe<simapi::StateEvent>([this](const simapi::StateEvent &event) {
             std::vector<unsigned char> payload;
             codec::encodeState(event, &payload);
-            impl_->enqueue(0.0, 0, simapi::StateEvent::topic(), std::move(payload));
+            impl_->enqueue(simTimeSec(), 0, simapi::StateEvent::topic(), std::move(payload));
         })});
     impl_->watches.push_back(Impl::Watch{
         simapi::HeartbeatEvent::topic(),
@@ -550,35 +570,35 @@ void Recorder::attach(simfw::EventBus &bus) {
         bus.subscribe<simapi::HostQuitEvent>([this](const simapi::HostQuitEvent &event) {
             std::vector<unsigned char> payload;
             codec::encodeHostQuit(event, &payload);
-            impl_->enqueue(0.0, io::kFlagCommand, simapi::HostQuitEvent::topic(), std::move(payload));
+            impl_->enqueue(simTimeSec(), io::kFlagCommand, simapi::HostQuitEvent::topic(), std::move(payload));
         })});
     impl_->watches.push_back(Impl::Watch{
         simapi::ClockModeEvent::topic(),
         bus.subscribe<simapi::ClockModeEvent>([this](const simapi::ClockModeEvent &event) {
             std::vector<unsigned char> payload;
             codec::encodeClockMode(event, &payload);
-            impl_->enqueue(0.0, io::kFlagCommand, simapi::ClockModeEvent::topic(), std::move(payload));
+            impl_->enqueue(simTimeSec(), io::kFlagCommand, simapi::ClockModeEvent::topic(), std::move(payload));
         })});
     impl_->watches.push_back(Impl::Watch{
         simapi::CreateModuleEvent::topic(),
         bus.subscribe<simapi::CreateModuleEvent>([this](const simapi::CreateModuleEvent &event) {
             std::vector<unsigned char> payload;
             codec::encodeCreateModule(event, &payload);
-            impl_->enqueue(0.0, io::kFlagCommand, simapi::CreateModuleEvent::topic(), std::move(payload));
+            impl_->enqueue(simTimeSec(), io::kFlagCommand, simapi::CreateModuleEvent::topic(), std::move(payload));
         })});
     impl_->watches.push_back(Impl::Watch{
         simapi::DeleteModuleEvent::topic(),
         bus.subscribe<simapi::DeleteModuleEvent>([this](const simapi::DeleteModuleEvent &event) {
             std::vector<unsigned char> payload;
             codec::encodeDeleteModule(event, &payload);
-            impl_->enqueue(0.0, io::kFlagCommand, simapi::DeleteModuleEvent::topic(), std::move(payload));
+            impl_->enqueue(simTimeSec(), io::kFlagCommand, simapi::DeleteModuleEvent::topic(), std::move(payload));
         })});
     impl_->watches.push_back(Impl::Watch{
         simapi::ModuleOpResultEvent::topic(),
         bus.subscribe<simapi::ModuleOpResultEvent>([this](const simapi::ModuleOpResultEvent &event) {
             std::vector<unsigned char> payload;
             codec::encodeModuleOp(event, &payload);
-            impl_->enqueue(0.0, 0, simapi::ModuleOpResultEvent::topic(), std::move(payload));
+            impl_->enqueue(simTimeSec(), 0, simapi::ModuleOpResultEvent::topic(), std::move(payload));
         })});
     impl_->watches.push_back(Impl::Watch{
         simapi::EchoAckEvent::topic(),
@@ -636,6 +656,250 @@ void Recorder::noteHostQuit(const std::string &reason, double simTimeSec) {
     std::vector<unsigned char> payload;
     codec::encodeHostQuit(event, &payload);
     impl_->enqueue(simTimeSec, io::kFlagCommand, simapi::HostQuitEvent::topic(), std::move(payload));
+}
+
+void Recorder::setSimTimeSec(double simTimeSec) {
+    uint64_t bits = 0;
+    std::memcpy(&bits, &simTimeSec, sizeof(bits));
+    impl_->simTimeBits.store(bits);
+}
+
+double Recorder::simTimeSec() const {
+    const uint64_t bits = impl_->simTimeBits.load();
+    double simTimeSec = 0.0;
+    std::memcpy(&simTimeSec, &bits, sizeof(simTimeSec));
+    return simTimeSec;
+}
+
+namespace {
+
+/** @brief 读配置文件里的 topics，不改录制器状态。失败时写 error。 */
+bool readTopicConfig(const std::string &path, std::vector<TopicRecord> *out, std::string *error) {
+    simfw::json::Value root;
+    std::string parseError;
+    if (!simfw::json::loadFile(path, &root, &parseError)) {
+        if (error) {
+            *error = parseError;
+        }
+        return false;
+    }
+    const simfw::json::Value *topics = root.find("topics");
+    if (!topics || !topics->isArr()) {
+        if (error) {
+            *error = "记录配置缺少 topics 数组";
+        }
+        return false;
+    }
+    std::vector<TopicRecord> rules;
+    for (std::size_t i = 0; i < topics->arr.size(); ++i) {
+        const simfw::json::Value &item = topics->arr[i];
+        TopicRecord rule;
+        if (item.isStr()) {
+            rule.topic = item.str;
+            rule.record = true;
+        } else if (item.isObj()) {
+            const simfw::json::Value *name = item.find("name");
+            if (!name || !name->isStr() || name->str.empty()) {
+                if (error) {
+                    *error = "记录配置里有主题名为空";
+                }
+                return false;
+            }
+            rule.topic = name->str;
+            const simfw::json::Value *record = item.find("record");
+            if (!record) {
+                rule.record = true;
+            } else if (!record->isBool()) {
+                if (error) {
+                    *error = "记录配置 record 必须是 true 或 false";
+                }
+                return false;
+            } else {
+                rule.record = record->b;
+            }
+        } else {
+            if (error) {
+                *error = "记录配置 topics 里只能是字符串或对象";
+            }
+            return false;
+        }
+        if (rule.topic.empty()) {
+            if (error) {
+                *error = "记录配置里有主题名为空";
+            }
+            return false;
+        }
+        bool replaced = false;
+        for (std::size_t j = 0; j < rules.size(); ++j) {
+            if (rules[j].topic == rule.topic) {
+                rules[j].record = rule.record;
+                replaced = true;
+                break;
+            }
+        }
+        if (!replaced) {
+            rules.push_back(rule);
+        }
+    }
+    if (out) {
+        *out = rules;
+    }
+    if (error) {
+        error->clear();
+    }
+    return true;
+}
+
+}  // namespace
+
+bool Recorder::loadTopicConfig(const std::string &path) {
+    std::vector<TopicRecord> rules;
+    std::string error;
+    if (!readTopicConfig(path, &rules, &error)) {
+        std::lock_guard<std::mutex> lock(impl_->mu);
+        impl_->lastError = error.empty() ? std::string("记录配置读取失败") : error;
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(impl_->mu);
+    impl_->topics.swap(rules);
+    impl_->lastError.clear();
+    return true;
+}
+
+bool Recorder::addTopic(const std::string &topic) {
+    std::lock_guard<std::mutex> lock(impl_->mu);
+    if (topic.empty()) {
+        impl_->lastError = "主题名为空";
+        return false;
+    }
+    if (impl_->findTopic(topic) >= 0) {
+        impl_->lastError = "主题已存在";
+        return false;
+    }
+    TopicRecord rule;
+    rule.topic = topic;
+    rule.record = true;
+    impl_->topics.push_back(rule);
+    impl_->lastError.clear();
+    return true;
+}
+
+int Recorder::addTopics(const std::vector<std::string> &topics) {
+    std::lock_guard<std::mutex> lock(impl_->mu);
+    int added = 0;
+    std::string error;
+    for (std::size_t i = 0; i < topics.size(); ++i) {
+        if (topics[i].empty()) {
+            error = "主题名为空";
+            continue;
+        }
+        if (impl_->findTopic(topics[i]) >= 0) {
+            error = "主题已存在";
+            continue;
+        }
+        TopicRecord rule;
+        rule.topic = topics[i];
+        rule.record = true;
+        impl_->topics.push_back(rule);
+        ++added;
+    }
+    if (added > 0 || topics.empty()) {
+        impl_->lastError.clear();
+    } else {
+        impl_->lastError = error.empty() ? std::string("没有新主题") : error;
+    }
+    return added;
+}
+
+bool Recorder::removeTopic(const std::string &topic) {
+    std::lock_guard<std::mutex> lock(impl_->mu);
+    const int index = impl_->findTopic(topic);
+    if (index < 0) {
+        impl_->lastError = "主题不存在";
+        return false;
+    }
+    impl_->topics.erase(impl_->topics.begin() + index);
+    impl_->lastError.clear();
+    return true;
+}
+
+int Recorder::removeTopics(const std::vector<std::string> &topics) {
+    std::lock_guard<std::mutex> lock(impl_->mu);
+    int removed = 0;
+    for (std::size_t i = 0; i < topics.size(); ++i) {
+        const int index = impl_->findTopic(topics[i]);
+        if (index < 0) {
+            continue;
+        }
+        impl_->topics.erase(impl_->topics.begin() + index);
+        ++removed;
+    }
+    impl_->lastError.clear();
+    return removed;
+}
+
+bool Recorder::updateTopic(const std::string &topic, bool record) {
+    std::lock_guard<std::mutex> lock(impl_->mu);
+    const int index = impl_->findTopic(topic);
+    if (index < 0) {
+        impl_->lastError = "主题不存在";
+        return false;
+    }
+    impl_->topics[static_cast<std::size_t>(index)].record = record;
+    impl_->lastError.clear();
+    return true;
+}
+
+int Recorder::updateTopics(const std::vector<TopicRecord> &topics) {
+    std::lock_guard<std::mutex> lock(impl_->mu);
+    int updated = 0;
+    for (std::size_t i = 0; i < topics.size(); ++i) {
+        const int index = impl_->findTopic(topics[i].topic);
+        if (index < 0) {
+            continue;
+        }
+        impl_->topics[static_cast<std::size_t>(index)].record = topics[i].record;
+        ++updated;
+    }
+    impl_->lastError.clear();
+    return updated;
+}
+
+bool Recorder::queryTopic(const std::string &topic, bool *record) const {
+    std::lock_guard<std::mutex> lock(impl_->mu);
+    const int index = impl_->findTopic(topic);
+    if (index < 0) {
+        if (record) {
+            *record = false;
+        }
+        return false;
+    }
+    if (record) {
+        *record = impl_->topics[static_cast<std::size_t>(index)].record;
+    }
+    return true;
+}
+
+std::vector<TopicRecord> Recorder::queryTopics() const {
+    std::lock_guard<std::mutex> lock(impl_->mu);
+    return impl_->topics;
+}
+
+std::vector<TopicRecord> Recorder::queryTopics(const std::vector<std::string> &topics) const {
+    std::lock_guard<std::mutex> lock(impl_->mu);
+    std::vector<TopicRecord> out;
+    for (std::size_t i = 0; i < topics.size(); ++i) {
+        const int index = impl_->findTopic(topics[i]);
+        if (index >= 0) {
+            out.push_back(impl_->topics[static_cast<std::size_t>(index)]);
+        }
+    }
+    return out;
+}
+
+bool Recorder::topicEnabled(const std::string &topic) const {
+    bool record = false;
+    return queryTopic(topic, &record) && record;
 }
 
 uint64_t Recorder::accepted() const { return impl_->accepted.load(); }

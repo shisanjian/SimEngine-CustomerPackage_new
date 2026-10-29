@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="monitor_status">
+      <UniqueIdentifier>{d0f3b5b3-ff38-439b-8089-2effdcc7f239}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\monitor_status\monitor_plugin.cpp">
+      <Filter>monitor_status</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\monitor_status\MonitorLink.cpp">
+      <Filter>monitor_status</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\monitor_status\monitor_plugin.h">
+      <Filter>monitor_status</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\monitor_status\MonitorLink.h">
+      <Filter>monitor_status</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

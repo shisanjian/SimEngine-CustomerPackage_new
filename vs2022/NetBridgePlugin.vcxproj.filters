@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="net_bridge">
+      <UniqueIdentifier>{376f197c-a261-44be-86dd-777e41f401d3}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\net_bridge\NetBridgePlugin.cpp">
+      <Filter>net_bridge</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\net_bridge\WireServer.cpp">
+      <Filter>net_bridge</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\net_bridge\BridgeConfig.h">
+      <Filter>net_bridge</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\net_bridge\NetBridgePlugin.h">
+      <Filter>net_bridge</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\net_bridge\WireProtocol.h">
+      <Filter>net_bridge</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\net_bridge\WireProtocolLock.h">
+      <Filter>net_bridge</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\net_bridge\WireServer.h">
+      <Filter>net_bridge</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

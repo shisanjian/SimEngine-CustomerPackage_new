@@ -50,6 +50,9 @@
     <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\include\simfw\IPluginContext.h">
       <Filter>include\simfw</Filter>
     </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\include\simfw\MiniJson.h">
+      <Filter>include\simfw</Filter>
+    </ClInclude>
     <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simfw\include\simfw\PluginLoadConfig.h">
       <Filter>include\simfw</Filter>
     </ClInclude>

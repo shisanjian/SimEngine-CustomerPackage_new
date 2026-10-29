@@ -17,6 +17,53 @@ simengine_add_plugin(SimEnginePlugin
 
 simengine_add_plugin(SampleEchoPlugin
     DIR sample_echo_plugin
+    LINK_LIBS simfw simapi simrecord simdb
+)
+
+simengine_add_plugin(SampleRecordPlugin
+    DIR sample_record_plugin
+    LINK_LIBS simfw simapi simrecord simdb
+)
+
+# 状态监控（monitor.status）：本端插件/显控心跳判定、对端整表判定，
+# 结果发到内部 Topic，由网络组件对外转发。内建外部链路 MonitorLink 连对端监测软件。
+# Windows 需要 winsock。一旦写了 LINK_LIBS，就不再自动带上 simfw/simapi，所以这里一并写出。
+if(WIN32)
+    simengine_add_plugin(MonitorStatusPlugin
+        DIR monitor_status
+        LINK_LIBS simfw simapi ws2_32
+    )
+else()
+    simengine_add_plugin(MonitorStatusPlugin
+        DIR monitor_status
+        LINK_LIBS simfw simapi
+    )
+endif()
+
+# 内部网络组件（net.bridge）：TCP 接入显控/对端热备，与事件总线双向桥接。
+if(WIN32)
+    simengine_add_plugin(NetBridgePlugin
+        DIR net_bridge
+        LINK_LIBS simfw simapi ws2_32
+    )
+else()
+    simengine_add_plugin(NetBridgePlugin
+        DIR net_bridge
+        LINK_LIBS simfw simapi
+    )
+endif()
+
+# 状态监控自测。不需要时把 config/plugins.json 里对应项 enabled 改成 false。
+simengine_add_plugin(TestHeartbeatAPlugin
+    DIR test_heartbeat_a
+)
+
+simengine_add_plugin(TestHeartbeatBPlugin
+    DIR test_heartbeat_b
+)
+
+simengine_add_plugin(HealthSinkPlugin
+    DIR health_sink
 )
 
 get_property(_used_plugin_dirs GLOBAL PROPERTY SIMENGINE_PLUGIN_DIRS)

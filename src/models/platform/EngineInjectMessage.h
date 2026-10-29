@@ -22,13 +22,17 @@
  *     targetId_ = inj->field("targetId");
  * }
  * // 遍历全部键：inj->fields()
+ * // 二进制包用 typeId() / payloadData() / payloadSize()，接收见 PlatformCore::applyPluginData。
  * @endcode
  */
 
 #include <omnetpp.h>
 
+#include <cstddef>
+#include <cstdint>
 #include <map>
 #include <string>
+#include <vector>
 
 namespace models {
 
@@ -56,9 +60,28 @@ public:
      */
     bool fieldAsDouble(const std::string &key, double *out) const;
 
+    /**
+     * @brief 写入二进制重载拷来的整包。字符串键值版不要调用。
+     * typeId 是插件与模型约定的格式编号，bytes 是结构体的一份拷贝。
+     */
+    void setPayload(std::uint32_t typeId, std::vector<std::uint8_t> bytes) {
+        typeId_ = typeId;
+        payload_ = std::move(bytes);
+    }
+    /** @brief 格式编号。字符串键值版为 0。 */
+    std::uint32_t typeId() const { return typeId_; }
+    /** @brief 字节块首地址。空包时为 nullptr。对齐只保证 1 字节，读取请 memcpy。 */
+    const void *payloadData() const { return payload_.empty() ? 0 : payload_.data(); }
+    /** @brief 字节块长度。字符串键值版为 0。 */
+    std::size_t payloadSize() const { return payload_.size(); }
+    /** @brief 只读字节块。 */
+    const std::vector<std::uint8_t> &payload() const { return payload_; }
+
 private:
     void copyFrom(const EngineInjectMessage &other);
-    std::map<std::string, std::string> fields_;  ///< 插件传入的键值，数字也是字符串
+    std::map<std::string, std::string> fields_;  ///< 字符串键值版；二进制版为空
+    std::uint32_t typeId_ = 0;                   ///< 二进制版格式编号
+    std::vector<std::uint8_t> payload_;          ///< 二进制版结构体拷贝
 };
 
 }  // namespace models

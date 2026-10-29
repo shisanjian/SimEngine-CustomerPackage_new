@@ -489,6 +489,14 @@ Result PluginManager::stopUnloadOne(LoadedPlugin &lp) {
             lp.instance->onStop();
             lp.state = PluginState::Stopped;
         }
+        // waitIdle 会把后台派发暂停。无论 onUnload 是否成功，都要恢复，否则后面的插件收不到事件。
+        struct ResumeDispatch {
+            EventBus &bus;
+            explicit ResumeDispatch(EventBus &b) : bus(b) {}
+            ~ResumeDispatch() { bus.resumeDispatch(); }
+        } resume(bus_);
+        // 总线回调里拿着插件对象。等这条回调返回，再在本线程把剩余事件处理完，然后才能 delete。
+        bus_.waitIdle();
         bus_.flush();
         lp.instance->onUnload();
         if (lp.destroyFn) {

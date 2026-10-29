@@ -63,6 +63,24 @@ public:
     bool collectStored(const std::string &topic, double tBeginSec, double tEndSec,
                        std::vector<StoredFrame> *out) const;
 
+    /**
+     * @brief 按仿真时刻收集帧。规则与 queryBySimTime 相同，但用的是已经 open 的这份文件。
+     * topics 为空表示全部主题。tEndSec < 0 表示不设上限。顺序由 order 决定。
+     * 不启动回放线程，也不 publish。
+     */
+    bool collectStored(const std::vector<std::string> &topics, double tBeginSec, double tEndSec,
+                       TimeOrder order, std::vector<StoredFrame> *out) const;
+
+    /**
+     * @brief 把 collectStored 的结果打成 querySerializedBySimTime 那种小端字节。
+     * topic 为空表示全部主题。字节布局见 RecordQuery.h。
+     */
+    bool collectSerialized(const std::string &topic, double tBeginSec, double tEndSec, TimeOrder order,
+                           std::vector<unsigned char> *out) const;
+    /** @brief 多个主题的序列化查询。topics 为空表示全部主题。 */
+    bool collectSerialized(const std::vector<std::string> &topics, double tBeginSec, double tEndSec,
+                           TimeOrder order, std::vector<unsigned char> *out) const;
+
 private:
     ReplaySession(const ReplaySession &);
     ReplaySession &operator=(const ReplaySession &);

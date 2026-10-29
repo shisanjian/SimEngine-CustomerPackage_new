@@ -10,6 +10,8 @@
 
 #include "engine/EngineContext.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <string>
@@ -71,9 +73,16 @@ public:
     /** @brief 与 injectData 成对：只入队消息名。 */
     bool injectAt(const std::string &modulePath, const std::string &msgName, double simTimeSec,
                   EngineContext &ctx);
-    /** @brief 与 injectAt 成对：入队消息名和字段。 */
+    /** @brief 与 injectAt 成对：入队消息名和字符串键值。 */
     bool injectData(const std::string &modulePath, const std::string &msgName,
                     const std::map<std::string, std::string> &fields, double simTimeSec,
+                    EngineContext &ctx);
+    /**
+     * @brief 二进制重载：入队前把 data 的 size 个字节拷进队列。
+     * typeId 为 0 时 size 必须为 0；typeId 非 0 时 size 必须大于 0。
+     */
+    bool injectData(const std::string &modulePath, const std::string &msgName,
+                    std::uint32_t typeId, const void *data, std::size_t size, double simTimeSec,
                     EngineContext &ctx);
 
     int pendingEventCount() const;

@@ -13,7 +13,10 @@
 #include "simfw/IPlugin.h"
 #include "simapi/BusEvents.h"
 #include "simapi/ISimulationControl.h"
+#include "simapi/monitor_api.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
@@ -89,6 +92,12 @@ public:
     bool injectData(const std::string &modulePath, const std::string &msgName,
                     const std::map<std::string, std::string> &fields,
                     double simTimeSec) override;
+    /**
+     * @brief 二进制重载。调用说明见 ISimulationControl 末尾的同名函数。
+     */
+    bool injectData(const std::string &modulePath, const std::string &msgName,
+                    std::uint32_t typeId, const void *data, std::size_t size,
+                    double simTimeSec) override;
     int pendingEventCount() const override;
     bool peekNextEventTime(double *simTimeSec) const override;
     std::vector<simengine::PendingEventInfo> queryEvents(double tBeginSec,
@@ -157,6 +166,8 @@ private:
     simfw::EventBus::Handle subCreateMod_; /**< CreateModuleEvent 订阅句柄 */
     simfw::EventBus::Handle subDeleteMod_; /**< DeleteModuleEvent 订阅句柄 */
     simfw::EventBus::Handle subInjectData_; /**< InjectDataEvent 订阅句柄 */
+    simfw::EventBus::Handle subMonitorTick_; /**< 监控节拍 simfw/monitor_tick */
+    simapi::PluginHeartbeatSender healthBeat_; /**< 状态监控心跳，id=simengine.core */
 };
 
 }  // namespace simengine_plugin

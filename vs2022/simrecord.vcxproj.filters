@@ -15,6 +15,9 @@
     <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\src\Codec.cpp">
       <Filter>src</Filter>
     </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\src\FactPublish.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
     <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\src\PluginDataStore.cpp">
       <Filter>src</Filter>
     </ClCompile>
@@ -35,7 +38,13 @@
     <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\include\simrecord\Export.h">
       <Filter>include\simrecord</Filter>
     </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\include\simrecord\FactPublish.h">
+      <Filter>include\simrecord</Filter>
+    </ClInclude>
     <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\include\simrecord\Facts.h">
+      <Filter>include\simrecord</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\include\simrecord\IRecordQuery.h">
       <Filter>include\simrecord</Filter>
     </ClInclude>
     <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\libs\simrecord\include\simrecord\PluginDataStore.h">

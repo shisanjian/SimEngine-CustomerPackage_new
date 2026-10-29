@@ -1,0 +1,127 @@
+// =============================================================================
+// monitor.json — 状态监控插件（monitor.status）配置（本解析器支持 // 行注释）
+// =============================================================================
+//
+// 仓库固定位置：config/monitor.json（与 plugins.json、netbridge.json、logger.json 同级）
+// 运行时默认：<产物根>/config/monitor.json（与 bin/ 同级）
+//            产物：<root>/bin/SimHost.exe + <root>/config/monitor.json
+//
+// 【读不到会怎样？】
+//   不致命：监控用内置默认值照常跑，并打一条 info（“未找到 monitor.json（已用内置默认值…）”）。
+//   JSON 解析失败 / 根节点不是对象：保持内置默认值 + warn；
+//   字段类型不符：该字段保持默认；
+//   数值越界：退回保守值并 warn（见 monitor_plugin.cpp 的 applyConfigFile）。
+//
+// 【本文件里最要紧的三组键】
+//   1) displayIds / displayAutoRegister —— 本端显控基线（决定健康表里有没有 Display 行）；
+//   2) emitToDisplay / emitToPeer / emitToPeerMonitor —— 监控按去向整理的健康表要不要发；
+//   3) 判定与上报参数 —— 心跳型 1s/3s、对端整表 3s、每拍全量上报等。
+// =============================================================================
+
+{
+  // ---- 本端宿主标识 --------------------------------------------------------
+  // 健康表的 fromHostId；M = 工作机，S = 热备机（与 config/netbridge.json 的 hostId 一致）。
+  "localHostId": "M",
+
+  // ---- 本端显控基线（0..N 个显控 id） -------------------------------------
+  // 显控是**外部程序**，不走 plugins.json 装载；它按显控协议接入：
+  //   显控 --HELLO(role=display)--> net.bridge --publish--> simfw/display_beat --> monitor
+  // 清单里的 id：监控启动时即建立一行 Display（从未收到 beat 时超宽限期后报 NeverSeen）；
+  // 不在清单里：displayAutoRegister=true（默认）时该显控**首次上报**即动态登记一行
+  //            —— 显控多为后起或换 id，现场免改配置；置 false 则变成“严格白名单”。
+  // 下面这个 id 与 tools/external_sim/demo_bridge.py 的默认 --display-id 对齐。
+  "displayIds": ["DISPLAY-DEMO"],
+  "displayAutoRegister": true,
+
+  // ---- 对外去向（监控决定“给谁发、发哪一版”） ------------------------------
+  // 监控每拍发布两路 Topic：
+  //   monitor/plugin_health         原始全局视图（本端消费方：落盘/观测/自测）
+  //   monitor/plugin_health_routed  按去向整理版 → net.bridge 按“连接角色 == targetRole”转发
+  //   emitToDisplay     → targetRole=1 本端显控：全局视图（本端行 + Peer* 行）
+  //   emitToPeer        → targetRole=2 对端热备：**裁掉全部 Peer* 行**（防 M↔S 表回环）
+  //   emitToPeerMonitor → targetRole=3 对端监测：全量全局视图（对方只看，不回灌）
+  // 三个都置 false：不发布任何分向表（桥因此不发 HEALTH_TABLE，但上行链路不受影响）。
+  "emitToDisplay": true,
+  "emitToPeer": true,
+  "emitToPeerMonitor": true,
+
+  // ---- 判定与上报参数（详见 monitor_plugin.h 的 MonitorConfig） ------------
+  "heartbeatIntervalMs": 1000,   // watchdog 拍间隔（<100 回退 100）
+  "offlineTimeoutMs": 3000,      // 心跳型离线阈值（不大于拍间隔 → 3×拍间隔）
+  "debounceCount": 2,            // 连续 N 拍超时才落地（0 = 不防抖）
+  "graceMs": 5000,               // 启动宽限：从未收到帧的行在此后报 NeverSeen
+  "peerTableTimeoutMs": 3000,    // 对端整表离线阈值（整表未刷新时长）
+  "reportEveryTicks": 1,         // 每 N 拍全量上报一次；0 = 关掉周期上报
+  "baselineRefreshTicks": 1,     // 每 N 拍从框架 API 重取装载全集刷新基线；0 = 只在启动时取
+  "authoritativeBaseline": true, // true=以框架装载集为准（卸载即消失）；false=只新增不删行
+  "resyncOnPluginStop": true,    // 收到插件终态帧立即重查一次基线（不必等下一拍）
+
+  // ---- 调试 ---------------------------------------------------------------
+  // debugLog: 1=开调试日志（环境变量 SIMENGINE_DEBUG_LOG 优先级更高）；verbose: 更多过程日志
+  "debugLog": 0,
+  "verbose": false,
+
+  // =========================================================================
+  // 内建外部链路（MonitorLink）：监控自己作为客户端**主动连**对端监测软件，
+  // 也**可选监听**对端连入（“对端也是这么与我们连接的”）。默认关闭：行为与只由
+  // net.bridge 转发时完全一致。
+  // =========================================================================
+  //
+  // 【与 net.bridge 的分工】
+  //   net.bridge     ：外部接入件的 TCP 服务端（显控 / 对端热备 / 对端监测软件），
+  //                    按“连接角色 == targetRole”转发本插件发布的 monitor/plugin_health_routed；
+  //   monitor 内建链路：本插件自己主动连出去（出向）+ 可选监听（入向）。
+  //
+  // 【主题——不新增任何主题，与既有链路共用】
+  //   发送 ← monitor/plugin_health_routed 里 targetRole == link.reportRole 的那一份分向表；
+  //   接收 → simfw/peer_health_table（与 net.bridge 收到对端整表完全同一条路，
+  //          于是“对端状态进表”的判定逻辑仍只有一处）。
+  //
+  // 【报文——复用线协议，不新造报文】simapi/link_wire.h（与 ddslike.py 逐字节对偶）
+  //   HELLO(role=peer_monitor, name=本端 hostId)  初始化（带 id 建链）
+  //   HELLO_ACK(code, sessionId, "ok:<对端id>")   建链应答（code=1 表示被拒）
+  //   HEALTH_TABLE                                 上报报文（双向可发）
+  //   PING/PONG、BYE、ERROR                        保活 / 收尾 / 拒绝
+  //
+  // 【防重复建链】同一对端只保留一条链路：一边主动连、另一边连进来时，出向主动让位
+  //   （发 BYE 并把重连退避放大到 maxBackoffMs×2^n，对方那条链路消失后自动恢复）。
+  //
+  // 【怎么验证】
+  //   1) 起对端模拟器： python tools\external_sim\fake_peer_monitor.py --port 6200
+  //   2) 本段 enabled=true 且 peers 指向该端口 → 重启 SimHost
+  //   3) 期望：模拟器打印 HELLO 握手成功 + 每 1s 一张 HEALTH_TABLE，
+  //            结束时输出 [PASS] 内建链路验证通过
+  "link": {
+    // 总开关：false = 不监听也不主动连（默认；现场要主动投喂对端时才打开）
+    "enabled": false,
+
+    // 本端标识：HELLO.name（自报身份）。留空 = 用上面的 localHostId（推荐留空）
+    "hostId": "",
+
+    // 入向监听（可选）：0 = 不监听。若对端经 net.bridge 接入就用桥的端口（6100），
+    // 这里保持 0；若让对端直接连本插件（对端也是内建链路），填一个空闲端口（如 6300）。
+    "listenHost": "0.0.0.0",
+    "listenPort": 0,
+
+    // 主动连的对端列表（出向）：id 仅用于日志/配对，host/port 是对端（或对端监测软件）地址
+    // 例：对端热备机上跑着本插件的内建链路监听 6300：
+    //   "peers": [ { "id": "S", "host": "192.168.1.20", "port": 6300 } ]
+    "peers": [],
+
+    // 上报用哪一份分向表：3 = 对端监测视图（全量全局，默认；对方只想看、不回灌）
+    //                     2 = 对端热备视图（已裁掉 Peer* 行，省带宽）
+    "reportRole": 3,
+
+    // true = 上报前裁掉 Peer* 行（Peer* 行是从对端收来的，回传没必要；不裁也不会回环）
+    "stripPeerRows": false,
+
+    // ---- 超时与重连（越界会被退回保守值并在日志里提示） ----
+    "connectTimeoutMs": 3000,   // 主动 connect 超时（非阻塞 connect + select）
+    "helloTimeoutMs": 3000,     // 建链后多久内必须完成 HELLO/HELLO_ACK
+    "idleTimeoutMs": 10000,     // 多久没收到任何帧判死连接
+    "pingIntervalMs": 1000,     // 保活 PING 间隔
+    "reconnectMs": 2000,        // 断线后首次重连等待（此后指数退避）
+    "maxBackoffMs": 15000,      // 退避上限
+    "maxLinks": 8               // 同时在册链路上限（含出向与入向）
+  }
+}

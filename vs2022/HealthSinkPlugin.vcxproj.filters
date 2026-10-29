@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="health_sink">
+      <UniqueIdentifier>{001ddfa1-c2aa-4187-880c-2db747b0cae7}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\health_sink\HealthSinkPlugin.cpp">
+      <Filter>health_sink</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\plugins\health_sink\HealthSinkPlugin.h">
+      <Filter>health_sink</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

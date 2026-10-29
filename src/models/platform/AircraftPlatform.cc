@@ -9,7 +9,7 @@
 #include "platform/GeoUtils.h"          // 包含地理工具：按航向与速度推进经纬度的算法
 
 #include "simlogger/SimLogger.h"  // 统一日志 API，禁止直接调 spdlog
-#include "simrecord/Recorder.h"   // 每拍位置写入录制队列；未开始录制时立即返回
+#include "simrecord/FactPublish.h"  // 每拍位置发到总线；外部记录插件决定要不要写入文件
 
 using namespace omnetpp;  // 引入 OMNeT++ 命名空间，使 cMessage、simTime、EV 等可直接书写
 
@@ -67,7 +67,7 @@ void AircraftPlatform::handleMessage(cMessage *msg) {  // 每当有消息送达�
     fact.headingDeg = headingDeg_;
     fact.speedMps = speedMps_;
     fact.alive = 1;
-    simrecord::noteManeuver(fact);                // 没在录制时只读一个原子标志就返回
+    simrecord::publishFact(fact);                 // 主题 simrecord/maneuver。记录插件过滤后再写入文件
 
     scheduleAt(simTime() + moveInterval_, moveEvent_);  // 扫描结束后再预约下一次移动，形成固定周期循环
 }  // handleMessage 结束

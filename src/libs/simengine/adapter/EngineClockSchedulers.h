@@ -14,6 +14,7 @@
 #include <omnetpp.h>
 
 #include <atomic>
+#include <cstdint>
 #include <map>
 #include <mutex>
 #include <string>
@@ -46,8 +47,11 @@ struct PendingInject {
     std::string modulePath;  ///< 目标路径；compound 则改投 core
     std::string msgName;
     double simTimeSec = 0.0;
-    std::map<std::string, std::string> fields;  ///< injectData 的键值
+    std::map<std::string, std::string> fields;  ///< 字符串键值版 injectData
+    std::uint32_t typeId = 0;                   ///< 二进制版的格式编号；字符串版保持 0
+    std::vector<std::uint8_t> bytes;            ///< 二进制版已拷贝的结构体字节
     bool withPayload = false;  ///< true=EngineInjectMessage；false=injectAt 的空壳 cMessage
+    bool binary = false;       ///< true=typeId + bytes；false=fields
 };
 
 struct PendingModuleOp {

@@ -1,0 +1,66 @@
+// =============================================================================
+// netbridge.json — 内部网络组件（net.bridge）配置（本解析器支持 // 行注释）
+// =============================================================================
+//
+// 仓库固定位置：config/netbridge.json（与 plugins.json、logger.json 同级）
+// 运行时默认：<产物根>/config/netbridge.json（与 bin/ 同级）
+//            产物：<root>/bin/SimHost.exe + <root>/config/netbridge.json
+//
+// 【读不到会怎样？】
+//   不致命：桥用内置默认值照常起监听，并在日志里给一条 warn
+//   （插件 onLoad 会打印最终生效值：配置=<路径> 或 <内置默认值>，hostId=..，监听=..）。
+//
+// 【字段全部可选】未知字段忽略；这里写的值就是"单机自测 + 双机对接"的推荐值。
+//
+// 角色与报文（线格式见 doc 与 src/plugins/net_bridge/WireProtocol.h）：
+//   ROLE_DISPLAY(1)       本端显控：DISPLAY_BEAT(1s) 上行 → 总线 simfw/display_beat
+//   ROLE_PEER(2)          对端热备：PEER_TABLE(3s)  上行 → 总线 simfw/peer_health_table
+//   ROLE_PEER_MONITOR(3)  对端监测软件：只收下行“按去向整理好的健康表”
+//   三种角色都随时可收 PING（须回 PONG），都可发 BYE 主动告别。
+// =============================================================================
+
+{
+  // ---- 总开关 --------------------------------------------------------------
+  // false = 不启动网络监听：插件仍在册、仍上报心跳（健康表里能看到它 Running），
+  //         适合"先装包不接线"或排障时把桥摘掉。
+  "enabled": true,
+
+  // ---- 监听地址 ------------------------------------------------------------
+  // "0.0.0.0"   = 收本机 + 局域网（双机对接/显控在别的机器上时用这个）
+  // "127.0.0.1" = 只收本机（单机自测最安全，外部机器连不上）
+  "listenHost": "0.0.0.0",
+
+  // ---- 监听端口（TCP 单端口，按 HELLO 里的 role 分流） ---------------------
+  "listenPort": 6100,
+
+  // ---- 本宿主 id -----------------------------------------------------------
+  // M = 工作机（常态运行的这台），S = 热备机。
+  // 用途：HELLO_ACK.info 回给对端、健康表 fromHostId、防回环判据。
+  // 注意：对端 ROLE_PEER 的 HELLO.name 不能等于本值，否则视为"配置抄错"直接拒绝。
+  "hostId": "M",
+
+  // ---- 容量与超时（都有下限纠正，填 0/负数不会把桥弄死，只会回退默认） ----
+  "maxClients": 8,          // 同时在册连接上限（1..64），超过的新连接直接拒
+  "helloTimeoutMs": 3000,   // 建连后多久内必须收到 HELLO（<500 回退 3000）
+  "idleTimeoutMs": 10000,   // 多久没收到任何帧即判死连接并断开（不得小于 helloTimeoutMs）
+  "pingIntervalMs": 1000,   // 主动 PING 间隔（<200 回退 1000）
+
+  // ---- 下行健康表（已移交 monitor.status 判定） ---------------------------
+  // 本组件不再有“给谁发/发哪一版”开关：monitor.status 每拍把按去向整理好的表
+  // 发布到 monitor/plugin_health_routed（RoutedHealthTable{targetRole, table}），
+  // 本组件只按“连接角色 == targetRole”原样转发：
+  //   targetRole=1 本端显控（全局视图）/ 2 对端热备（监控已裁掉 Peer* 行）/
+  //   targetRole=3 对端监测（全量全局视图）。
+  // 开关与显控基线都在仓库 config/monitor.json（emitToDisplay / emitToPeer /
+  // emitToPeerMonitor / displayIds / displayAutoRegister）。
+
+  // ---- 显控白名单 ---------------------------------------------------------
+  // 空数组 = 不校验（任何 ROLE_DISPLAY 的 HELLO.name 都放行）。
+  // 非空 = 只放行列出的显控 id，其余 HELLO 用 HELLO_ACK(code=1,info="..不在白名单..") 拒绝。
+  // 例：["DISPLAY-A", "DISPLAY-B"]
+  "allowDisplayIds": [],
+
+  // ---- 调试 ---------------------------------------------------------------
+  // true = 每帧都打日志（含 HELLO/PING/PONG），只能在排障时开：1s 一拍的 PING 会刷屏。
+  "logFrames": false
+}

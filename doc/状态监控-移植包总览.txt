@@ -1,0 +1,129 @@
+========================================================================
+ 状态监控插件（monitor.status）—— 移植包总览
+ 形态：2 头 + 1 源 + 每层一个说明 txt；文档不入目录层次（置于包根）
+ 日期：2026-09-20
+========================================================================
+ 【2026-10-06 更新（适用本工程 SimEngine-CustomerPackage_new）】
+   本端插件注册全集改为**框架 API 直取**：IPluginContext::listLoadedPluginIds()；
+   旧 T6/T7/T8 三个主题、PluginTable* 事件与 sample.plugin_registry 插件均已删除。
+   接入文档：doc\状态监控-框架接入指导.md（框架侧）、doc\状态监控-业务插件接入.md（插件侧）、
+             doc\状态监控-部署与验证.md（落地与实测）。
+   本文件其余内容为 2026-09-20 交接包原始记录，仅作历史对照。
+========================================================================
+
+一、包内结构（与目标工程目录一一对应）
+------------------------------------------------------------------------
+ Sim传输\
+ ├─ README_移植说明.txt                      ← 本文件（总览/框架依赖/验证）
+ ├─ 插件开发文档.md                          ← 文档：业务插件接入
+ ├─ 插件管理器开发文档.md                     ← 【已废止】原“插件管理器对接(T6/T7/T8)”；见 doc\状态监控-框架接入指导.md
+ ├─ src\
+ │   ├─ include\simapi\
+ │   │   ├─ monitor_api.h                     ← 【新增】头 1：主题+协议+心跳发送器+表工具
+ │   │   └─ _修改说明_simapi.txt              ← 本层说明（新增文件 + 调用方式）
+ │   └─ plugins\
+ │       ├─ _修改说明_CMakeLists.txt           ← 【半新增】CMakeLists 追加片段
+ │       └─ monitor_status\
+ │           ├─ monitor_plugin.h               ← 【新增】头 2：MonitorConfig + 类声明
+ │           ├─ monitor_plugin.cpp             ← 【新增】唯一源文件（实现 + 内联调试日志）
+ │           └─ _修改说明_monitor_status.txt   ← 本层说明（功能/参数/编译/注意）
+ └─ config\
+     └─ _修改说明_plugins.json.txt            ← 【半新增】插件登记项
+
+二、三步移植
+------------------------------------------------------------------------
+ 第 1 步：复制新增文件
+   把本包 src\ 下所有文件按相同相对路径复制到目标工程的 src\ 下；
+   （目标工程本身已有 src\ 目录，这些都是新文件，不会覆盖已有内容）
+
+ 第 2 步：修改两个“半新增”文件（**不要整体覆盖**）
+   ① 目标工程 src\plugins\CMakeLists.txt
+      → 按 src\plugins\_修改说明_CMakeLists.txt 追加注册片段
+   ② 目标工程 config\plugins.json
+      → 按 config\_修改说明_plugins.json.txt 追加一项
+      （若目标工程没有 config\plugins.json，本步可省，见该 txt 说明）
+
+ 第 3 步：重新配置并编译
+   在目标工程根目录执行 scripts\generate_vs2022.bat（重新扫描新增文件生成工程），
+   然后编译，确认产物：bin\plugins\MonitorStatusPlugin.dll
+
+三、框架侧依赖清单（**框架源码无需改动**，只需具备下列既有接口/字段）
+------------------------------------------------------------------------
+ 1) simfw/IPlugin.h —— 插件接口
+      virtual const char *id() const;
+      virtual PluginState state() const;
+      virtual Result onLoad(IPluginContext &ctx);
+      virtual Result onInit();
+      virtual Result onStart();
+      virtual Result onStop();
+      virtual Result onUnload();
+      （可选）virtual void *queryInterface(const char *iid);
+
+ 2) simfw/IPluginContext.h —— 宿主上下文（本插件用其中 4 个）
+      virtual EventBus &eventBus();
+      virtual void logInfo(const std::string &);
+      virtual void logWarn(const std::string &);
+      virtual void logError(const std::string &);
+      virtual std::string hostDirectory() const;   // 读 <hostDir>/config/plugins.json
+      // 框架已有但本插件未用：threadPool() / findPlugin() / hostArgc() / hostArgv()
+
+ 3) simfw/EventBus.h —— 事件总线
+      typedef ... Handle Handle;                                   // 订阅句柄
+      template <class T> Handle subscribe(std::function<void(const T &)>);
+      template <class T> bool   unsubscribe(const std::string &topic, const Handle &);
+      template <class T> void   publish(T value);                  // 主题取 T::topic()
+
+ 4) simfw/Types.h —— 枚举/状态
+      enum class PluginState { Discovered, Checked, Loaded, Initialized,
+                              Running, Stopped, Faulted };
+      判定口径：Running/Initialized…=在线；Stopped=NormalStop；Faulted=Faulted。
+
+ 5) simfw/Status.h —— 返回值
+      Result::success() / Result::error(Status, message) / ok()
+
+ 6) simfw/PluginLoadConfig.h —— 插件清单读取（CFG 兜底）
+      struct PluginLoadConfig { std::vector<std::string> entries; bool hasEntries() const; };
+      Result loadPluginLoadConfigFile(const std::string &path, PluginLoadConfig *out);
+
+ 7) 编译宏（可选）
+      SIMFW_DECLARE_PLUGIN(...)：插件导出工厂（与工程内既有插件写法一致）
+      SIMAPI_NO_DEBUG_LOG      ：定义后彻底关闭调试日志（全部空操作）
+      说明：本插件的 .cpp 顶部自行定义了 _CRT_SECURE_NO_WARNINGS（仅本文件生效），
+            用于消除 fopen/getenv 的 MSVC 告警，无需工程级设置。
+
+四、验证方法（已在本机实测通过）
+------------------------------------------------------------------------
+ ① 编译（只编译源文件即可，路径按实际替换）：
+      cl /nologo /std:c++14 /EHsc /W3 /utf-8 /c ^
+         /I <工程>\src\libs\simfw\include /I <工程>\src\include ^
+         <工程>\src\plugins\monitor_status\monitor_plugin.cpp
+    期望：0 warning / 0 error
+
+ ② 自测（13 项断言，需要 slim_test.cpp，如需复现请另行索取）：
+     参见 src\plugins\monitor_status\_修改说明_monitor_status.txt 的“自测”一节
+    期望：ExitCode=0，输出 “==== 自测结束：全部通过 ====”
+
+ ③ 实机装载后日志应出现：
+      MonitorPlugin 已装载（状态监控：本端插件/显控/对端热备）
+      MonitorPlugin 已订阅 心跳/显控/对端表 三路内部事件
+      基线重查（框架 API）：装载=N 纳管=M（verbose=true 时打印）
+      监控初始化完成：本端插件=N 显控=0 本端ID=M
+
+五、可选扩展点（不做也能跑）
+------------------------------------------------------------------------
+ 1) 本端注册集：**框架 API 直取**（listLoadedPluginIds()，装载全集；不按 PluginState 过滤），
+    不再有 T6/T7/T8 主题与“插件管理器插件”。
+ 2) 插件卸载事件：框架目前无独立“卸载事件”，本插件以**终态帧**
+    （state=Stopped/Faulted，插件在 onStop 前补发）为卸载信号；将来若框架提供该事件，
+    只需在 MonitorPlugin::onInit 多订阅一路并调用 refreshBaselineFromApi()。
+ 3) 本端显控（displayIds）：单端部署请清空，详见 monitor_status 层说明。
+     （本工程落地时改为由 <hostDir>\config\monitor.json 注入：displayIds + displayAutoRegister，
+      同文件还管对外去向 emitToDisplay/emitToPeer/emitToPeerMonitor；读不到就用内置默认值继续跑。）
+
+六、各层说明索引
+------------------------------------------------------------------------
+ src\include\simapi\_修改说明_simapi.txt          头 1 的内容构成与调用方式
+ src\plugins\_修改说明_CMakeLists.txt             工程注册（CMake）改动
+ src\plugins\monitor_status\_修改说明_monitor_status.txt  插件本体、参数、编译自测、注意
+ config\_修改说明_plugins.json.txt               插件登记（含无该文件时的降级）
+========================================================================
