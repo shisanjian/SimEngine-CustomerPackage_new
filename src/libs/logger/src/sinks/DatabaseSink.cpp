@@ -9,25 +9,26 @@
 #include "simlogger/sinks/DatabaseSink.h"  // 三个类的声明
 #include "LogFormatter.h"                  // checksumFnv1a
 
-#include <fstream>  // readDetail：按偏移读一行
-#include <mutex>    // 保护内存行表
-#include <vector>   // 索引行存储
+#include <algorithm>  // 查询结果按记录时间排序
+#include <fstream>    // readDetail：按偏移读一行
+#include <mutex>      // 保护内存行表
+#include <vector>     // 索引行存储
 
 namespace simlogger {
 
-/** ILogSink 入口：把结构化记录转成索引行。formatted 目前不入库（全文在文件里）。 */
+/** @brief ILogSink 入口：把结构化记录转成索引行。formatted 目前不入库（全文在文件里）。 */
 void DatabaseSink::write(const LogRecord &record, const std::string &formatted) {
     (void)formatted;  // 保留参数以匹配接口，避免未使用告警
     writeIndex(makeIndex(record, formatted));
 }
 
-/** FileSink 写完后回填，使本条索引指向 runtime.log 中即将写入/刚准备写入的位置。 */
+/** @brief FileSink 写完后回填，使本条索引指向 runtime.log 中即将写入/刚准备写入的位置。 */
 void DatabaseSink::setLastFileLocation(const std::string &filePath, uint64_t offset) {
     lastFilePath_ = filePath;
     lastFileOffset_ = offset;
 }
 
-/** 从 LogRecord 抽出检索字段；checksum 只对 message 计算，便于核对正文是否被改。 */
+/** @brief 从 LogRecord 抽出检索字段；checksum 只对 message 计算，便于核对正文是否被改。 */
 LogIndexRecord DatabaseSink::makeIndex(const LogRecord &record, const std::string &formatted) const {
     (void)formatted;  // 预留：以后可对整行做校验
     LogIndexRecord index;
@@ -63,10 +64,14 @@ bool MemoryDatabaseSink::writeIndex(const LogIndexRecord &index) {
     return true;
 }
 
-/** 线性扫描。条件为“关闭”时跳过该过滤项。module 用子串匹配，category 精确匹配。 */
+/** @brief 先滤出全部符合条件的行，按记录时间升序，相同时间保持写入先后，最后才截断条数。 */
 std::vector<LogIndexRecord> MemoryDatabaseSink::query(const LogQuery &query) const {
     std::lock_guard<std::mutex> lock(impl_->mu);
-    std::vector<LogIndexRecord> out;
+    struct Hit {
+        std::size_t index;     // 写入顺序，时间相同时用它保持稳定
+        LogIndexRecord row;
+    };
+    std::vector<Hit> hits;
     for (std::size_t i = 0; i < impl_->rows.size(); ++i) {
         const LogIndexRecord &row = impl_->rows[i];
         if (query.fromTimestamp > 0 && row.timestamp < query.fromTimestamp) {
@@ -90,15 +95,32 @@ std::vector<LogIndexRecord> MemoryDatabaseSink::query(const LogQuery &query) con
         if (logLevelFromString(row.level) < query.minLevel) {
             continue;  // 低于最低等级
         }
-        out.push_back(row);
-        if (query.limit > 0 && out.size() >= query.limit) {
-            break;  // 达到条数上限
+        Hit hit;
+        hit.index = i;
+        hit.row = row;
+        hits.push_back(hit);
+    }
+    std::sort(hits.begin(), hits.end(), [](const Hit &a, const Hit &b) {
+        if (a.row.timestamp < b.row.timestamp) {
+            return true;
         }
+        if (b.row.timestamp < a.row.timestamp) {
+            return false;
+        }
+        return a.index < b.index;  // 同一记录时间保持原来的写入顺序
+    });
+    if (query.limit > 0 && hits.size() > query.limit) {
+        hits.resize(query.limit);  // 先排序再截断，避免把时间更早但后写入的行丢掉
+    }
+    std::vector<LogIndexRecord> out;
+    out.reserve(hits.size());
+    for (std::size_t i = 0; i < hits.size(); ++i) {
+        out.push_back(hits[i].row);
     }
     return out;
 }
 
-/** 打开 filePath，seek 到 offset，读一行到 *outLine。失败返回 false，不抛异常。 */
+/** @brief 打开 filePath，seek 到 offset，读一行到 *outLine。失败返回 false，不抛异常。 */
 bool MemoryDatabaseSink::readDetail(const LogIndexRecord &index, std::string *outLine) const {
     if (!outLine) {                 // 调用约定：必须提供输出缓冲
         return false;
@@ -119,11 +141,17 @@ bool MemoryDatabaseSink::readDetail(const LogIndexRecord &index, std::string *ou
     return true;
 }
 
-DamengDatabaseSink::DamengDatabaseSink() : connected_(false) {}  // 占位：从未连接
+/**
+ * @brief 占位：从未连接
+ */
+DamengDatabaseSink::DamengDatabaseSink() : connected_(false) {}
 
-DamengDatabaseSink::~DamengDatabaseSink() {}  // 没有真实连接可关
+/**
+ * @brief 没有真实连接可关
+ */
+DamengDatabaseSink::~DamengDatabaseSink() {}
 
-/** 后续接入达梦时在此打开会话。现在忽略全部参数，写下错误说明并返回 false。 */
+/** @brief 后续接入达梦时在此打开会话。现在忽略全部参数，写下错误说明并返回 false。 */
 bool DamengDatabaseSink::connect(const std::string &host, int port,
                                  const std::string &user, const std::string &password,
                                  const std::string &schema) {

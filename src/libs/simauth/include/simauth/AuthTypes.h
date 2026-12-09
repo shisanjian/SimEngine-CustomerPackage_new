@@ -31,10 +31,10 @@ enum class Action {
     ManageUsers = 4    ///< 增加或修改账号
 };
 
-/** @brief 落盘的用户。password 就是口令原文。 */
+/** @brief 落盘的用户。password 是带盐的慢哈希；读到旧文件时才暂时仍是口令原文。 */
 struct UserRecord {
     std::string login;          ///< 用户名，不能为空，不能含换行，不能重复
-    std::string password;       ///< 口令原文
+    std::string password;       ///< pbkdf2-sha256$迭代$盐$哈希，或尚未迁移的旧原文
     Role role = Role::Operator; ///< 角色，决定能做哪些操作
     bool enabled = true;        ///< false 时拒绝登录
 };

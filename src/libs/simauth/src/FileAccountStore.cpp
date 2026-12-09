@@ -2,7 +2,8 @@
  * @file FileAccountStore.cpp
  * @brief users.json，以及不连接数据库的占位实现。
  *
- * 格式与 logger.json 相同：JSON 子集，允许 // 行注释。口令不以明文出现。
+ * 格式与 logger.json 相同：JSON 子集，允许 // 行注释。
+ * password 字段由程序写成带盐的慢哈希。旧文件里的口令原文在登录成功后改写。
  */
 
 #include "simauth/FileAccountStore.h"
@@ -29,8 +30,8 @@ namespace {
 const char *kDefaultComments[] = {
     "// 用户账号。字段名和取值用英文，说明写在注释里。",
     "// 请改软件目录下 config\\auth\\users.json 这一份。",
-    "// 每个账号写 username、password、role。enabled 填 true 或 false，可以不写，不写就是 true。",
-    "// role 填 admin、operator 或 analyst。用户名不能重复。",
+    "// 每个账号写 username、password、role。password 是带盐哈希，不要手写口令原文。",
+    "// role 填 admin、operator 或 analyst。enabled 填 true 或 false，可以不写，不写就是 true。",
     "// 认证默认关闭，不登录也能启动仿真。",
 };
 

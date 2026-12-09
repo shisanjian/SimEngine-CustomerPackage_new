@@ -62,7 +62,7 @@ void appendSerializedFrame(std::vector<unsigned char> *out, const StoredFrame &f
     }
 }
 
-/** 从内存文件里按小端读一个 u32。调用方保证剩下的字节够。 */
+/** @brief 从内存文件里按小端读一个 u32。调用方保证剩下的字节够。 */
 uint32_t readU32(const unsigned char *p) {
     return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) |
            (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
@@ -76,8 +76,11 @@ uint64_t readU64(const unsigned char *p) {
     return v;
 }
 
-/** 解析一帧。校验失败返回 false，不把半截载荷交出去。 */
-bool readFrame(const std::vector<unsigned char> &file, uint64_t offset, Frame *frame) {
+/**
+ * @brief 解析一帧。校验失败返回 false，不把半截载荷交出去。
+ * coverHeader 为真时，CRC 从仿真时刻算到载荷。为假时只核对载荷，用来读旧文件。
+ */
+bool readFrame(const std::vector<unsigned char> &file, uint64_t offset, Frame *frame, bool coverHeader) {
     if (offset + 4 + 8 + 8 + 4 + 4 > file.size()) {  // 魔数、时刻、序号、标志、主题长度至少要有
         return false;
     }
@@ -113,10 +116,16 @@ bool readFrame(const std::vector<unsigned char> &file, uint64_t offset, Frame *f
         return false;
     }
     frame->payload.assign(p, p + payloadLen);
-    p += payloadLen;
-    const uint32_t stored = readU32(p);
-    const uint32_t actual = io::crc32(frame->payload.empty() ? 0 : frame->payload.data(), frame->payload.size());
-    return stored == actual;                         // 载荷被改过就整帧作废
+    const unsigned char *crcAt = p + payloadLen;
+    const uint32_t stored = readU32(crcAt);
+    uint32_t actual = 0;
+    if (coverHeader) {
+        const unsigned char *start = file.data() + static_cast<std::size_t>(offset) + 4;  // 跳过魔数
+        actual = io::crc32(start, static_cast<std::size_t>(crcAt - start));
+    } else {
+        actual = io::crc32(frame->payload.empty() ? 0 : frame->payload.data(), frame->payload.size());
+    }
+    return stored == actual;                         // 时刻或载荷被改过就整帧作废
 }
 
 }  // namespace
@@ -132,7 +141,36 @@ public:  // 外层回放类要读写这些字段
           stopFlag(false),
           cursor(0),
           published(0),
-          skipped(0) {}
+          skipped(0),
+          frameCoversHeader(false) {}
+
+    /** @brief 暂停时停在这里。停止会把暂停标志清掉，然后从这里返回。 */
+    bool waitIfPaused() {
+        while (pauseFlag.load() && !stopFlag.load()) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
+        return !stopFlag.load();
+    }
+
+    /**
+     * @brief 两帧之间分段睡。暂停后不再把这段睡完，下一帧先不发。
+     * 继续之后接着睡剩下的时间，再发这一帧，不跳过也不重发。
+     */
+    bool waitFrameGap(double waitSec) {
+        int left = static_cast<int>(waitSec * 1000.0);
+        if (left < 1) {
+            left = 1;
+        }
+        while (left > 0) {
+            if (!waitIfPaused()) {
+                return false;
+            }
+            const int slice = left < 20 ? left : 20;
+            std::this_thread::sleep_for(std::chrono::milliseconds(slice));
+            left -= slice;
+        }
+        return waitIfPaused();
+    }
 
     void loop() {
         double previous = -1.0;                     // 上一帧仿真时刻，用来算要睡多久
@@ -140,14 +178,11 @@ public:  // 外层回放类要读写这些字段
             if (stopFlag.load()) {
                 break;
             }
-            while (pauseFlag.load() && !stopFlag.load()) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(20));
-            }
-            if (stopFlag.load()) {
+            if (!waitIfPaused()) {
                 break;
             }
             Frame frame;
-            if (!readFrame(file, index[i].offset, &frame)) {
+            if (!readFrame(file, index[i].offset, &frame, frameCoversHeader)) {
                 std::lock_guard<std::mutex> lock(mu);
                 lastError = "记录帧校验失败";
                 break;
@@ -164,7 +199,9 @@ public:  // 外层回放类要读写这些字段
                     if (waitSec > 60.0) {            // 单次等待封顶，避免坏时刻把线程睡死
                         waitSec = 60.0;
                     }
-                    std::this_thread::sleep_for(std::chrono::milliseconds(static_cast<int>(waitSec * 1000.0)));
+                    if (!waitFrameGap(waitSec)) {    // 暂停时停住，不把下一帧发出去
+                        break;
+                    }
                 }
             }
             previous = frame.simTime;
@@ -193,6 +230,7 @@ public:  // 外层回放类要读写这些字段
     std::size_t cursor;                             // seek 之后从哪一条索引开始
     std::atomic<int> published;
     std::atomic<int> skipped;
+    bool frameCoversHeader;                         // 真：帧 CRC 含仿真时刻。假：只含载荷
     std::mutex mu;
     std::string lastError;
     std::thread worker;
@@ -253,6 +291,13 @@ bool ReplaySession::open(const std::string &path) {
     const uint64_t indexOffset = readU64(footer + 8);
     const uint32_t indexBytes = readU32(footer + 16);
     const uint32_t storedCrc = readU32(footer + 24);
+    const uint32_t frameScheme = readU32(footer + 28);
+    if (frameScheme != io::kFrameCrcPayload && frameScheme != io::kFrameCrcHeader) {
+        std::lock_guard<std::mutex> lock(impl_->mu);
+        impl_->lastError = "记录文件版本不支持";
+        return false;
+    }
+    impl_->frameCoversHeader = frameScheme == io::kFrameCrcHeader;
     if (indexOffset + indexBytes > impl_->file.size()) {
         std::lock_guard<std::mutex> lock(impl_->mu);
         impl_->lastError = "索引超出文件";
@@ -286,7 +331,7 @@ bool ReplaySession::open(const std::string &path) {
         item.offset = readU64(entry + 16);
         item.flags = readU32(entry + 24);
         Frame frame;
-        if (!readFrame(impl_->file, item.offset, &frame)) {
+        if (!readFrame(impl_->file, item.offset, &frame, impl_->frameCoversHeader)) {
             std::lock_guard<std::mutex> lock(impl_->mu);
             impl_->lastError = "记录帧校验失败";
             impl_->index.clear();
@@ -429,7 +474,7 @@ bool ReplaySession::collectStored(const std::vector<std::string> &topics, double
             continue;                                       // tEndSec < 0 表示不设上限
         }
         Frame frame;
-        if (!readFrame(impl_->file, impl_->index[i].offset, &frame)) {
+        if (!readFrame(impl_->file, impl_->index[i].offset, &frame, impl_->frameCoversHeader)) {
             return false;                                   // 载荷 CRC 不对，不把半截帧交出去
         }
         if (!topicSelected(frame.topic, topics)) {

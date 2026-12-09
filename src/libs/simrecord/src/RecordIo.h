@@ -9,7 +9,9 @@
  *   若干帧
  *   索引 "SIMIDX01"
  *   32 字节尾 "SIMFTR01"，里面有索引偏移和索引 CRC
- * 帧内：魔数、仿真时刻、序号、标志、主题、载荷、载荷 CRC。
+ * 帧内：魔数、仿真时刻、序号、标志、主题、载荷、CRC。
+ * 新文件的 CRC 覆盖仿真时刻到载荷。文件尾最后 4 字节为 1。
+ * 旧文件这 4 字节是 0，CRC 只覆盖载荷，仍能打开。
  * 标志 bit0 = 命令。命令默认不回放。
  */
 
@@ -27,6 +29,8 @@ const char kFileMagic[8] = {'S', 'I', 'M', 'R', 'E', 'C', '0', '1'};
 const char kIndexMagic[8] = {'S', 'I', 'M', 'I', 'D', 'X', '0', '1'};
 const char kFooterMagic[8] = {'S', 'I', 'M', 'F', 'T', 'R', '0', '1'};
 const uint32_t kVersion = 1u;
+const uint32_t kFrameCrcPayload = 0u;  // 旧文件：CRC 只覆盖载荷
+const uint32_t kFrameCrcHeader = 1u;   // 新文件：CRC 从仿真时刻覆盖到载荷
 const std::size_t kHeaderBytes = 32;
 const std::size_t kFooterBytes = 32;
 

@@ -22,12 +22,26 @@
 #include "simfw/Status.h"
 #include "simfw/Types.h"
 
+#include <cstdint>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
 namespace simfw {
+
+/**
+ * @brief 已装载插件的标识、版本和依赖。
+ * 这些字段在管理器里，不放进 IPlugin，避免改插件虚函数表。
+ */
+struct PluginInfo {
+    std::string id;                              ///< 插件标识
+    std::string name;                            ///< 显示名称
+    std::string version;                         ///< 清单里的版本
+    PluginState state = PluginState::Discovered; ///< 当前生命周期
+    std::vector<PluginDependency> dependencies;  ///< 清单里的依赖，含最低版本
+};
 
 /** @brief 负责发现、校验、装载、启动与卸载插件。 */
 class SIMFW_API PluginManager {
@@ -59,8 +73,21 @@ public:
     Result loadPlugin(const std::string &path);
     /** @brief 卸载指定 id 的插件（若仍被依赖则失败）。 */
     Result unloadPlugin(const std::string &pluginId);
-    /** @brief 按相反启动顺序卸载全部插件。 */
+    /** @brief 按相反启动顺序卸载全部插件。进程退出时会释放保留在进程里的动态库。 */
     Result unloadAll();
+
+    /**
+     * @brief 把一次运行期装载请求放进队列。只入队，不在调用线程里装。
+     * 宿主主循环调用 drainHotplug() 时才真正 loadPlugin。
+     */
+    void enqueueLoad(std::uint64_t requestId, const std::string &path);
+    /** @brief 把一次运行期卸载请求放进队列。 */
+    void enqueueUnload(std::uint64_t requestId, const std::string &pluginId);
+    /**
+     * @brief 在宿主线程执行队列里的装载和卸载，并向总线发布 PluginOpResultEvent。
+     * @return 本次处理的请求数
+     */
+    int drainHotplug();
 
     /** @brief 返回当前已启动插件 id 列表（按启动顺序）。 */
     std::vector<std::string> listPluginIds() const;
@@ -70,6 +97,11 @@ public:
     PluginState pluginState(const std::string &pluginId) const;
     /** @brief 按 id 查找已装载插件实例指针。 */
     IPlugin *findPlugin(const std::string &pluginId) const;
+    /**
+     * @brief 查询已装载插件的版本、状态和依赖。
+     * @return 插件不在列表里，或 out 为空时返回 false。
+     */
+    bool pluginInfo(const std::string &pluginId, PluginInfo *out) const;
 
 private:
     /** @brief 单个已装载插件的运行时记录。 */
@@ -84,12 +116,17 @@ private:
         std::vector<PluginDependency> deps; ///< 依赖列表
         std::unique_ptr<DynamicLibrary> lib; ///< 已打开的动态库
         IPlugin *instance;                ///< 插件实例指针
+        SimfwCreateFn createFn;           ///< 创建函数指针，热卸载后用来再造实例
         SimfwDestroyFn destroyFn;         ///< 销毁函数指针
+        bool keepMapped;                  ///< 真则卸载实例时不 FreeLibrary（仿真引擎）
+        bool stopInvoked;                 ///< 已经调用过 onStop，超时后再卸不再调用
         PluginState state;                ///< 当前生命周期状态
         CheckReport lastReport;           ///< 最近一次清单检查报告
 
         /** @brief 默认构造为空/已发现状态。 */
-        LoadedPlugin() : instance(0), destroyFn(0), state(PluginState::Discovered) {}
+        LoadedPlugin()
+            : instance(0), createFn(0), destroyFn(0), keepMapped(false), stopInvoked(false),
+              state(PluginState::Discovered) {}
     };
 
     /** @brief IPluginContext 的宿主侧实现。 */
@@ -128,19 +165,32 @@ private:
     /** @brief 解析启动顺序（配置序或依赖拓扑）。 */
     Result resolveLoadOrder(std::vector<std::string> *orderedIds,
                             const std::vector<std::string> *preferredOrder) const;
+    /** @brief 打开动态库并读入清单，不创建实例。 */
+    Result openPlugin(LoadedPlugin &lp);
+    /** @brief 创建实例并调用 onLoad、onInit。调用前必须已经 openPlugin。 */
+    Result activatePlugin(LoadedPlugin &lp);
     /** @brief 装载并初始化单个插件（不含 onStart）。 */
     Result loadOneUnlocked(LoadedPlugin &lp);
     /** @brief 调用插件 onStart 并置为 Running。 */
     Result startOne(LoadedPlugin &lp);
-    /** @brief 停止并卸载单个插件（detach 动态库）。 */
-    Result stopUnloadOne(LoadedPlugin &lp);
+    /**
+     * @brief 停止并卸载单个插件。
+     * processExit 为真时，保留型插件执行释放回调并 detach；否则把动态库留在进程里供再装。
+     * 普通插件总是 FreeLibrary。
+     */
+    Result stopUnloadOne(LoadedPlugin &lp, bool processExit);
     /** @brief 按约定路径查找并解析默认 plugins.json。 */
     Result findDefaultPluginConfig(const std::string &pluginsDir,
                                    PluginLoadConfig *out) const;
     /** @brief 将配置条目匹配到已装载插件 id。 */
     std::string matchConfiguredEntry(const std::string &entry) const;
-    /** @brief 仅装载并初始化给定路径列表（不 start）。 */
-    Result loadPathsOnly(const std::vector<std::string> &paths);
+    /** @brief 只打开路径列表并读清单，按依赖检查之前不调用 onInit。 */
+    Result preparePaths(const std::vector<std::string> &paths, std::vector<std::string> *prepared);
+    /** @brief 卸掉这次准备出来的插件。已经不在表里的跳过。 */
+    void rollbackIds(const std::vector<std::string> &ids);
+    /** @brief 按依赖顺序 onLoad、onInit。失败时卸掉 prepared。 */
+    Result activateInOrder(const std::vector<std::string> &order,
+                           const std::vector<std::string> &prepared);
     /** @brief 按给定顺序依次 onStart。 */
     Result startInOrder(const std::vector<std::string> &order);
     /** @brief 装载路径列表后按序启动。 */
@@ -158,14 +208,41 @@ private:
     /** @brief 返回字符串的小写副本。 */
     static std::string toLowerCopy(const std::string &s);
 
+    /** @brief 已卸掉实例、但动态库仍映射着，供同一路径再创建实例。 */
+    struct RetainedModule {
+        std::string path;
+        std::string id;
+        std::unique_ptr<DynamicLibrary> lib;
+        SimfwCreateFn createFn;
+        SimfwDestroyFn destroyFn;
+        RetainedModule() : createFn(0), destroyFn(0) {}
+    };
+
+    /** @brief 主线程尚未执行的一次装卸请求。 */
+    struct HotplugJob {
+        std::uint64_t requestId;
+        bool unload;
+        std::string argument;
+        HotplugJob() : requestId(0), unload(false) {}
+    };
+
+    /** @brief 路径比较用：反斜杠改成斜杠，Windows 上再转成小写。 */
+    static std::string normalizePath(const std::string &path);
+    /** @brief 进程退出时，对仍留在内存里的保留型库做释放并 detach。 */
+    void releaseRetained();
+
     EventBus bus_;              ///< 进程内事件总线
     Context ctx_;               ///< 交给插件的上下文实现
     std::string hostDir_;       ///< 宿主工作目录
     std::string pluginConfigPath_; ///< 用户指定的配置路径
     int hostArgc_;              ///< 宿主 argc
     char **hostArgv_;           ///< 宿主 argv
+    mutable std::mutex pluginsMu_; ///< 保护 plugins_、loadOrder_、retainedByPath_
     std::map<std::string, std::unique_ptr<LoadedPlugin> > plugins_; ///< id → 已装载插件
+    std::map<std::string, RetainedModule> retainedByPath_; ///< 归一化路径 → 仍映射的库
     std::vector<std::string> loadOrder_; ///< 已启动插件的顺序
+    std::mutex hotplugMu_;      ///< 保护 hotplugJobs_
+    std::vector<HotplugJob> hotplugJobs_; ///< 总线线程入队、宿主线程取出
 };
 
 }  // namespace simfw

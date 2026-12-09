@@ -269,7 +269,8 @@ public:  // 外层 Recorder 的成员函数要读写这些字段，不能设成 
 
     /**
      * 把一帧追加到已打开的 .srec。布局与 RecordIo.h 一致：
-     *   FRM1、仿真时刻、序号、标志、主题长度和主题、载荷长度和载荷、载荷 CRC32。
+     *   FRM1、仿真时刻、序号、标志、主题长度和主题、载荷长度和载荷、CRC32。
+     * CRC 从仿真时刻算到载荷，改掉时刻也会使这一帧失效。
      * 写成功后把起始偏移放进内存索引，供 stop 时一并写入文件尾。
      */
     bool writeFrame(const Item &item) {
@@ -280,18 +281,22 @@ public:  // 外层 Recorder 的成员函数要读写这些字段，不能设成 
         if (pos < 0) {
             return false;
         }
-        writeU32(&file, io::kFrameMagic);                      // 小端落盘后是 ASCII "FRM1"
-        writeF64(&file, item.simTime);
-        writeU64(&file, item.seq);
-        writeU32(&file, item.flags);
-        writeU32(&file, static_cast<uint32_t>(item.topic.size()));  // 主题长度用 4 字节，读的时候按 4 字节
-        writeBytes(&file, item.topic.data(), item.topic.size());
-        writeU32(&file, static_cast<uint32_t>(item.payload.size()));
-        if (!item.payload.empty()) {
-            writeBytes(&file, item.payload.data(), item.payload.size());
+        std::vector<unsigned char> covered;                 // 从仿真时刻到载荷，不含魔数和 CRC 自身
+        io::appendF64(&covered, item.simTime);
+        io::appendU64(&covered, item.seq);
+        io::appendU32(&covered, item.flags);
+        io::appendU32(&covered, static_cast<uint32_t>(item.topic.size()));
+        if (!item.topic.empty()) {
+            covered.insert(covered.end(), item.topic.begin(), item.topic.end());
         }
-        const uint32_t crc = io::crc32(item.payload.empty() ? 0 : item.payload.data(), item.payload.size());
-        writeU32(&file, crc);                                  // 只校验载荷，帧头由魔数和长度保护
+        io::appendU32(&covered, static_cast<uint32_t>(item.payload.size()));
+        if (!item.payload.empty()) {
+            covered.insert(covered.end(), item.payload.begin(), item.payload.end());
+        }
+        const uint32_t crc = io::crc32(covered.data(), covered.size());
+        writeU32(&file, io::kFrameMagic);                      // 小端落盘后是 ASCII "FRM1"
+        writeBytes(&file, covered.data(), covered.size());
+        writeU32(&file, crc);                                  // 时刻被改掉时，这个 CRC 对不上
         if (!file.good()) {
             return false;
         }
@@ -334,7 +339,7 @@ public:  // 外层 Recorder 的成员函数要读写这些字段，不能设成 
         writeU32(&file, static_cast<uint32_t>(indexBytes.size()));
         writeU32(&file, static_cast<uint32_t>(index.size()));
         writeU32(&file, crc);
-        writeU32(&file, 0);
+        writeU32(&file, io::kFrameCrcHeader);                  // 1：帧 CRC 含仿真时刻。0 是旧文件
         file.flush();
         bytesWritten.store(static_cast<uint64_t>(file.tellp()));
         file.close();
