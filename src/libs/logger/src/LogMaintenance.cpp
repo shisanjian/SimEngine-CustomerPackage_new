@@ -9,7 +9,7 @@
 
 namespace simlogger {
 
-/** 超期日期目录改名进 archive/。目标已存在则跳过，避免覆盖另一份归档。 */
+/** @brief 超期日期目录改名进 archive/。目标已存在则跳过，避免覆盖另一份归档。 */
 int archiveExpiredDateDirs(const std::string &logRoot,
                            const std::string &todayYmd,
                            int archiveDays) {
@@ -21,7 +21,7 @@ int archiveExpiredDateDirs(const std::string &logRoot,
     int moved = 0;                                       // 本次真正 rename 成功的个数
     for (std::size_t i = 0; i < dirs.size(); ++i) {
         const std::string &name = dirs[i];
-        if (name == "archive" || !pathutil::isDateDirectoryName(name)) {
+        if ((name == "archive") || (!(pathutil::isDateDirectoryName(name)))) {
             continue;                                    // 跳过 archive 自己和非日期目录
         }
         const int age = pathutil::daysBetweenDates(name, todayYmd);
@@ -41,7 +41,7 @@ int archiveExpiredDateDirs(const std::string &logRoot,
     return moved;
 }
 
-/** 删除 archive 中过期的日期目录。不碰仍在 logRoot 下、还没归档的目录。 */
+/** @brief 删除 archive 中过期的日期目录。不碰仍在 logRoot 下、还没归档的目录。 */
 int purgeExpiredArchive(const std::string &logRoot,
                         const std::string &todayYmd,
                         int purgeDays) {
@@ -49,14 +49,14 @@ int purgeExpiredArchive(const std::string &logRoot,
         return 0;
     }
     const std::string archiveRoot = pathutil::join(logRoot, "archive");
-    if (!pathutil::isDirectory(archiveRoot)) {           // 还没有归档目录
+    if (!(pathutil::isDirectory(archiveRoot))) {           // 还没有归档目录
         return 0;
     }
     const std::vector<std::string> dirs = pathutil::listSubdirectories(archiveRoot);
     int removed = 0;
     for (std::size_t i = 0; i < dirs.size(); ++i) {
         const std::string &name = dirs[i];
-        if (!pathutil::isDateDirectoryName(name)) {      // 只删日期目录，不动手工放进来的其它文件夹
+        if (!(pathutil::isDateDirectoryName(name))) {      // 只删日期目录，不动手工放进来的其它文件夹
             continue;
         }
         const int age = pathutil::daysBetweenDates(name, todayYmd);

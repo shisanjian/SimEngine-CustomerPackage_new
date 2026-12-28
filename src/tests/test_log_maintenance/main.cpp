@@ -29,7 +29,7 @@ namespace {
 int g_failed = 0;  // 失败条数，最后决定退出码
 
 void expect(bool cond, const char *what) {
-    if (!cond) {
+    if (!(cond)) {
         std::cout << "失败: " << what << std::endl;
         ++g_failed;
     } else {
@@ -37,13 +37,13 @@ void expect(bool cond, const char *what) {
     }
 }
 
-void testLoggerConfigFile() {
+void testLoggerConfigFile(void) {
     simlogger::LoggerConfig original;
     original.logDirectory = "KEEP";
     std::string error;
     const bool missing = simlogger::applyLoggerConfigFile(
         "test_logger_config_missing.json", &original, "", &error);
-    expect(!missing, "缺少 logger.json 时返回失败");
+    expect(!(missing), "缺少 logger.json 时返回失败");
     expect(original.logDirectory == "KEEP", "缺少文件时不改已有配置");
 
     {
@@ -54,7 +54,7 @@ void testLoggerConfigFile() {
     kept.logDirectory = "KEEP";
     const bool badOk = simlogger::applyLoggerConfigFile(
         "test_logger_bad.json", &kept, "D:/root", &error);
-    expect(!badOk, "无法识别的等级会失败");
+    expect(!(badOk), "无法识别的等级会失败");
     expect(kept.logDirectory == "KEEP", "解析失败时不改已有配置");
 
     {
@@ -76,12 +76,12 @@ void testLoggerConfigFile() {
         "test_logger_ok.json", &cfg, "D:/product", &error);
     expect(loaded, error.empty() ? "合法 logger.json 能读入" : error.c_str());
     expect(cfg.logDirectory == "D:/product/config/logs", "相对目录接到产物根后面");
-    expect(cfg.maxFileSizeBytes == 2u * 1024u * 1024u, "文件大小按 MB 换算");
+    expect(cfg.maxFileSizeBytes == 2U * 1024U * 1024U, "文件大小按 MB 换算");
     expect(cfg.maxFilesPerDay == 3, "每天保留文件数来自配置");
     expect(cfg.archiveDays == 0, "填 0 表示不归档");
     expect(cfg.purgeArchiveDays == 0, "填 0 表示不删除归档");
     expect(cfg.queueCapacity == 8192, "队列长度不在配置文件里，保持缺省");
-    expect(!cfg.consoleEnabled, "屏幕显示来自配置");
+    expect(!(cfg.consoleEnabled), "屏幕显示来自配置");
     expect(cfg.fileEnabled, "没写是否保存文件时保持缺省");
     expect(cfg.overflowPolicy == simlogger::LogOverflowPolicy::DropLowest, "溢出策略不在配置文件里");
     expect(cfg.globalLevel == simlogger::LogLevel::Warn, "警告对应 Warn");
@@ -111,37 +111,37 @@ void testLoggerConfigFile() {
     devCfg.logDirectory = "KEEP";
     const bool devOk = simlogger::applyLoggerConfigFile(
         "test_logger_dev.json", &devCfg, "D:/product", &error);
-    expect(!devOk, "队列长度这类开发参数不能写进配置");
+    expect(!(devOk), "队列长度这类开发参数不能写进配置");
     expect(devCfg.logDirectory == "KEEP", "不认识的项目不会改已有配置");
 
     simlogger::LoggerConfig shipped;
     std::string shippedError;
     const bool shippedOk = simlogger::applyLoggerConfigFile(
         "../config/logger.json", &shipped, "D:/product", &shippedError);
-    if (!shippedOk && shippedError.find("找不到") != std::string::npos) {
+    if ((!(shippedOk)) && (shippedError.find("找不到") != std::string::npos)) {
         std::cout << "跳过: 产物根还没有 logger.json" << std::endl;
     } else {
         expect(shippedOk, shippedError.empty() ? "仓库 logger.json 能读入" : shippedError.c_str());
         expect(shipped.logDirectory == "D:/product/config/logs", "仓库 logger.json 的目录接到产物根后面");
-        expect(shipped.maxFileSizeBytes == 10u * 1024u * 1024u, "仓库 logger.json 的 10MB 已换算");
+        expect(shipped.maxFileSizeBytes == 10U * 1024U * 1024U, "仓库 logger.json 的 10MB 已换算");
         expect(shipped.globalLevel == simlogger::LogLevel::Info, "仓库 logger.json 的 logLevel 是 Info");
         expect(shipped.categoryLevels[simlogger::categoryIndex(simlogger::LogCategory::Model)] ==
                    simlogger::LogLevel::Off,
                "仓库 logger.json 不再按类别单独设等级");
         expect(shipped.consoleEnabled, "仓库 logger.json 在屏幕上显示");
         expect(shipped.fileEnabled, "仓库 logger.json 保存到文件");
-        expect(!shipped.logPerfStats, "仓库 logger.json 默认不写性能统计");
+        expect(!(shipped.logPerfStats), "仓库 logger.json 默认不写性能统计");
     }
 
-    std::remove("test_logger_bad.json");
-    std::remove("test_logger_ok.json");
-    std::remove("test_logger_abs.json");
-    std::remove("test_logger_dev.json");
+    (void)std::remove("test_logger_bad.json");
+    (void)std::remove("test_logger_ok.json");
+    (void)std::remove("test_logger_abs.json");
+    (void)std::remove("test_logger_dev.json");
 }
 
 bool isDir(const std::string &path) {
     struct stat st;
-    return stat(path.c_str(), &st) == 0 && (st.st_mode & S_IFDIR) != 0;
+    return (stat(path.c_str(), &st) == 0) && (((st.st_mode) & (S_IFDIR)) != 0);
 }
 
 bool isFile(const std::string &path) {
@@ -153,17 +153,17 @@ void makeDir(const std::string &path) {
 #if defined(_WIN32)
     _mkdir(path.c_str());
 #else
-    mkdir(path.c_str(), 0755);
+    mkdir(path.c_str(), 0755);  /* octal */
 #endif
 }
 
 void wipe(const std::string &path) {
 #if defined(_WIN32)
     const std::string cmd = "rmdir /s /q \"" + path + "\"";
-    std::system(cmd.c_str());
+    (void)std::system(cmd.c_str());
 #else
     const std::string cmd = "rm -rf \"" + path + "\"";
-    std::system(cmd.c_str());
+    (void)std::system(cmd.c_str());
 #endif
 }
 
@@ -172,8 +172,8 @@ void touch(const std::string &path) {
     out << "log-line\n";
 }
 
-std::string todayYmd() {
-    const std::time_t now = std::time(0);
+std::string todayYmd(void) {
+    const std::time_t now = std::time(nullptr);
     std::tm tm;
 #if defined(_WIN32)
     localtime_s(&tm, &now);
@@ -187,7 +187,7 @@ std::string todayYmd() {
 
 }  // namespace
 
-int main() {
+int main(void) {
     testLoggerConfigFile();
     wipe("test_support_logs");                         // 清掉上一轮残留
     makeDir("test_support_logs");
@@ -203,9 +203,9 @@ int main() {
     const int purged = simlogger::purgeExpiredArchive("test_support_logs", "2026-09-28", 30);
     expect(moved >= 1, "过期日期目录被搬进 archive");
     expect(purged >= 1, "archive 里更老的目录被删除");
-    expect(!isDir("test_support_logs/2000-01-01"), "2000-01-01 已离开活动目录");
-    expect(!isDir("test_support_logs/archive/2000-01-01"), "刚归档的 2000-01-01 也超过删除期限");
-    expect(!isDir("test_support_logs/archive/2001-01-01"), "2001-01-01 已删除");
+    expect(!(isDir("test_support_logs/2000-01-01")), "2000-01-01 已离开活动目录");
+    expect(!(isDir("test_support_logs/archive/2000-01-01")), "刚归档的 2000-01-01 也超过删除期限");
+    expect(!(isDir("test_support_logs/archive/2001-01-01")), "2001-01-01 已删除");
     expect(isDir("test_support_logs/archive/2099-06-01"), "未到期的 archive 目录还在");
 
     wipe("test_support_roll");
@@ -243,14 +243,14 @@ int main() {
     bool found = false;
     for (std::size_t i = 0; i < rows.size(); ++i) {
         std::string line;
-        if (!simlogger::SimLogger::instance().readIndexDetail(rows[i], &line)) {
+        if (!(simlogger::SimLogger::instance().readIndexDetail(rows[i], &line))) {
             continue;
         }
         if (line.find("INDEX_MARKER_42") != std::string::npos) {
             found = true;
         }
     }
-    expect(!rows.empty(), "内存索引里有记录");
+    expect(!(rows.empty()), "内存索引里有记录");
     expect(found, "按偏移回读的行里有标记文本");
     simlogger::SimLogger::instance().shutdown();
 

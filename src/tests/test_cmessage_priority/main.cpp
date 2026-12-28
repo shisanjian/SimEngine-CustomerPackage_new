@@ -20,11 +20,13 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#else
+#include <unistd.h>
 #endif
 
 namespace {
 
-void setupConsoleUtf8() {
+void setupConsoleUtf8(void) {
 #if defined(_WIN32)
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
@@ -39,16 +41,22 @@ std::string dirnameOf(const std::string &path) {
     return path.substr(0, pos);
 }
 
-std::string executableDir() {
+std::string executableDir(void) {
 #if defined(_WIN32)
     char buf[MAX_PATH] = {0};
     const DWORD n = GetModuleFileNameA(0, buf, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) {
+    if ((n == 0) || (n >= MAX_PATH)) {
         return ".";
     }
     return dirnameOf(buf);
 #else
-    return ".";
+    char buf[4096] = {0};
+    const ssize_t n = ::readlink("/proc/self/exe", buf, sizeof(buf) - 1);
+    if (n <= 0) {
+        return ".";
+    }
+    buf[n] = '\0';
+    return dirnameOf(buf);
 #endif
 }
 
@@ -57,7 +65,7 @@ bool pathExists(const std::string &p) {
     const DWORD a = GetFileAttributesA(p.c_str());
     return a != INVALID_FILE_ATTRIBUTES;
 #else
-    return true;
+    return ::access(p.c_str(), F_OK) == 0;
 #endif
 }
 
@@ -95,18 +103,18 @@ int main(int argc, char **argv) {
               << "  约定     : 数值越小越先；同优先级 FIFO\n\n";
 
     simengine::SimulationEngine engine;
-    if (!engine.initialize(argc, argv)) {
+    if (!(engine.initialize(argc, argv))) {
         std::cerr << "initialize 失败: " << engine.lastError() << "\n";
         return 1;
     }
-    if (!engine.loadModels(ned)) {
+    if (!(engine.loadModels(ned))) {
         std::cerr << "loadModels 失败: " << engine.lastError() << "\n";
         return 1;
     }
     engine.setClockMode(simengine::ClockMode::Logical);
 
     models::g_priorityProbe = models::PriorityProbeControl();
-    if (!engine.start("simengine.scenarios.PriorityProbeScenario", 0.0)) {
+    if (!(engine.start("simengine.scenarios.PriorityProbeScenario", 0.0))) {
         std::cerr << "start 失败: " << engine.lastError() << "\n";
         engine.stop(true);
         return 1;
@@ -121,7 +129,7 @@ int main(int argc, char **argv) {
     std::cout << "  期望顺序 : " << joinOrder(expected) << "\n"
               << "  实际顺序 : " << joinOrder(got) << "\n";
 
-    if (!models::g_priorityProbe.finished) {
+    if (!(models::g_priorityProbe.finished)) {
         std::cerr << "finish() 未调用，仿真可能异常结束\n";
         return 1;
     }

@@ -27,8 +27,8 @@ namespace adapter {
 
 class OmnetAdapter {
 public:
-    OmnetAdapter();
-    ~OmnetAdapter();
+    OmnetAdapter(void);
+    ~OmnetAdapter(void);
 
     OmnetAdapter(const OmnetAdapter &) = delete;
     OmnetAdapter &operator=(const OmnetAdapter &) = delete;
@@ -62,11 +62,11 @@ public:
     bool run(EngineContext &ctx);
 
     /** @brief 置位全局停止标志，run() 下一圈退出。 */
-    void requestStop();
+    void requestStop(void);
     /** @brief 置位暂停：run() 不再取事件，sleep 等待。 */
-    void requestPause();
+    void requestPause(void);
     /** @brief 清暂停标志并让实时调度器重新锚定。 */
-    void resume();
+    void resume(void);
 
     /** @brief 把 ctx 的 ClockMode / 倍率同步到官方调度器。 */
     void applyClockMode(EngineContext &ctx);
@@ -85,7 +85,7 @@ public:
                     std::uint32_t typeId, const void *data, std::size_t size, double simTimeSec,
                     EngineContext &ctx);
 
-    int pendingEventCount() const;
+    int pendingEventCount(void) const;
     bool peekNextEventTime(double *simTimeSec) const;
     std::vector<PendingEventInfo> queryEvents(double tBeginSec, double tEndSec);
     int cancelEvents(const std::string &modulePath, const std::string &msgName);
@@ -105,13 +105,13 @@ public:
     bool setTimeLimit(double timeLimitSec, EngineContext &ctx);
 
     /** @brief 删 cSimulation、执行 SHUTDOWN。之后必须重新 initialize。 */
-    void shutdown();
+    void shutdown(void);
 
     /** @brief 当前仿真时间秒；未就绪返回 0。 */
-    double simTimeSec() const;
+    double simTimeSec(void) const;
 
     /** @brief 动态创建/删除队列为空，且仿真线程没正在执行这一批。调度器未就绪时视为空。 */
-    bool moduleOpsIdle();
+    bool moduleOpsIdle(void);
 
 private:
     bool ready_ = false;                  ///< initialize 成功且尚未 shutdown

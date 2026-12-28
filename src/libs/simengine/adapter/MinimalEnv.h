@@ -17,33 +17,35 @@ protected:
     /** @brief 空键值对实现，所有查询均返回空。 */
     class NullKeyValue : public KeyValue {
     public:
+        virtual ~NullKeyValue(void) {}
         /** @brief 返回空键名。 */
-        const char *getKey() const override { return nullptr; }
+        virtual const char *getKey(void) const override { return nullptr; }
         /** @brief 返回空值。 */
-        const char *getValue() const override { return nullptr; }
+        virtual const char *getValue(void) const override { return nullptr; }
         /** @brief 返回空基目录。 */
-        const char *getBaseDirectory() const override { return nullptr; }
+        virtual const char *getBaseDirectory(void) const override { return nullptr; }
     };
     NullKeyValue nullKeyValue; ///< 复用的空键值对象
 
     /** @brief 变量替换占位：原样返回输入字符串。 */
-    const char *substituteVariables(const char *value) const override { return value; }
+    virtual const char *substituteVariables(const char *value) const override { return value; }
 
 public:
+    virtual ~EmptyConfig(void) {}
     /** @brief 查询全局配置项，始终返回空。 */
-    const char *getConfigValue(const char *key) const override {
+    virtual const char *getConfigValue(const char *key) const override {
         (void)key;
         return nullptr;
     }
 
     /** @brief 查询全局配置条目，始终返回空键值。 */
-    const KeyValue &getConfigEntry(const char *key) const override {
+    virtual const KeyValue &getConfigEntry(const char *key) const override {
         (void)key;
         return nullKeyValue;
     }
 
     /** @brief 查询按对象配置项，始终返回空。 */
-    const char *getPerObjectConfigValue(const char *objectFullPath,
+    virtual const char *getPerObjectConfigValue(const char *objectFullPath,
                                         const char *keySuffix) const override {
         (void)objectFullPath;
         (void)keySuffix;
@@ -51,7 +53,7 @@ public:
     }
 
     /** @brief 查询按对象配置条目，始终返回空键值。 */
-    const KeyValue &getPerObjectConfigEntry(const char *objectFullPath,
+    virtual const KeyValue &getPerObjectConfigEntry(const char *objectFullPath,
                                             const char *keySuffix) const override {
         (void)objectFullPath;
         (void)keySuffix;
@@ -73,33 +75,33 @@ public:
     /** @brief 构造最小运行环境并转发给 cNullEnvir。 */
     MinimalEnv(int argc, char **argv, omnetpp::cConfiguration *cfg);
     /** @brief 析构时清空 XML 文档与内容缓存。 */
-    ~MinimalEnv() override;
+    virtual ~MinimalEnv(void) override;
 
     /** @brief 读取模块参数：有默认值则接受，否则抛错。 */
-    void readParameter(omnetpp::cPar *par) override;
+    virtual void readParameter(omnetpp::cPar *par) override;
 
     /** @brief 将日志条目文本写入标准输出。 */
-    void log(omnetpp::cLogEntry *entry) override;
+    virtual void log(omnetpp::cLogEntry *entry) override;
 
     /** @brief 暂停/停止时让 cRealTimeScheduler::waitUntil 尽快返回。 */
-    bool idle() override;
+    virtual bool idle(void) override;
 
     /** @brief 按文件路径加载/缓存 XML（对应 NED xmldoc）。 */
-    omnetpp::cXMLElement *getXMLDocument(const char *filename,
+    virtual omnetpp::cXMLElement *getXMLDocument(const char *filename,
                                          const char *xpath = nullptr) override;
 
     /** @brief 解析/缓存内联 XML 字符串（对应 NED xml）。 */
-    omnetpp::cXMLElement *getParsedXMLString(const char *content,
+    virtual omnetpp::cXMLElement *getParsedXMLString(const char *content,
                                             const char *xpath = nullptr) override;
 
     /** @brief 从缓存中移除并释放指定文件 XML。 */
-    void forgetXMLDocument(const char *filename) override;
+    virtual void forgetXMLDocument(const char *filename) override;
     /** @brief 从缓存中移除并释放指定内容 XML。 */
-    void forgetParsedXMLString(const char *content) override;
+    virtual void forgetParsedXMLString(const char *content) override;
     /** @brief 清空并释放全部文件 XML 缓存。 */
-    void flushXMLDocumentCache() override;
+    virtual void flushXMLDocumentCache(void) override;
     /** @brief 清空并释放全部内容 XML 缓存。 */
-    void flushXMLParsedContentCache() override;
+    virtual void flushXMLParsedContentCache(void) override;
 
 private:
     using XmlDocMap = std::map<std::string, omnetpp::cXMLElement *>; ///< XML 缓存映射类型

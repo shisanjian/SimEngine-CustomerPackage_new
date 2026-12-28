@@ -23,14 +23,14 @@
 namespace simrecord {
 namespace io {
 
-const uint32_t kFlagCommand = 1u;          // 退出、改时钟、创建模块、删除模块
-const uint32_t kFrameMagic = 0x314D5246u;  // 小端落盘后是 ASCII "FRM1"
+const uint32_t kFlagCommand = 1U;          // 退出、改时钟、创建模块、删除模块
+const uint32_t kFrameMagic = 0x314D5246U;  // 小端落盘后是 ASCII "FRM1"
 const char kFileMagic[8] = {'S', 'I', 'M', 'R', 'E', 'C', '0', '1'};
 const char kIndexMagic[8] = {'S', 'I', 'M', 'I', 'D', 'X', '0', '1'};
 const char kFooterMagic[8] = {'S', 'I', 'M', 'F', 'T', 'R', '0', '1'};
-const uint32_t kVersion = 1u;
-const uint32_t kFrameCrcPayload = 0u;  // 旧文件：CRC 只覆盖载荷
-const uint32_t kFrameCrcHeader = 1u;   // 新文件：CRC 从仿真时刻覆盖到载荷
+const uint32_t kVersion = 1U;
+const uint32_t kFrameCrcPayload = 0U;  // 旧文件：CRC 只覆盖载荷
+const uint32_t kFrameCrcHeader = 1U;   // 新文件：CRC 从仿真时刻覆盖到载荷
 const std::size_t kHeaderBytes = 32;
 const std::size_t kFooterBytes = 32;
 
@@ -39,25 +39,25 @@ inline void appendU8(std::vector<unsigned char> *out, unsigned char v) {
 }
 
 inline void appendU16(std::vector<unsigned char> *out, uint16_t v) {
-    out->push_back(static_cast<unsigned char>(v & 0xffu));
-    out->push_back(static_cast<unsigned char>((v >> 8) & 0xffu));
+    out->push_back(static_cast<unsigned char>((v) & (0xFFU)));
+    out->push_back(static_cast<unsigned char>(((v) >> (8)) & (0xFFU)));
 }
 
 inline void appendU32(std::vector<unsigned char> *out, uint32_t v) {
     for (int i = 0; i < 4; ++i) {
-        out->push_back(static_cast<unsigned char>((v >> (8 * i)) & 0xffu));
+        out->push_back(static_cast<unsigned char>(((v) >> (8 * i)) & (0xFFU)));
     }
 }
 
 inline void appendU64(std::vector<unsigned char> *out, uint64_t v) {
     for (int i = 0; i < 8; ++i) {
-        out->push_back(static_cast<unsigned char>((v >> (8 * i)) & 0xffu));
+        out->push_back(static_cast<unsigned char>(((v) >> (8 * i)) & (0xFFU)));
     }
 }
 
 inline void appendF64(std::vector<unsigned char> *out, double v) {
     unsigned char b[8];
-    std::memcpy(b, &v, 8);                     // 本机是小端，与文件约定一致
+    (void)std::memcpy(b, &v, 8);                     // 本机是小端，与文件约定一致
     out->insert(out->end(), b, b + 8);
 }
 
@@ -72,8 +72,8 @@ public:
     Cursor(const unsigned char *data, std::size_t size) : data_(data), size_(size), pos_(0) {}
 
     bool u8(unsigned char *v) {
-        const unsigned char *p = 0;
-        if (!take(1, &p)) {
+        const unsigned char *p = nullptr;
+        if (!(take(1, &p))) {
             return false;
         }
         *v = p[0];
@@ -81,65 +81,65 @@ public:
     }
 
     bool u16(uint16_t *v) {
-        const unsigned char *p = 0;
-        if (!take(2, &p)) {
+        const unsigned char *p = nullptr;
+        if (!(take(2, &p))) {
             return false;
         }
-        *v = static_cast<uint16_t>(p[0] | (static_cast<uint16_t>(p[1]) << 8));
+        *v = static_cast<uint16_t>((p[0]) | ((static_cast<uint16_t>(p[1])) << (8)));
         return true;
     }
 
     bool u32(uint32_t *v) {
-        const unsigned char *p = 0;
-        if (!take(4, &p)) {
+        const unsigned char *p = nullptr;
+        if (!(take(4, &p))) {
             return false;
         }
         uint32_t x = 0;
         for (int i = 0; i < 4; ++i) {
-            x |= static_cast<uint32_t>(p[i]) << (8 * i);
+            x |= ((static_cast<uint32_t>(p[i])) << (8 * i));
         }
         *v = x;
         return true;
     }
 
     bool u64(uint64_t *v) {
-        const unsigned char *p = 0;
-        if (!take(8, &p)) {
+        const unsigned char *p = nullptr;
+        if (!(take(8, &p))) {
             return false;
         }
         uint64_t x = 0;
         for (int i = 0; i < 8; ++i) {
-            x |= static_cast<uint64_t>(p[i]) << (8 * i);
+            x |= ((static_cast<uint64_t>(p[i])) << (8 * i));
         }
         *v = x;
         return true;
     }
 
     bool f64(double *v) {
-        const unsigned char *p = 0;
-        if (!take(8, &p)) {
+        const unsigned char *p = nullptr;
+        if (!(take(8, &p))) {
             return false;
         }
-        std::memcpy(v, p, 8);
+        (void)std::memcpy(v, p, 8);
         return true;
     }
 
     bool f32(float *v) {
-        const unsigned char *p = 0;
-        if (!take(4, &p)) {
+        const unsigned char *p = nullptr;
+        if (!(take(4, &p))) {
             return false;
         }
-        std::memcpy(v, p, 4);
+        (void)std::memcpy(v, p, 4);
         return true;
     }
 
     bool str(std::string *v) {
         uint32_t n = 0;
-        if (!u32(&n) || n > 1024u * 1024u) {   // 拒绝异常大的字符串，避免坏文件撑爆内存
+        if ((!(u32(&n))) || (n > 1024U * 1024U)) {   // 拒绝异常大的字符串，避免坏文件撑爆内存
             return false;
         }
-        const unsigned char *p = 0;
-        if (!take(n, &p)) {
+        const unsigned char *p = nullptr;
+        if (!(take(n, &p))) {
             return false;
         }
         v->assign(reinterpret_cast<const char *>(p), n);
@@ -148,18 +148,18 @@ public:
 
     bool i32(int32_t *v) {
         uint32_t u = 0;
-        if (!u32(&u)) {
+        if (!(u32(&u))) {
             return false;
         }
         *v = static_cast<int32_t>(u);
         return true;
     }
 
-    std::size_t remaining() const { return size_ - pos_; }
+    std::size_t remaining(void) const { return size_ - pos_; }
 
 private:
     bool take(std::size_t n, const unsigned char **out) {
-        if (!data_ || pos_ + n > size_) {
+        if ((!(data_)) || (pos_ + n > size_)) {
             return false;
         }
         *out = data_ + pos_;
@@ -173,15 +173,15 @@ private:
 };
 
 inline uint32_t crc32(const unsigned char *data, std::size_t len) {
-    uint32_t c = 0xffffffffu;                  // IEEE CRC32 初值
+    uint32_t c = 0xFFFFFFFFU;                  // IEEE CRC32 初值
     for (std::size_t i = 0; i < len; ++i) {
-        c ^= data ? data[i] : 0;
+        c ^= (data ? data[i] : 0);
         for (int bit = 0; bit < 8; ++bit) {
-            const uint32_t mask = -(c & 1u);  // 最低位为 1 时掩码全 1，否则 0
-            c = (c >> 1) ^ (0xedb88320u & mask);
+            const uint32_t mask = -((c) & (1U));  // 最低位为 1 时掩码全 1，否则 0
+            c = ((c) >> (1)) ^ ((0xEDB88320U) & (mask));
         }
     }
-    return ~c;
+    return ~(c);
 }
 
 }  // namespace io

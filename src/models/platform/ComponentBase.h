@@ -24,14 +24,15 @@ class PlatformCore;
 
 class ComponentBase : public omnetpp::cSimpleModule {
 public:
+    virtual ~ComponentBase(void) {}
     /** @brief NED componentId；空则等于模块实例名（radar/comm/...）。 */
-    const std::string &componentId() const { return componentId_; }
+    const std::string &componentId(void) const { return componentId_; }
 
     /**
      * @brief 本平台的 PlatformCore。
      * @return 父模块下名为 "core" 的子模块；没有则 nullptr
      */
-    PlatformCore *hostPlatform() const;
+    PlatformCore *hostPlatform(void) const;
 
     /**
      * @brief 按 NED 子模块名找兄弟（"radar" "comm" "nav" "fireControl" "c2" "seeker"）。
@@ -41,23 +42,19 @@ public:
 
 protected:
     /** @brief 两阶段初始化：0 读参，1 才能安全查注册表/指挥链。 */
-    int numInitStages() const override { return 2; }
-
+    virtual int numInitStages(void) const override { return 2; }
     /**
      * @brief OMNeT 分阶段 initialize。
      * @param stage 0=读 componentId；随后调用 initializeComponent(stage)
      */
-    void initialize(int stage) override;
-
+    virtual void initialize(int stage) override;
     /**
      * @brief 入门消息。CombatMessage / EngineInjectMessage 处理后由本函数 delete。
      * @param msg 定时消息请在派生类里先拦截，不要落到这里被删
      */
-    void handleMessage(omnetpp::cMessage *msg) override;
-
+    virtual void handleMessage(omnetpp::cMessage *msg) override;
     /** @brief 默认空。派生类可在此打统计。 */
-    void finish() override;
-
+    virtual void finish(void) override;
     /**
      * @brief 派生类读自己 NED 参数、调度定时器。
      * @param stage 与 initialize 相同的 0/1

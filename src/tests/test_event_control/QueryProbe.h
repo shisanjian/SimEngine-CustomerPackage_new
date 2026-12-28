@@ -15,20 +15,22 @@ struct QueryProbeControl {
     std::string modulePath;
     std::vector<std::string> order;
     bool finished;
-    QueryProbeControl() : finished(false) {}
+    QueryProbeControl(void) : finished(false) {}
 };
 
 extern QueryProbeControl g_queryProbe;
 
 class QueryProbe : public omnetpp::cSimpleModule {
+public:
+    virtual ~QueryProbe(void) {}
 protected:
     omnetpp::cMessage *dropMe_ = nullptr;
     omnetpp::cMessage *keepA_ = nullptr;
     omnetpp::cMessage *keepB_ = nullptr;
 
-    void initialize() override;
-    void handleMessage(omnetpp::cMessage *msg) override;
-    void finish() override;
+    virtual void initialize(void) override;
+    virtual void handleMessage(omnetpp::cMessage *msg) override;
+    virtual void finish(void) override;
 };
 
 }  // namespace models

@@ -34,6 +34,40 @@ enum class SimulationState {
 };
 
 /**
+ * @brief 引擎状态迁移的原因码（StateEvent.message 的类型）。
+ *
+ * 数值只追加、不重排、不复用。None=0 对应原来的空串，Unknown=255 只给回放读到的越界字节。
+ * 日志文本用 simapi::stateReasonName()，逐字还原原来的 snake_case；None 还原为空串。
+ * 失败细节不放进本枚举，走 lastError() 或 ModuleOpResultEvent.detail。
+ */
+enum class StateReason : std::uint8_t {
+    None = 0,                /**< 无原因（原空串） */
+    Initialized = 1,         /**< initialized */
+    Running = 2,             /**< running */
+    Paused = 3,              /**< paused */
+    Resumed = 4,             /**< resumed */
+    Stopped = 5,             /**< stopped */
+    KernelReady = 6,         /**< kernel_ready */
+    KernelFailed = 7,        /**< kernel_failed */
+    ModelsLoaded = 8,        /**< models_loaded */
+    ModelsFailed = 9,        /**< models_failed */
+    SimEndOk = 10,           /**< sim_end_ok */
+    SimEndFail = 11,         /**< sim_end_fail */
+    ClockLogical = 12,       /**< clock_logical */
+    ClockWall = 13,          /**< clock_wall */
+    SimStart = 14,           /**< sim_start */
+    SimStartAsync = 15,      /**< sim_start_async */
+    SimStartAsyncFail = 16,  /**< sim_start_async_fail */
+    StopRequested = 17,      /**< stop_requested */
+    Restart = 18,            /**< restart */
+    ChangeScenario = 19,     /**< change_scenario */
+    SimStartPaused = 20,     /**< sim_start_paused */
+    PausedAtZero = 21,       /**< paused_at_zero */
+    SimStartPausedFail = 22, /**< sim_start_paused_fail */
+    Unknown = 255            /**< 未知/越界（进程内不应产生；仅回放或跨版本出现） */
+};
+
+/**
  * @brief 仿真时间如何推进（模型里始终是 simTime() 离散事件）。
  *
  * Logical → cSequentialScheduler：尽快按时间戳推进，不等墙钟
@@ -70,7 +104,7 @@ struct ModuleInfo {
     int id;                 /**< OMNeT 模块 id */
     bool isSimple;          /**< true=simple，false=compound/network */
 
-    ModuleInfo() : id(0), isSimple(false) {}
+    ModuleInfo(void) : id(0), isSimple(false) {}
 };
 
 /** @brief 时钟模式可读名。 */
@@ -78,7 +112,7 @@ inline const char *clockModeName(ClockMode mode) {
     switch (mode) {
     case ClockMode::Logical:
         return "logical";
-    case ClockMode::Wall:
+    case ClockMode::Wall:  /* 共用分支 */
     default:
         return "wall";
     }
@@ -95,7 +129,7 @@ struct RecordLaunch {
     std::string operatorName;  /**< 写入运行摘要的操作者，可空 */
     std::string runStorePath;  /**< 运行摘要文件，空则用目录下的 runs.txt */
 
-    RecordLaunch() : enabled(false), directory("records") {}
+    RecordLaunch(void) : enabled(false), directory("records") {}
 };
 
 /**
@@ -108,7 +142,7 @@ struct ReplayChoice {
     double scale;             /**< <=0 尽快；>0 时墙钟秒 = 仿真秒 / scale */
     double fromSimTimeSec;    /**< <0 从文件开头；>=0 从该仿真秒开始 */
 
-    ReplayChoice() : enabled(false), scale(0.0), fromSimTimeSec(-1.0) {}
+    ReplayChoice(void) : enabled(false), scale(0.0), fromSimTimeSec(-1.0) {}
 };
 
 /**
@@ -117,7 +151,7 @@ struct ReplayChoice {
 class ISimulationControl {
 public:
     /** @brief 虚析构，供插件通过接口指针安全销毁 */
-    virtual ~ISimulationControl() {}
+    virtual ~ISimulationControl(void) {}
 
     // -------- 准备 --------
     /** @brief 初始化仿真内核（传入宿主 argc/argv） */
@@ -140,19 +174,19 @@ public:
 
     // -------- 运行期控制 --------
     /** @brief 暂停（循环空转等待，仿真时间不再推进）。 */
-    virtual bool pause() = 0;
+    virtual bool pause(void) = 0;
 
     /** @brief 从暂停恢复。 */
-    virtual bool resume() = 0;
+    virtual bool resume(void) = 0;
 
     /** @brief 请求停止（异步置位；配合 waitUntilIdle / stop）。 */
-    virtual void requestStop() = 0;
+    virtual void requestStop(void) = 0;
 
     /** @brief 请求停止并等待结束，必要时关闭内核。 */
-    virtual void stop() = 0;
+    virtual void stop(void) = 0;
 
     /** @brief 阻塞直到仿真线程空闲（已停止或不在跑）。 */
-    virtual void waitUntilIdle() = 0;
+    virtual void waitUntilIdle(void) = 0;
 
     /**
      * @brief 重启当前或指定场景（先停再异步开）。
@@ -177,7 +211,7 @@ public:
     virtual bool setClockMode(ClockMode mode) = 0;
 
     /** @brief 当前推进模式。 */
-    virtual ClockMode clockMode() const = 0;
+    virtual ClockMode clockMode(void) const = 0;
 
     /**
      * @brief 实时倍率（仅 Wall 有效）。1=1:1，2=两倍速，0.5=半速。
@@ -186,7 +220,7 @@ public:
     virtual bool setRealtimeScale(double scale) = 0;
 
     /** @brief 当前实时倍率；Logical 时仍保留上次 Wall 倍率。 */
-    virtual double realtimeScale() const = 0;
+    virtual double realtimeScale(void) const = 0;
 
     /**
      * @brief injectAt / injectData：外部插件给模型投递消息（成对，请一起看）。
@@ -249,7 +283,7 @@ public:
      * @brief 当前未来事件集中尚未执行的事件个数。
      * @note 运行中请先 pause。
      */
-    virtual int pendingEventCount() const = 0;
+    virtual int pendingEventCount(void) const = 0;
 
     /**
      * @brief 下一件将执行事件的仿真时刻（秒）。
@@ -276,7 +310,7 @@ public:
     /**
      * @brief 本场仿真中已被隔离的 handleMessage 异常次数（不停止后续事件）。
      */
-    virtual int isolatedHandlerFaults() const = 0;
+    virtual int isolatedHandlerFaults(void) const = 0;
 
     /**
      * @brief 列出 parent 下的子模块。parentPath 空=网络根。
@@ -316,25 +350,25 @@ public:
     virtual bool deleteModule(const std::string &modulePath) = 0;
 
     /** @brief 最近一次 create 在仿真线程 flush 成功后的全路径；尚未成功则为空。 */
-    virtual std::string lastCreatedModulePath() const = 0;
+    virtual std::string lastCreatedModulePath(void) const = 0;
 
     // -------- 查询 --------
     /** @brief 返回当前对外仿真状态 */
-    virtual SimulationState simulationState() const = 0;
+    virtual SimulationState simulationState(void) const = 0;
     /** @brief 是否正在运行（未暂停） */
-    virtual bool isRunning() const = 0;
+    virtual bool isRunning(void) const = 0;
     /** @brief 是否处于暂停 */
-    virtual bool isPaused() const = 0;
+    virtual bool isPaused(void) const = 0;
     /** @brief 后台仿真线程仍在 */
-    virtual bool isBusy() const = 0;
+    virtual bool isBusy(void) const = 0;
     /** @brief 当前仿真时间（秒） */
-    virtual double simTimeSec() const = 0;
+    virtual double simTimeSec(void) const = 0;
     /** @brief 当前网络 / 场景名 */
-    virtual std::string networkName() const = 0;
+    virtual std::string networkName(void) const = 0;
     /** @brief 当前 NED 模型目录 */
-    virtual std::string nedFolder() const = 0;
+    virtual std::string nedFolder(void) const = 0;
     /** @brief 最近一次错误信息 */
-    virtual const std::string &lastError() const = 0;
+    virtual const std::string &lastError(void) const = 0;
 
     /**
      * @brief 异步启动，并按 record 决定这次运行要不要单独录制。
@@ -357,28 +391,28 @@ public:
                                double fromSimTimeSec) = 0;
 
     /** @brief 结束当前回放。不影响正在跑的仿真。 */
-    virtual void stopReplay() = 0;
+    virtual void stopReplay(void) = 0;
 
     /** @brief 回放线程是否还在重发。 */
-    virtual bool isReplayPlaying() const = 0;
+    virtual bool isReplayPlaying(void) const = 0;
 
     /** @brief 最近一次回放失败原因。成功请求后为空。 */
-    virtual std::string replayLastError() const = 0;
+    virtual std::string replayLastError(void) const = 0;
 
     /** @brief 最近一次由仿真启动打开的记录文件。这次没开录制时保留上一场的路径。 */
-    virtual std::string activeRecordFile() const = 0;
+    virtual std::string activeRecordFile(void) const = 0;
 
     /**
      * @brief 仿真跑着时暂停往这场记录文件里追加。仿真本身不暂停。
      * 插件自己的数据不走这个接口。
      */
-    virtual bool pauseRecording() = 0;
+    virtual bool pauseRecording(void) = 0;
 
     /** @brief 继续往当前这场的同一个记录文件追加。 */
-    virtual bool resumeRecording() = 0;
+    virtual bool resumeRecording(void) = 0;
 
     /** @brief 当前这场录制是否处于暂停追加。 */
-    virtual bool isRecordingPaused() const = 0;
+    virtual bool isRecordingPaused(void) const = 0;
 
     /**
      * @brief 仿真运行过程中选择开或关回放。

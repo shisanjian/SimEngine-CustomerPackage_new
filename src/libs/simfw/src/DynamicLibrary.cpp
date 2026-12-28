@@ -21,11 +21,11 @@
 namespace simfw {
 
 // 构造空的动态库包装对象。
-DynamicLibrary::DynamicLibrary() : handle_(0) {}
+DynamicLibrary::DynamicLibrary(void) : handle_(nullptr) {}
 
 // 析构时关闭并卸载已打开的动态库。
-DynamicLibrary::~DynamicLibrary() {
-    // 析构时默认关闭；若之前调用过 detach()，handle_ 已是 0，不会卸载
+DynamicLibrary::~DynamicLibrary(void) {
+    // 析构时默认关闭；若之前调用过 detach()，handle_ 已是空，不会卸载
     close();
 }
 
@@ -35,14 +35,14 @@ Result DynamicLibrary::open(const std::string &path) {
 #if defined(_WIN32)
     // LoadLibraryA：按 ANSI 路径加载 DLL
     HMODULE mod = LoadLibraryA(path.c_str());
-    if (!mod) {
+    if (!(mod)) {
         return Result::error(Status::Failed, "LoadLibrary failed: " + path);
     }
     handle_ = reinterpret_cast<void *>(mod);
 #else
     // RTLD_NOW：立刻解析所有符号；RTLD_LOCAL：符号不暴露给后来的库
-    void *mod = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
-    if (!mod) {
+    void *mod = dlopen(path.c_str(), (RTLD_NOW) | (RTLD_LOCAL));
+    if (!(mod)) {
         const char *err = dlerror();
         return Result::error(Status::Failed, err ? err : ("dlopen failed: " + path));
     }
@@ -53,30 +53,30 @@ Result DynamicLibrary::open(const std::string &path) {
 }
 
 // 关闭并卸载当前动态库。
-void DynamicLibrary::close() {
-    if (!handle_) {
+void DynamicLibrary::close(void) {
+    if (!(handle_)) {
         return;
     }
 #if defined(_WIN32)
-    FreeLibrary(reinterpret_cast<HMODULE>(handle_));
+    (void)FreeLibrary(reinterpret_cast<HMODULE>(handle_));
 #else
-    dlclose(handle_);
+    (void)dlclose(handle_);
 #endif
-    handle_ = 0;
+    handle_ = nullptr;
     path_.clear();
 }
 
 // 放弃句柄所有权但不真正卸载库。
-void DynamicLibrary::detach() {
+void DynamicLibrary::detach(void) {
     // 只清空指针，不调用 FreeLibrary/dlclose
-    handle_ = 0;
+    handle_ = nullptr;
     path_.clear();
 }
 
 // 按符号名解析并返回函数或变量地址。
 void *DynamicLibrary::symbol(const char *name) const {
-    if (!handle_ || !name) {
-        return 0;
+    if ((!(handle_)) || (!(name))) {
+        return nullptr;
     }
 #if defined(_WIN32)
     return reinterpret_cast<void *>(GetProcAddress(reinterpret_cast<HMODULE>(handle_), name));

@@ -20,26 +20,23 @@ protected:
      * @brief stage0 读作用距离/周期并调度 seekEvent。
      * @param stage 初始化阶段
      */
-    void initializeComponent(int stage) override;
-
+    virtual void initializeComponent(int stage) override;
     /**
      * @brief seekEvent 则 updateGuidance，再按可丢拍规则预约下一拍。
      * @param msg 定时或其它
      */
-    void handleMessage(omnetpp::cMessage *msg) override;
-
+    virtual void handleMessage(omnetpp::cMessage *msg) override;
     /** @brief 打印锁定次数与丢拍次数。 */
-    void finish() override;
-
-    virtual ~Seeker();
+    virtual void finish(void) override;
+    virtual ~Seeker(void);
 
     /** @brief 算 headingDegTo，sendLocal("nav", GUIDANCE)。 */
-    void updateGuidance();
+    void updateGuidance(void);
 
     /**
      * @brief 教程：算下一拍延迟。落后则返回 N 个周期，中间拍不进队列。
      */
-    omnetpp::simtime_t nextSeekDelay();
+    omnetpp::simtime_t nextSeekDelay(void);
 
 private:
     double seekerRangeKm_ = 40.0;              ///< 作用距离（公里）

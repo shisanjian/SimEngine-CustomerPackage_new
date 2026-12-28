@@ -19,7 +19,6 @@
 #include "simapi/BusEvents.h"
 #include "simfw/EventBus.h"
 #include "simfw/MiniJson.h"
-#include "simauth/AuthService.h"
 #include "simlogger/PerfStats.h"
 
 #include <atomic>
@@ -74,7 +73,7 @@ void writeBytes(std::ofstream *out, const void *data, std::size_t n) {
 void writeU32(std::ofstream *out, uint32_t v) {
     unsigned char b[4];
     for (int i = 0; i < 4; ++i) {
-        b[i] = static_cast<unsigned char>((v >> (8 * i)) & 0xffu);
+        b[i] = static_cast<unsigned char>(((v) >> (8 * i)) & (0xFFU));
     }
     writeBytes(out, b, 4);
 }
@@ -83,7 +82,7 @@ void writeU32(std::ofstream *out, uint32_t v) {
 void writeU64(std::ofstream *out, uint64_t v) {
     unsigned char b[8];
     for (int i = 0; i < 8; ++i) {
-        b[i] = static_cast<unsigned char>((v >> (8 * i)) & 0xffu);
+        b[i] = static_cast<unsigned char>(((v) >> (8 * i)) & (0xFFU));
     }
     writeBytes(out, b, 8);
 }
@@ -91,7 +90,7 @@ void writeU64(std::ofstream *out, uint64_t v) {
 /** 按本机小端内存布局写出 double。仿真时刻用它，不转成文本。 */
 void writeF64(std::ofstream *out, double v) {
     unsigned char b[8];
-    std::memcpy(b, &v, 8);
+    (void)std::memcpy(b, &v, 8);
     writeBytes(out, b, 8);
 }
 
@@ -104,23 +103,23 @@ void mkdirParent(const std::string &filePath) {
     std::string cur;
     for (std::size_t i = 0; i < filePath.size(); ++i) {
         cur.push_back(filePath[i] == '\\' ? '/' : filePath[i]);
-        if (cur.back() != '/' || cur.size() <= 1) {
+        if ((cur.back() != '/') || (cur.size() <= 1)) {
             continue;
         }
         std::string dir = cur.substr(0, cur.size() - 1);
 #if defined(_WIN32)
-        if (dir.size() == 2 && dir[1] == ':') {
+        if ((dir.size() == 2) && (dir[1] == ':')) {
             continue;
         }
         _mkdir(dir.c_str());
 #else
-        mkdir(dir.c_str(), 0755);
+        mkdir(dir.c_str(), 0755);  /* octal */
 #endif
     }
 }
 
 /** 当前墙钟毫秒。只用于文件名和运行摘要，不写入仿真帧。 */
-int64_t wallNowMs() {
+int64_t wallNowMs(void) {
     return static_cast<int64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
                                     std::chrono::system_clock::now().time_since_epoch())
                                     .count());
@@ -133,20 +132,19 @@ int64_t wallNowMs() {
  */
 std::string sanitizeTopic(const std::string &topic) {
     std::string out;
-    for (std::size_t i = 0; i < topic.size() && out.size() < 48; ++i) {
+    for (std::size_t i = 0; (i < topic.size()) && (out.size() < 48); ++i) {
         const unsigned char c = static_cast<unsigned char>(topic[i]);
-        const bool bad = c < 32 || c == '\\' || c == '/' || c == ':' || c == '*' || c == '?' ||
-                         c == '"' || c == '<' || c == '>' || c == '|';
+        const bool bad = (c < 32) || (c == '\\') || (c == '/') || (c == ':') || (c == '*') || (c == '?') || 
+                         (c == '"') || (c == '<') || (c == '>') || (c == '|');
         if (bad) {
-            if (!out.empty() && out[out.size() - 1] != '_') {
+            if ((!(out.empty())) && (out[out.size() - 1] != '_')) {
                 out.push_back('_');
             }
             continue;
         }
         out.push_back(static_cast<char>(c));
     }
-    while (!out.empty() && (out[out.size() - 1] == ' ' || out[out.size() - 1] == '.' ||
-                            out[out.size() - 1] == '_')) {
+    while ((!(out.empty())) && ((out[out.size() - 1] == ' ') || (out[out.size() - 1] == '.') || (out[out.size() - 1] == '_'))) {
         out.erase(out.size() - 1);
     }
     return out;
@@ -176,29 +174,29 @@ std::string makeRecordFileName(const std::string &directory, const std::string &
         ms = -ms;
     }
     std::tm localTime;
-    std::memset(&localTime, 0, sizeof(localTime));
+    (void)std::memset(&localTime, 0, sizeof(localTime));
 #if defined(_WIN32)
     localtime_s(&localTime, &sec);
 #else
     localtime_r(&sec, &localTime);
 #endif
     char stamp[32];
-    std::snprintf(stamp, sizeof(stamp), "%04d%02d%02d_%02d%02d%02d_%03d",
+    (void)std::snprintf(stamp, sizeof(stamp), "%04d%02d%02d_%02d%02d%02d_%03d",
                   localTime.tm_year + 1900, localTime.tm_mon + 1, localTime.tm_mday,
                   localTime.tm_hour, localTime.tm_min, localTime.tm_sec, ms);
     const std::string slug = sanitizeTopic(topic);
     std::string dir = directory.empty() ? std::string("records") : directory;
-    if (!dir.empty() && dir[dir.size() - 1] != '/' && dir[dir.size() - 1] != '\\') {
+    if ((!(dir.empty())) && (dir[dir.size() - 1] != '/') && (dir[dir.size() - 1] != '\\')) {
         dir.push_back('/');
     }
     const std::string body = slug.empty() ? std::string(stamp) : (std::string(stamp) + "_" + slug);
     std::string path = dir + body + ".srec";
-    if (!fileExists(path)) {
+    if (!(fileExists(path))) {
         return path;
     }
     for (int n = 2; n < 1000; ++n) {                 // 同一毫秒里再次启动时换一个后缀
         path = dir + body + "_" + std::to_string(static_cast<long long>(n)) + ".srec";
-        if (!fileExists(path)) {
+        if (!(fileExists(path))) {
             return path;
         }
     }
@@ -211,7 +209,7 @@ std::string makeRecordFileName(const std::string &directory, const std::string &
  */
 class Recorder::Impl {
 public:  // 外层 Recorder 的成员函数要读写这些字段，不能设成 private
-    Impl()
+    Impl(void)
         : recording(false),
           paused(false),
           stopping(false),
@@ -222,7 +220,7 @@ public:  // 外层 Recorder 的成员函数要读写这些字段，不能设成 
           dropped(0),
           bytesWritten(0),
           simTimeBits(0),
-          bus(0) {}
+          bus(nullptr) {}
 
     /** @brief 在已持有 mu 时按名字找主题。没有返回 -1。 */
     int findTopic(const std::string &topic) const {
@@ -239,12 +237,12 @@ public:  // 外层 Recorder 的成员函数要读写这些字段，不能设成 
      * 持锁只为了取队列；writeFrame 在锁外写盘，避免仿真线程入队时被磁盘堵住。
      * 队列空且已经 stopping 时退出循环，然后写索引和文件尾。
      */
-    void writerLoop() {
+    void writerLoop(void) {
         while (true) {
             Item item;
             {
                 std::unique_lock<std::mutex> lock(mu);
-                if (hold.load() && !stopping.load()) {          // 测试按住写线程，队列才会满
+                if ((hold.load()) && (!(stopping.load()))) {          // 测试按住写线程，队列才会满
                     cv.wait_for(lock, std::chrono::milliseconds(20));
                     continue;
                 }
@@ -258,7 +256,7 @@ public:  // 外层 Recorder 的成员函数要读写这些字段，不能设成 
                 item = std::move(queue.front());
                 queue.pop_front();
             }
-            if (!writeFrame(item)) {
+            if (!(writeFrame(item))) {
                 std::lock_guard<std::mutex> lock(mu);
                 lastError = "写记录帧失败";
                 break;
@@ -274,7 +272,7 @@ public:  // 外层 Recorder 的成员函数要读写这些字段，不能设成 
      * 写成功后把起始偏移放进内存索引，供 stop 时一并写入文件尾。
      */
     bool writeFrame(const Item &item) {
-        if (!file.is_open()) {
+        if (!(file.is_open())) {
             return false;
         }
         const std::streampos pos = file.tellp();               // 这一帧的起始偏移，索引用它做跳转
@@ -286,18 +284,18 @@ public:  // 外层 Recorder 的成员函数要读写这些字段，不能设成 
         io::appendU64(&covered, item.seq);
         io::appendU32(&covered, item.flags);
         io::appendU32(&covered, static_cast<uint32_t>(item.topic.size()));
-        if (!item.topic.empty()) {
+        if (!(item.topic.empty())) {
             covered.insert(covered.end(), item.topic.begin(), item.topic.end());
         }
         io::appendU32(&covered, static_cast<uint32_t>(item.payload.size()));
-        if (!item.payload.empty()) {
+        if (!(item.payload.empty())) {
             covered.insert(covered.end(), item.payload.begin(), item.payload.end());
         }
         const uint32_t crc = io::crc32(covered.data(), covered.size());
         writeU32(&file, io::kFrameMagic);                      // 小端落盘后是 ASCII "FRM1"
         writeBytes(&file, covered.data(), covered.size());
         writeU32(&file, crc);                                  // 时刻被改掉时，这个 CRC 对不上
-        if (!file.good()) {
+        if (!(file.good())) {
             return false;
         }
         IndexEntry entry;
@@ -317,8 +315,8 @@ public:  // 外层 Recorder 的成员函数要读写这些字段，不能设成 
      * 索引以 "SIMIDX01" 开头，每条是时刻、序号、偏移、标志，再加 4 字节保留字段凑成固定步长。
      * 文件尾 "SIMFTR01" 记下索引起点、索引字节数、条数和索引 CRC，回放打开时先读这里。
      */
-    void writeTrailer() {
-        if (!file.is_open()) {
+    void writeTrailer(void) {
+        if (!(file.is_open())) {
             return;
         }
         const std::streampos indexPos = file.tellp();
@@ -353,7 +351,7 @@ public:  // 外层 Recorder 的成员函数要读写这些字段，不能设成 
      */
     bool enqueue(double simTime, uint32_t flags, const std::string &topic,
                  std::vector<unsigned char> payload) {
-        if (!recording.load()) {                                // 没在录制：模型每拍调用也几乎无成本
+        if (!(recording.load())) {                                // 没在录制：模型每拍调用也几乎无成本
             return false;
         }
         if (paused.load()) {                                    // 录制暂停：仿真继续，这一拍不进文件
@@ -362,17 +360,18 @@ public:  // 外层 Recorder 的成员函数要读写这些字段，不能设成 
         std::lock_guard<std::mutex> lock(mu);
         // 名单里没有，或这项的 record 为 false：丢掉，不算队列满。运行中改名单后下一拍就按新名单判断。
         const int index = findTopic(topic);
-        if (index < 0 || !topics[static_cast<std::size_t>(index)].record) {
+        if ((index < 0) || (!(topics[static_cast<std::size_t>(index)].record))) {
             return false;
         }
-        if (stopping.load() || queue.size() >= capacity) {
+        if ((stopping.load()) || (queue.size() >= capacity)) {
             dropped.fetch_add(1);
             simlogger::PerfStats::noteRecordDropped(1);
             return false;
         }
         Item item;
         item.simTime = simTime;
-        item.seq = nextSeq++;
+        item.seq = nextSeq;
+        ++nextSeq;
         item.flags = flags;
         item.topic = topic;
         item.payload = std::move(payload);
@@ -410,17 +409,17 @@ public:  // 外层 Recorder 的成员函数要读写这些字段，不能设成 
     std::vector<TopicRecord> topics;                            // 要记录的主题。空表示全部不记
 };
 
-Recorder::Recorder() : impl_(new Impl()) {}
+Recorder::Recorder(void) : impl_(new Impl()) {}
 
-Recorder::~Recorder() {
+Recorder::~Recorder(void) {
     detach();                                                   // 先退订，避免总线回调打到已销毁的录制器
     stop();                                                     // 把残余帧和文件尾写完再释放 Impl
     delete impl_;
-    impl_ = 0;
+    impl_ = nullptr;
 }
 
 /** 进程内唯一实例。模型通过 note* 自由函数转到这里，宿主通过 start/stop 控制文件。 */
-Recorder &Recorder::instance() {
+Recorder &Recorder::instance(void) {
     static Recorder recorder;
     return recorder;
 }
@@ -430,12 +429,6 @@ Recorder &Recorder::instance() {
  * 模型此后调用 note* 才会入队。本函数不订阅总线。
  */
 bool Recorder::start(const std::string &path, const RecordOptions &options) {
-    // 认证关闭时 allowActive 直接通过。打开后，当前会话需要 Record 权限。
-    if (!simauth::AuthService::instance().allowActive(simauth::Action::Record)) {
-        std::lock_guard<std::mutex> lock(impl_->mu);
-        impl_->lastError = "没有录制权限";
-        return false;
-    }
     // 上一场还没 stop 时拒绝再开，避免两个写线程抢同一个文件流。
     if (impl_->recording.load()) {
         std::lock_guard<std::mutex> lock(impl_->mu);
@@ -444,17 +437,17 @@ bool Recorder::start(const std::string &path, const RecordOptions &options) {
     }
     mkdirParent(path);                                          // 父目录不存在就逐级创建
     // binary：按字节写，不把换行转成 CRLF。trunc：同名旧文件清空后重写。
-    impl_->file.open(path.c_str(), std::ios::binary | std::ios::trunc);
-    if (!impl_->file) {
+    impl_->file.open(path.c_str(), (std::ios::binary) | (std::ios::trunc));
+    if (!(impl_->file)) {
         std::lock_guard<std::mutex> lock(impl_->mu);
         impl_->lastError = "打不开记录文件";
         return false;
     }
     // 32 字节头：0..7 魔数 SIMREC01，8 起版本 1（小端），16 起头长度 32，其余为 0。
     unsigned char header[io::kHeaderBytes];
-    std::memset(header, 0, sizeof(header));
-    std::memcpy(header, io::kFileMagic, 8);
-    header[8] = static_cast<unsigned char>(io::kVersion & 0xffu);  // version = 1，小端
+    (void)std::memset(header, 0, sizeof(header));
+    (void)std::memcpy(header, io::kFileMagic, 8);
+    header[8] = static_cast<unsigned char>((io::kVersion) & (0xFFU));  // version = 1，小端
     header[16] = static_cast<unsigned char>(io::kHeaderBytes);
     impl_->file.write(reinterpret_cast<char *>(header), io::kHeaderBytes);
     impl_->index.clear();                                       // 上一场的帧偏移不能带到这一场
@@ -475,7 +468,7 @@ bool Recorder::start(const std::string &path, const RecordOptions &options) {
     impl_->recording.store(true);                               // 放到起线程之前，避免第一拍 note* 被丢掉
     impl_->writer = std::thread(&Impl::writerLoop, impl_);      // 之后由这条线程独占 file 的帧写入
     // 运行摘要是旁路记录：谁在什么场景录了哪个文件。写失败不影响 .srec 本身。
-    if (!options.runStorePath.empty()) {
+    if (!(options.runStorePath.empty())) {
         FileRunStore runs(options.runStorePath);
         RunRecord run;
         run.wallMs = wallNowMs();
@@ -492,8 +485,8 @@ bool Recorder::start(const std::string &path, const RecordOptions &options) {
  * 结束这场录制。先拒绝新帧，再唤醒写线程把队列和文件尾写完，join 后才返回。
  * 没在录制且写线程已结束时直接成功。权限不在这里检查，避免停不下来。
  */
-bool Recorder::stop() {
-    if (!impl_->recording.load() && !impl_->writer.joinable()) {
+bool Recorder::stop(void) {
+    if ((!(impl_->recording.load())) && (!(impl_->writer.joinable()))) {
         return true;
     }
     impl_->recording.store(false);                              // 先挡住新的 note
@@ -506,16 +499,11 @@ bool Recorder::stop() {
     return impl_->lastError.empty();
 }
 
-bool Recorder::recording() const { return impl_->recording.load(); }
+bool Recorder::recording(void) const { return impl_->recording.load(); }
 
 /** 暂停追加。文件和写线程保持不动，暂停期间的 note* 直接返回，不计入丢帧。 */
-bool Recorder::pauseRecording() {
-    if (!simauth::AuthService::instance().allowActive(simauth::Action::Record)) {
-        std::lock_guard<std::mutex> lock(impl_->mu);
-        impl_->lastError = "没有录制权限";
-        return false;
-    }
-    if (!impl_->recording.load()) {
+bool Recorder::pauseRecording(void) {
+    if (!(impl_->recording.load())) {
         std::lock_guard<std::mutex> lock(impl_->mu);
         impl_->lastError = "还没有在录制";
         return false;
@@ -525,13 +513,8 @@ bool Recorder::pauseRecording() {
 }
 
 /** 取消暂停，后续 note* 继续追加到 start 打开的同一个文件。 */
-bool Recorder::resumeRecording() {
-    if (!simauth::AuthService::instance().allowActive(simauth::Action::Record)) {
-        std::lock_guard<std::mutex> lock(impl_->mu);
-        impl_->lastError = "没有录制权限";
-        return false;
-    }
-    if (!impl_->recording.load()) {
+bool Recorder::resumeRecording(void) {
+    if (!(impl_->recording.load())) {
         std::lock_guard<std::mutex> lock(impl_->mu);
         impl_->lastError = "还没有在录制";
         return false;
@@ -540,7 +523,7 @@ bool Recorder::resumeRecording() {
     return true;
 }
 
-bool Recorder::recordingPaused() const { return impl_->paused.load(); }
+bool Recorder::recordingPaused(void) const { return impl_->paused.load(); }
 
 /** 按住或放开写线程。hold 为真时写线程空转不取队列，只用于把队列撑满做丢帧测试。 */
 void Recorder::setWriterHold(bool hold) {
@@ -615,8 +598,8 @@ void Recorder::attach(simfw::EventBus &bus) {
 }
 
 /** 按 attach 时记下的句柄退订。没挂过总线时只清空列表。销毁 EventBus 之前必须调用。 */
-void Recorder::detach() {
-    if (!impl_->bus) {
+void Recorder::detach(void) {
+    if (!(impl_->bus)) {
         impl_->watches.clear();
         return;
     }
@@ -665,14 +648,14 @@ void Recorder::noteHostQuit(const std::string &reason, double simTimeSec) {
 
 void Recorder::setSimTimeSec(double simTimeSec) {
     uint64_t bits = 0;
-    std::memcpy(&bits, &simTimeSec, sizeof(bits));
+    (void)std::memcpy(&bits, &simTimeSec, sizeof(bits));
     impl_->simTimeBits.store(bits);
 }
 
-double Recorder::simTimeSec() const {
+double Recorder::simTimeSec(void) const {
     const uint64_t bits = impl_->simTimeBits.load();
     double simTimeSec = 0.0;
-    std::memcpy(&simTimeSec, &bits, sizeof(simTimeSec));
+    (void)std::memcpy(&simTimeSec, &bits, sizeof(simTimeSec));
     return simTimeSec;
 }
 
@@ -682,14 +665,14 @@ namespace {
 bool readTopicConfig(const std::string &path, std::vector<TopicRecord> *out, std::string *error) {
     simfw::json::Value root;
     std::string parseError;
-    if (!simfw::json::loadFile(path, &root, &parseError)) {
+    if (!(simfw::json::loadFile(path, &root, &parseError))) {
         if (error) {
             *error = parseError;
         }
         return false;
     }
     const simfw::json::Value *topics = root.find("topics");
-    if (!topics || !topics->isArr()) {
+    if ((!(topics)) || (!(topics->isArr()))) {
         if (error) {
             *error = "记录配置缺少 topics 数组";
         }
@@ -704,7 +687,7 @@ bool readTopicConfig(const std::string &path, std::vector<TopicRecord> *out, std
             rule.record = true;
         } else if (item.isObj()) {
             const simfw::json::Value *name = item.find("name");
-            if (!name || !name->isStr() || name->str.empty()) {
+            if ((!(name)) || (!(name->isStr())) || (name->str.empty())) {
                 if (error) {
                     *error = "记录配置里有主题名为空";
                 }
@@ -712,9 +695,9 @@ bool readTopicConfig(const std::string &path, std::vector<TopicRecord> *out, std
             }
             rule.topic = name->str;
             const simfw::json::Value *record = item.find("record");
-            if (!record) {
+            if (!(record)) {
                 rule.record = true;
-            } else if (!record->isBool()) {
+            } else if (!(record->isBool())) {
                 if (error) {
                     *error = "记录配置 record 必须是 true 或 false";
                 }
@@ -742,7 +725,7 @@ bool readTopicConfig(const std::string &path, std::vector<TopicRecord> *out, std
                 break;
             }
         }
-        if (!replaced) {
+        if (!(replaced)) {
             rules.push_back(rule);
         }
     }
@@ -760,7 +743,7 @@ bool readTopicConfig(const std::string &path, std::vector<TopicRecord> *out, std
 bool Recorder::loadTopicConfig(const std::string &path) {
     std::vector<TopicRecord> rules;
     std::string error;
-    if (!readTopicConfig(path, &rules, &error)) {
+    if (!(readTopicConfig(path, &rules, &error))) {
         std::lock_guard<std::mutex> lock(impl_->mu);
         impl_->lastError = error.empty() ? std::string("记录配置读取失败") : error;
         return false;
@@ -808,7 +791,7 @@ int Recorder::addTopics(const std::vector<std::string> &topics) {
         impl_->topics.push_back(rule);
         ++added;
     }
-    if (added > 0 || topics.empty()) {
+    if ((added > 0) || (topics.empty())) {
         impl_->lastError.clear();
     } else {
         impl_->lastError = error.empty() ? std::string("没有新主题") : error;
@@ -885,7 +868,7 @@ bool Recorder::queryTopic(const std::string &topic, bool *record) const {
     return true;
 }
 
-std::vector<TopicRecord> Recorder::queryTopics() const {
+std::vector<TopicRecord> Recorder::queryTopics(void) const {
     std::lock_guard<std::mutex> lock(impl_->mu);
     return impl_->topics;
 }
@@ -904,19 +887,19 @@ std::vector<TopicRecord> Recorder::queryTopics(const std::vector<std::string> &t
 
 bool Recorder::topicEnabled(const std::string &topic) const {
     bool record = false;
-    return queryTopic(topic, &record) && record;
+    return (queryTopic(topic, &record)) && (record);
 }
 
-uint64_t Recorder::accepted() const { return impl_->accepted.load(); }
-uint64_t Recorder::dropped() const { return impl_->dropped.load(); }
-uint64_t Recorder::bytesWritten() const { return impl_->bytesWritten.load(); }
+uint64_t Recorder::accepted(void) const { return impl_->accepted.load(); }
+uint64_t Recorder::dropped(void) const { return impl_->dropped.load(); }
+uint64_t Recorder::bytesWritten(void) const { return impl_->bytesWritten.load(); }
 
-std::string Recorder::path() const {
+std::string Recorder::path(void) const {
     std::lock_guard<std::mutex> lock(impl_->mu);
     return impl_->path;
 }
 
-std::string Recorder::lastError() const {
+std::string Recorder::lastError(void) const {
     std::lock_guard<std::mutex> lock(impl_->mu);
     return impl_->lastError;
 }

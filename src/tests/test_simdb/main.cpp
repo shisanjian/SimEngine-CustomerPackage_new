@@ -18,7 +18,7 @@ namespace {
 int g_failed = 0;
 
 void expect(bool cond, const char *what) {
-    if (!cond) {
+    if (!(cond)) {
         std::cout << "失败: " << what << std::endl;
         ++g_failed;
     } else {
@@ -28,7 +28,7 @@ void expect(bool cond, const char *what) {
 
 void printRows(const char *title, const simdb::QueryResult &result) {
     std::cout << title << std::endl;
-    if (!result.ok()) {
+    if (!(result.ok())) {
         std::cout << "  查询失败: " << result.error << std::endl;
         return;
     }
@@ -53,8 +53,12 @@ void printRows(const char *title, const simdb::QueryResult &result) {
 }
 
 std::string cell(const simdb::QueryResult &result, std::size_t row, std::size_t column) {
-    if (!result.ok() || row >= result.rows.size() || column >= result.rows[row].size()) return "";
-    if (result.rows[row][column].isNull()) return "";
+    if ((!(result.ok())) || (row >= result.rows.size()) || (column >= result.rows[row].size())) {
+        return "";
+    }
+    if (result.rows[row][column].isNull()) {
+        return "";
+    }
     return result.rows[row][column].asString();
 }
 
@@ -63,7 +67,7 @@ std::string cell(const simdb::QueryResult &result, std::size_t row, std::size_t 
 int main(int argc, char **argv) {
     const std::string configPath = argc > 1 ? argv[1] : std::string();
     simdb::Database &db = simdb::Database::instance();
-    if (!db.initialize(configPath)) {
+    if (!(db.initialize(configPath))) {
         std::cout << "失败: 连接达梦: " << db.lastError() << std::endl;
         return 1;
     }
@@ -71,16 +75,18 @@ int main(int argc, char **argv) {
 
     const simdb::QueryResult user = db.query("SELECT USER");
     printRows("当前登录用户:", user);
-    expect(user.ok() && !user.rows.empty(), "读取当前用户");
+    expect((user.ok()) && (!(user.rows.empty())), "读取当前用户");
 
     const simdb::QueryResult schemas = db.query(
         "SELECT TOP 5 NAME FROM SYSOBJECTS WHERE TYPE$ = 'SCH' ORDER BY NAME");
     printRows("系统表 SYSOBJECTS 中的模式:", schemas);
-    expect(schemas.ok() && !schemas.rows.empty(), "读取系统表 SYSOBJECTS");
+    expect((schemas.ok()) && (!(schemas.rows.empty())), "读取系统表 SYSOBJECTS");
 
     simdb::ExecResult dropped = db.execute("DROP TABLE IF EXISTS SIMDB_READ_PROBE");
     expect(dropped.ok(), "清理旧探针表");
-    if (!dropped.ok()) std::cout << "  " << dropped.error << std::endl;
+    if (!(dropped.ok())) {
+        std::cout << "  " << dropped.error << std::endl;
+    }
 
     simdb::ExecResult created = db.execute(
         "CREATE TABLE SIMDB_READ_PROBE ("
@@ -89,7 +95,9 @@ int main(int argc, char **argv) {
         "SPEED DEC(10,2), "
         "PRIMARY KEY(ID))");
     expect(created.ok(), "创建探针表 SIMDB_READ_PROBE");
-    if (!created.ok()) std::cout << "  " << created.error << std::endl;
+    if (!(created.ok())) {
+        std::cout << "  " << created.error << std::endl;
+    }
 
     std::vector<simdb::DbValue> first;
     first.push_back(simdb::DbValue(1));
@@ -105,20 +113,22 @@ int main(int argc, char **argv) {
     simdb::ExecResult inserted = db.executeBatch(
         "INSERT INTO SIMDB_READ_PROBE(ID, NAME, SPEED) VALUES(?, ?, ?)", batch);
     expect(inserted.ok(), "写入两行探针数据");
-    if (!inserted.ok()) std::cout << "  " << inserted.error << std::endl;
+    if (!(inserted.ok())) {
+        std::cout << "  " << inserted.error << std::endl;
+    }
 
     const simdb::QueryResult rows = db.query(
         "SELECT ID, NAME, SPEED FROM SIMDB_READ_PROBE ORDER BY ID");
     printRows("探针表 SIMDB_READ_PROBE 读回:", rows);
-    expect(rows.ok() && rows.rows.size() == 2, "读回两行");
-    expect(cell(rows, 0, 0) == "1" && cell(rows, 0, 1) == "探针甲", "第一行内容正确");
-    expect(cell(rows, 1, 0) == "2" && cell(rows, 1, 1) == "探针乙", "第二行内容正确");
+    expect((rows.ok()) && (rows.rows.size() == 2), "读回两行");
+    expect((cell(rows, 0, 0) == "1") && (cell(rows, 0, 1) == "探针甲"), "第一行内容正确");
+    expect((cell(rows, 1, 0) == "2") && (cell(rows, 1, 1) == "探针乙"), "第二行内容正确");
     expect(cell(rows, 0, 2).find("12.5") == 0, "第一行小数读回");
 
     const simdb::QueryResult listed = db.query(
         "SELECT TABLE_NAME FROM USER_TABLES WHERE TABLE_NAME = 'SIMDB_READ_PROBE'");
     printRows("USER_TABLES 中的探针表:", listed);
-    expect(listed.ok() && !listed.rows.empty() && cell(listed, 0, 0) == "SIMDB_READ_PROBE",
+    expect(listed.ok() && !(listed.rows.empty()) && cell(listed, 0, 0) == "SIMDB_READ_PROBE",
            "系统目录能看到探针表");
 
     db.shutdown();

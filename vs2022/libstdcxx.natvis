@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AutoVisualizer xmlns="http://schemas.microsoft.com/vstudio/debugger/natvis/2010">
+  <!-- MinGW libstdc++ 的 std::string。字符在 _M_dataplus._M_p，短字符串也走这个指针。 -->
+  <Type Name="std::__cxx11::basic_string&lt;char,*&gt;">
+    <DisplayString>{_M_dataplus._M_p,[_M_string_length]s}</DisplayString>
+    <StringView>_M_dataplus._M_p,[_M_string_length]s</StringView>
+    <Expand>
+      <Item Name="[size]">_M_string_length</Item>
+      <Item Name="[capacity]">_M_allocated_capacity</Item>
+      <ArrayItems>
+        <Size>_M_string_length</Size>
+        <ValuePointer>_M_dataplus._M_p</ValuePointer>
+      </ArrayItems>
+    </Expand>
+  </Type>
+  <Type Name="std::basic_string&lt;char,*&gt;">
+    <DisplayString>{_M_dataplus._M_p,[_M_string_length]s}</DisplayString>
+    <StringView>_M_dataplus._M_p,[_M_string_length]s</StringView>
+    <Expand>
+      <Item Name="[size]">_M_string_length</Item>
+      <Item Name="[capacity]">_M_allocated_capacity</Item>
+      <ArrayItems>
+        <Size>_M_string_length</Size>
+        <ValuePointer>_M_dataplus._M_p</ValuePointer>
+      </ArrayItems>
+    </Expand>
+  </Type>
+  <Type Name="std::__cxx11::basic_string&lt;wchar_t,*&gt;">
+    <DisplayString>{_M_dataplus._M_p,[_M_string_length]su}</DisplayString>
+    <StringView>_M_dataplus._M_p,[_M_string_length]su</StringView>
+    <Expand>
+      <Item Name="[size]">_M_string_length</Item>
+      <ArrayItems>
+        <Size>_M_string_length</Size>
+        <ValuePointer>_M_dataplus._M_p</ValuePointer>
+      </ArrayItems>
+    </Expand>
+  </Type>
+</AutoVisualizer>

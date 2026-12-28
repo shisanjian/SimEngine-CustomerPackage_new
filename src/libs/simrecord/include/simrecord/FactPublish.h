@@ -28,7 +28,7 @@ namespace simrecord {
 SIMRECORD_API void bindFactBus(simfw::EventBus *bus);
 
 /** @brief 当前事实总线。没有绑定时返回空。 */
-SIMRECORD_API simfw::EventBus *factBus();
+SIMRECORD_API simfw::EventBus *factBus(void);
 
 /**
  * @brief 按 T::topic() 异步发布一条仿真事实。
@@ -37,7 +37,7 @@ SIMRECORD_API simfw::EventBus *factBus();
 template <typename T>
 inline void publishFact(const T &fact) {
     simfw::EventBus *bus = factBus();
-    if (!bus) {
+    if (!(bus)) {
         return;
     }
     bus->publish(fact);

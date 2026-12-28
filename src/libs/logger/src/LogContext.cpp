@@ -24,19 +24,22 @@ struct ThreadLogState {
     std::string module;     // 当前绑定的模块全路径
     bool moduleSet;         // false 表示没有绑定，capture 应回退到引擎 lastModule，而不是用空串
     LogCategory category;   // 当前线程缺省类别
-    ThreadLogState() : moduleSet(false), category(LogCategory::System) {}  // 新建线程默认 SYSTEM、未设模块
+    /**
+     * @brief 新建线程默认 SYSTEM、未设模块
+     */
+    ThreadLogState(void) : moduleSet(false), category(LogCategory::System) {}
 };
 
 std::mutex g_threadMu;                              // 保护下面这张表
 std::map<std::string, ThreadLogState> g_threadState;  // 键是 currentThreadId() 字符串
 
-/** 读取本线程状态；若尚无条目，map[] 会插入默认 ThreadLogState。 */
-ThreadLogState getThreadState() {
+/** @brief 读取本线程状态；若尚无条目，map[] 会插入默认 ThreadLogState。 */
+ThreadLogState getThreadState(void) {
     std::lock_guard<std::mutex> lock(g_threadMu);
     return g_threadState[currentThreadId()];  // 按值返回拷贝，避免持锁外用引用
 }
 
-/** 写回本线程状态。 */
+/** @brief 写回本线程状态。 */
 void putThreadState(const ThreadLogState &state) {
     std::lock_guard<std::mutex> lock(g_threadMu);
     g_threadState[currentThreadId()] = state;
@@ -52,39 +55,45 @@ public:
     mutable std::mutex moduleMu;        // 保护 lastModule；const 的 lastModule() 也要加锁
     std::string lastModule;             // 引擎最近一次非空模块名
 
-    Impl() : simTimeBits(0), eventId(0) {}  // 启动时仿真时间 0、事件号 0
+    /**
+     * @brief 启动时仿真时间 0、事件号 0
+     */
+    Impl(void) : simTimeBits(0), eventId(0) {}
 
-    /** double → uint64_t 位拷贝，供 atomic store。 */
+    /** @brief double → uint64_t 位拷贝，供 atomic store。 */
     static uint64_t packDouble(double value) {
         uint64_t bits = 0;
         if (sizeof(double) == sizeof(uint64_t)) {  // 正常 IEEE754 平台成立
-            std::memcpy(&bits, &value, sizeof(double));
+            (void)std::memcpy(&bits, &value, sizeof(double));
         }
         return bits;
     }
 
-    /** uint64_t → double，供 atomic load 后还原仿真秒。 */
+    /** @brief uint64_t → double，供 atomic load 后还原仿真秒。 */
     static double unpackDouble(uint64_t bits) {
         double value = 0.0;
         if (sizeof(double) == sizeof(uint64_t)) {
-            std::memcpy(&value, &bits, sizeof(double));
+            (void)std::memcpy(&value, &bits, sizeof(double));
         }
         return value;
     }
 };
 
-LogContext::LogContext() : impl_(new Impl()) {}  // 堆上分配，析构成对 delete
+/**
+ * @brief 堆上分配，析构成对 delete
+ */
+LogContext::LogContext(void) : impl_(new Impl()) {}
 
-LogContext::~LogContext() {
+LogContext::~LogContext(void) {
     delete impl_;  // 释放原子与字符串
-    impl_ = 0;     // C++14 不用 nullptr，置空防止二次析构误用
+    impl_ = nullptr;  // 置空，防止二次析构误用
 }
 
-/** 引擎在事件前后调用。module 为空时不覆盖 lastModule，避免把有效模块名冲掉。 */
+/** @brief 引擎在事件前后调用。module 为空时不覆盖 lastModule，避免把有效模块名冲掉。 */
 void LogContext::updateSimulation(double simTime, uint64_t eventId, const std::string &module) {
     impl_->simTimeBits.store(Impl::packDouble(simTime));  // 无锁写仿真时间
     impl_->eventId.store(eventId);                        // 无锁写事件号
-    if (!module.empty()) {
+    if (!(module.empty())) {
         std::lock_guard<std::mutex> lock(impl_->moduleMu);
         impl_->lastModule = module;                       // 仅非空才更新
     }
@@ -97,12 +106,12 @@ void LogContext::setThreadModule(const std::string &module) {
     putThreadState(state);                    // 写回映射表
 }
 
-std::string LogContext::threadModule() const {
+std::string LogContext::threadModule(void) const {
     const ThreadLogState state = getThreadState();
     return state.moduleSet ? state.module : std::string();  // 未设置返回空，让 capture 走 lastModule
 }
 
-void LogContext::clearThreadModule() {
+void LogContext::clearThreadModule(void) {
     ThreadLogState state = getThreadState();
     state.module.clear();                     // 清空名字
     state.moduleSet = false;                  // 真正取消绑定
@@ -115,24 +124,24 @@ void LogContext::setThreadCategory(LogCategory category) {
     putThreadState(state);
 }
 
-LogCategory LogContext::threadCategory() const {
+LogCategory LogContext::threadCategory(void) const {
     return getThreadState().category;
 }
 
-double LogContext::simTime() const {
+double LogContext::simTime(void) const {
     return Impl::unpackDouble(impl_->simTimeBits.load());  // 原子读后还原 double
 }
 
-uint64_t LogContext::eventId() const {
+uint64_t LogContext::eventId(void) const {
     return impl_->eventId.load();
 }
 
-std::string LogContext::lastModule() const {
+std::string LogContext::lastModule(void) const {
     std::lock_guard<std::mutex> lock(impl_->moduleMu);
     return impl_->lastModule;                 // 返回拷贝，调用方不持锁
 }
 
-/** 拼出完整 LogRecord。模块名优先级：显式覆盖 > 线程绑定 > 引擎 lastModule。 */
+/** @brief 拼出完整 LogRecord。模块名优先级：显式覆盖 > 线程绑定 > 引擎 lastModule。 */
 LogRecord LogContext::capture(LogLevel level, LogCategory category,
                               const std::string &message,
                               const std::string &moduleOverride) const {
@@ -145,7 +154,7 @@ LogRecord LogContext::capture(LogLevel level, LogCategory category,
     record.threadId = currentThreadId();                   // 提交线程
     record.timestamp = pathutil::nowMilliseconds();        // 墙钟毫秒
     const ThreadLogState tls = getThreadState();
-    if (!moduleOverride.empty()) {                         // 调用方显式传入模块名，优先级最高
+    if (!(moduleOverride.empty())) {                         // 调用方显式传入模块名，优先级最高
         record.module = moduleOverride;
     } else if (tls.moduleSet) {                            // 其次：LogScope / setThreadModule
         record.module = tls.module;
@@ -155,7 +164,7 @@ LogRecord LogContext::capture(LogLevel level, LogCategory category,
     return record;
 }
 
-/** 构造：先快照旧状态，再写入新模块名和类别。 */
+/** @brief 构造：先快照旧状态，再写入新模块名和类别。 */
 LogScope::LogScope(const std::string &module, LogCategory category)
     : prevModule_(),
       prevCategory_(LogCategory::System),
@@ -170,8 +179,8 @@ LogScope::LogScope(const std::string &module, LogCategory category)
     putThreadState(prev);
 }
 
-/** 析构：无论是否异常退出，都把线程状态滚回构造前。 */
-LogScope::~LogScope() {
+/** @brief 析构：无论是否异常退出，都把线程状态滚回构造前。 */
+LogScope::~LogScope(void) {
     ThreadLogState state = getThreadState();
     state.module = prevModule_;
     state.category = prevCategory_;

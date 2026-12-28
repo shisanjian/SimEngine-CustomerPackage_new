@@ -15,7 +15,7 @@
 namespace simlogger {
 namespace {  // 等级映射仅本文件使用
 
-/** SimLogger 等级 → spdlog 等级，与 FileSink 保持一致。 */
+/** @brief SimLogger 等级 → spdlog 等级，与 FileSink 保持一致。 */
 spdlog::level::level_enum toSpdlogLevel(LogLevel level) {
     switch (level) {
         case LogLevel::Trace:
@@ -37,7 +37,7 @@ spdlog::level::level_enum toSpdlogLevel(LogLevel level) {
 
 }  // namespace
 
-ConsoleSink::ConsoleSink() {
+ConsoleSink::ConsoleSink(void) {
     std::shared_ptr<spdlog::sinks::stdout_color_sink_st> sink =
         std::make_shared<spdlog::sinks::stdout_color_sink_st>();  // _st：仅写线程使用
     sink->set_pattern("%v");                                      // 原样输出 formatted
@@ -46,20 +46,20 @@ ConsoleSink::ConsoleSink() {
     logger_->flush_on(spdlog::level::warn);                       // 警告立刻可见
 }
 
-ConsoleSink::~ConsoleSink() {
+ConsoleSink::~ConsoleSink(void) {
     if (logger_) {
         logger_->flush();  // 退出时不要丢控制台缓冲
     }
 }
 
 void ConsoleSink::write(const LogRecord &record, const std::string &formatted) {
-    if (!logger_) {        // 防御：构造失败或被提前释放
+    if (!(logger_)) {        // 防御：构造失败或被提前释放
         return;
     }
     logger_->log(toSpdlogLevel(record.level), formatted);  // 颜色由 spdlog 按等级选择
 }
 
-void ConsoleSink::flush() {
+void ConsoleSink::flush(void) {
     if (logger_) {
         logger_->flush();
     }

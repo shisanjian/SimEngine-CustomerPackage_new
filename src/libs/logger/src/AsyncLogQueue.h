@@ -20,21 +20,54 @@ namespace simlogger {
 /** @brief 多生产者 / 单消费者 LogRecord 队列。业务线程 push 后立即返回。 */
 class AsyncLogQueue {
 public:
-    explicit AsyncLogQueue(std::size_t capacity, LogOverflowPolicy policy);  // capacity==0 时内部改成 1024
-    ~AsyncLogQueue();                                                        // 析构时 stop，唤醒所有等待者
+    /**
+     * @brief capacity 为 0 时内部改成 1024
+     */
+    explicit AsyncLogQueue(std::size_t capacity, LogOverflowPolicy policy);
+    /**
+     * @brief 析构时 stop，唤醒所有等待者
+     */
+    ~AsyncLogQueue(void);
 
-    bool push(LogRecord record, bool mustKeep);  // 入队；mustKeep=true 表示 ERROR/FATAL，尽量不丢
-    bool pop(LogRecord *out, int timeoutMs);     // 写线程取一条；超时返回 false，out 必须非空
-    void wake();                                 // 仅唤醒等待者，不改 running_
-    void stop();                                 // running_=false 并唤醒，准备退出写线程
-    bool empty() const;                          // 写线程退出前判断是否还有残留
-    std::size_t size() const;                    // 当前排队条数（诊断用）
+    /**
+     * @brief 入队；mustKeep=true 表示 ERROR/FATAL，尽量不丢
+     */
+    bool push(LogRecord record, bool mustKeep);
+    /**
+     * @brief 写线程取一条；超时返回 false，out 必须非空
+     */
+    bool pop(LogRecord *out, int timeoutMs);
+    /**
+     * @brief 仅唤醒等待者，不改 running_
+     */
+    void wake(void);
+    /**
+     * @brief running_=false 并唤醒，准备退出写线程
+     */
+    void stop(void);
+    /**
+     * @brief 写线程退出前判断是否还有残留
+     */
+    bool empty(void) const;
+    /**
+     * @brief 当前排队条数（诊断用）
+     */
+    std::size_t size(void) const;
 
 private:
-    AsyncLogQueue(const AsyncLogQueue &);             // 禁止拷贝：条件变量/互斥锁不能复制
-    AsyncLogQueue &operator=(const AsyncLogQueue &);  // 禁止赋值
+    /**
+     * @brief 禁止拷贝：条件变量和互斥锁不能复制
+     */
+    AsyncLogQueue(const AsyncLogQueue &);
+    /**
+     * @brief 禁止赋值
+     */
+    AsyncLogQueue &operator=(const AsyncLogQueue &);
 
-    bool dropOneUnlocked();  // 已持锁时丢掉队头最旧一条；空队列返回 false
+    /**
+     * @brief 已持锁时丢掉队头最旧一条；空队列返回 false
+     */
+    bool dropOneUnlocked(void);
 
     std::size_t capacity_;          // 最大排队条数
     LogOverflowPolicy policy_;      // 满时：丢新、丢旧、或短暂阻塞

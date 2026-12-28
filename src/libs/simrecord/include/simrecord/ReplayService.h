@@ -20,10 +20,10 @@ namespace simrecord {
 /** @brief 回放请求。同一时间只放一场；再次 request 会先停掉上一场。 */
 class SIMRECORD_API ReplayService {
 public:
-    static ReplayService &instance();
+    static ReplayService &instance(void);
 
     /** @brief 回放专用总线。仿真插件的监听器不在这条线上。 */
-    simfw::EventBus &bus();
+    simfw::EventBus &bus(void);
 
     /**
      * @brief 打开记录文件并在回放线程上重发。
@@ -33,16 +33,16 @@ public:
      */
     bool request(const std::string &recordFile, double scale, double fromSimTimeSec);
 
-    void stop();   ///< 中途结束当前回放
-    void wait();   ///< 等到这一场放完
+    void stop(void);   ///< 中途结束当前回放
+    void wait(void);   ///< 等到这一场放完
 
-    bool playing() const;
-    int published() const;
-    std::string lastError() const;
+    bool playing(void) const;
+    int published(void) const;
+    std::string lastError(void) const;
 
 private:
-    ReplayService();
-    ~ReplayService();
+    ReplayService(void);
+    ~ReplayService(void);
     ReplayService(const ReplayService &);
     ReplayService &operator=(const ReplayService &);
 

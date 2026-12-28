@@ -13,12 +13,13 @@ simengine_add_executable(test_module_dyn
 )
 
 add_custom_command(TARGET test_module_dyn POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory
         "${CMAKE_SOURCE_DIR}/config/ned"
         "${SIMENGINE_CONFIG_DIR}/ned"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory
         "${CMAKE_SOURCE_DIR}/config/scenarios"
         "${SIMENGINE_CONFIG_DIR}/scenarios"
+    VERBATIM
     COMMENT "Stage NED for dynamic module test"
 )
 

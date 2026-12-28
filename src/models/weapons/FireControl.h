@@ -19,27 +19,23 @@ protected:
      * @brief stage0 读弹舱/导弹参数，若 autoLaunchTime>=0 则预约自动发射。
      * @param stage 初始化阶段
      */
-    void initializeComponent(int stage) override;
-
+    virtual void initializeComponent(int stage) override;
     /**
      * @brief 处理 autoLaunchEvent / orderLaunchEvent，到点 tryLaunch。
      * @param msg 定时或作战报文
      */
-    void handleMessage(omnetpp::cMessage *msg) override;
-
+    virtual void handleMessage(omnetpp::cMessage *msg) override;
     /**
      * @brief TRACK_REPORT 可补 assignedTarget；ENGAGE_ORDER 后延迟 launchDelay 再射。
      * @param msg 基类随后 delete
      */
-    void onCombatMessage(CombatMessage *msg) override;
-
+    virtual void onCombatMessage(CombatMessage *msg) override;
     /** @brief 打印已发射数与余弹。 */
-    void finish() override;
-
-    virtual ~FireControl();
+    virtual void finish(void) override;
+    virtual ~FireControl(void);
 
     /** @brief 校验弹舱与目标存活后 spawn 导弹，成功则 magazine-1 并通知本机 c2。 */
-    void tryLaunch();
+    void tryLaunch(void);
 
 private:
     int magazine_ = 0;                         ///< 余弹

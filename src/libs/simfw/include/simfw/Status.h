@@ -52,6 +52,8 @@ inline const char *statusToString(Status s) {
     case Status::IntegrityError: return "IntegrityError";
     case Status::Aborted: return "Aborted";
     case Status::PermissionDenied: return "PermissionDenied";
+    default:
+        break;
     }
     return "Unknown";
 }
@@ -70,16 +72,16 @@ struct Result {
     std::string message; ///< 失败原因（成功时通常为空）
 
     /** @brief 默认构造成功结果。 */
-    Result() : status(Status::Ok) {}
+    Result(void) : status(Status::Ok) {}
     /** @brief 按状态码与说明文字构造结果。 */
     explicit Result(Status s, std::string msg = std::string())
         : status(s), message(std::move(msg)) {}
 
     /** @brief 是否成功。 */
-    bool ok() const { return status == Status::Ok; }
+    bool ok(void) const { return status == Status::Ok; }
 
     /** @brief 快捷构造：成功。 */
-    static Result success() { return Result(Status::Ok); }
+    static Result success(void) { return Result(Status::Ok); }
 
     /** @brief 快捷构造：失败。 */
     static Result error(Status s, std::string msg) { return Result(s, std::move(msg)); }

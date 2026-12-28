@@ -20,15 +20,15 @@ namespace simfw {
 class SIMFW_API DynamicLibrary {
 public:
     /** @brief 构造空句柄的动态库包装。 */
-    DynamicLibrary();
+    DynamicLibrary(void);
     /** @brief 析构时关闭并卸载已打开的库。 */
-    ~DynamicLibrary();
+    ~DynamicLibrary(void);
 
     /** @brief 打开动态库文件。失败时 Result 里有原因。 */
     Result open(const std::string &path);
 
     /** @brief 关闭并卸载动态库。 */
-    void close();
+    void close(void);
 
     /**
      * @brief 放弃句柄但不卸载。
@@ -36,19 +36,18 @@ public:
      * 某些库（如带 OMNeT 的插件）在 FreeLibrary 时会因静态析构崩溃，
      * 这时用 detach：进程退出时交给操作系统回收即可。
      */
-    void detach();
+    void detach(void);
 
     /** @brief 是否已成功打开动态库。 */
-    bool isOpen() const { return handle_ != 0; }
+    bool isOpen(void) const { return handle_ != nullptr; }
 
-    /** @brief 按符号名取函数/变量地址；找不到返回 0。 */
+    /** @brief 按符号名取函数/变量地址；找不到返回空指针。 */
     void *symbol(const char *name) const;
 
     /** @brief 返回打开时使用的路径。 */
-    const std::string &path() const { return path_; }
+    const std::string &path(void) const { return path_; }
 
 private:
-    // 禁止拷贝：一个对象独占一个库句柄
     /** @brief 禁止拷贝构造。 */
     DynamicLibrary(const DynamicLibrary &);
     /** @brief 禁止拷贝赋值。 */

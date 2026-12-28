@@ -15,8 +15,11 @@ namespace models {  // 进入 models 命名空间，与头文件定义对应
 
 int DynamicSpawner::launchSeq_ = 0;  // 静态发射序号；换网时 resetCounter 归零
 
-/** 换仿真网络时序号从 1 再计，避免 missile_N 重名。 */
-void DynamicSpawner::resetCounter() {  // 换场景或换网络根时由 PlatformRegistry 调用
+/**
+ * @brief 换仿真网络时序号从 1 再计，避免 missile_N 重名。
+ * 换场景或换网络根时由 PlatformRegistry 调用
+ */
+void DynamicSpawner::resetCounter(void) {
     launchSeq_ = 0;  // 重置为 0，下次 spawn 先 ++ 变成 1
 }  // resetCounter 结束
 
@@ -25,17 +28,18 @@ void DynamicSpawner::resetCounter() {  // 换场景或换网络根时由 Platfor
  * @param spec 平台 ID、阵营、位置、目标、杀伤半径等
  * @param network 系统模块（CombatScenario），导弹与 commander 同级
  * @return 新模块指针；失败打日志并返回 nullptr
+ * 火控发射时调用，动态创建导弹
  */
 omnetpp::cModule *DynamicSpawner::spawnMissile(const MissileLaunchSpec &spec,  // 导弹规格：ID/位置/目标等
-                                               omnetpp::cModule *network) {  // 火控发射时调用，动态创建导弹
-    if (!network) {  // getSystemModule() 在未 setup 时可能为空
+                                               omnetpp::cModule *network) {
+    if (!(network)) {  // getSystemModule() 在未 setup 时可能为空
         SIM_INFO(simlogger::LogCategory::Model) << "[导弹发射] 失败：网络根模块为空\n" << std::flush;  // 打印失败原因
         return nullptr;  // 无法创建，返回空指针
     }  // 网络根有效才继续
 
     omnetpp::cModuleType *type = omnetpp::cModuleType::find(spec.nedType.c_str());
-    if (!type && spec.nedType.find('.') == std::string::npos) {
-        const char *prefixes[] = {
+    if ((!(type)) && (spec.nedType.find('.') == std::string::npos)) {
+        const char *prefixes[5] = {
             "simengine.platform.",
             "simengine.weapons.",
             "simengine.sensors.",
@@ -48,13 +52,13 @@ omnetpp::cModule *DynamicSpawner::spawnMissile(const MissileLaunchSpec &spec,  /
             }
         }
     }
-    if (!type) {
+    if (!(type)) {
         const auto dot = spec.nedType.rfind('.');
-        if (dot != std::string::npos && dot + 1 < spec.nedType.size()) {
+        if ((dot != std::string::npos) && (dot + 1 < spec.nedType.size())) {
             type = omnetpp::cModuleType::find(spec.nedType.substr(dot + 1).c_str());
         }
     }
-    if (!type) {  // 两种名字都找不到：NED 未加载或类型名写错
+    if (!(type)) {  // 两种名字都找不到：NED 未加载或类型名写错
         SIM_INFO(simlogger::LogCategory::Model) << "[导弹发射] 失败：找不到 NED 类型 " << spec.nedType << "\n"  // 打印类型名
                   << std::flush;  // 刷新输出
         return nullptr;  // 无法创建，返回空指针

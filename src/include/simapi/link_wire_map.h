@@ -78,7 +78,7 @@ inline uint32_t toWire(simapi::PluginHealthReason r) { return static_cast<uint32
 
 /** @brief 把框架的健康表整行搬进线结构。 */
 inline Row toWire(const simapi::PluginHealthRow &in) {
-    return Row(toWire(in.kind), in.objId, in.online ? 1u : 0u, toWire(in.state),
+    return Row(toWire(in.kind), in.objId, in.online ? 1U : 0U, toWire(in.state),
                toWire(in.reason), in.lastSeenAgeMs);
 }
 

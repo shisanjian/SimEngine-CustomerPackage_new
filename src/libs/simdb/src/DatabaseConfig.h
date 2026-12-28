@@ -1,7 +1,12 @@
 #pragma once
 
-// 本文件定义“配置数据结构”和“配置加载函数”。
-// 它不依赖 ODBC，因此配置解析可以在没有 DM8 服务时单独检查。
+/**
+ * @file DatabaseConfig.h
+ * @brief database.json 读出来之后的运行时配置，以及读取函数。
+ *
+ * 不依赖 ODBC，所以配置格式可以在没有达梦服务时单独检查。
+ * 字段都有默认值。加载失败时不改调用方原来的那份配置。
+ */
 
 #include <cstddef>
 #include <string>
@@ -33,14 +38,13 @@ struct DatabaseConfig {
     std::size_t asyncQueueSize = 10000;// 队列上限，防止高频写入导致内存无限增长。
 };
 
-// 从指定 JSON 文件读取 database 节点；成功返回 true，失败信息写入 error。
-/** ***************************************************************************
+/**
  * @brief 严格读取 database JSON；全部校验成功才替换输出。
  * @param path 文件路径。
  * @param out 成功后的值对象，不能为 nullptr。
  * @param error 失败原因，可为空。
  * @return true=加载成功；false=保留旧 out。
- *****************************************************************************/
+ */
 bool loadDatabaseConfigFile(const std::string &path, DatabaseConfig *out,
                             std::string *error);
 

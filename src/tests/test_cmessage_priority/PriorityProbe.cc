@@ -22,7 +22,7 @@ void PriorityProbe::scheduleNamed(simtime_t when, const char *name, int priority
     scheduleAt(when, msg);
 }
 
-void PriorityProbe::initialize() {
+void PriorityProbe::initialize(void) {
     g_priorityProbe.order.clear();
     g_priorityProbe.finished = false;
 
@@ -41,13 +41,17 @@ void PriorityProbe::initialize() {
 
 void PriorityProbe::handleMessage(cMessage *msg) {
     g_priorityProbe.order.push_back(msg->getName());
-    delete msg;
+    {
+        cMessage *doomedMsg = msg;
+        delete doomedMsg;
+        doomedMsg = nullptr;
+    }
     if (g_priorityProbe.order.size() >= 6) {
         endSimulation();
     }
 }
 
-void PriorityProbe::finish() {
+void PriorityProbe::finish(void) {
     g_priorityProbe.finished = true;
 }
 

@@ -38,17 +38,18 @@ namespace models {
 
 class EngineInjectMessage : public omnetpp::cMessage {
 public:
+    virtual ~EngineInjectMessage(void) {}
     /** @brief name 来自插件 injectData 的 msgName，缺省 pluginData。 */
     explicit EngineInjectMessage(const char *name = "pluginData");
     EngineInjectMessage(const EngineInjectMessage &other);
     EngineInjectMessage &operator=(const EngineInjectMessage &other);
     /** @brief OMNeT 转发/dup 时必须能深拷贝字段。 */
-    EngineInjectMessage *dup() const override { return new EngineInjectMessage(*this); }
+    virtual EngineInjectMessage *dup(void) const override { return new EngineInjectMessage(*this); }
 
     /** @brief 仿真线程写入插件传来的全部键值。 */
     void setFields(std::map<std::string, std::string> fields) { fields_ = std::move(fields); }
     /** @brief 只读全部字段；模型可自行遍历不认识的键。 */
-    const std::map<std::string, std::string> &fields() const { return fields_; }
+    const std::map<std::string, std::string> &fields(void) const { return fields_; }
 
     /** @brief 是否带了这个键（值可以是空字符串）。 */
     bool hasField(const std::string &key) const;
@@ -69,13 +70,13 @@ public:
         payload_ = std::move(bytes);
     }
     /** @brief 格式编号。字符串键值版为 0。 */
-    std::uint32_t typeId() const { return typeId_; }
+    std::uint32_t typeId(void) const { return typeId_; }
     /** @brief 字节块首地址。空包时为 nullptr。对齐只保证 1 字节，读取请 memcpy。 */
-    const void *payloadData() const { return payload_.empty() ? 0 : payload_.data(); }
+    const void *payloadData(void) const { return payload_.empty() ? nullptr : payload_.data(); }
     /** @brief 字节块长度。字符串键值版为 0。 */
-    std::size_t payloadSize() const { return payload_.size(); }
+    std::size_t payloadSize(void) const { return payload_.size(); }
     /** @brief 只读字节块。 */
-    const std::vector<std::uint8_t> &payload() const { return payload_; }
+    const std::vector<std::uint8_t> &payload(void) const { return payload_; }
 
 private:
     void copyFrom(const EngineInjectMessage &other);

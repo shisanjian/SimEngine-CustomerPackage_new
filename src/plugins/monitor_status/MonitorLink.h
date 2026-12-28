@@ -71,7 +71,7 @@ struct LinkConfig {
 /** @brief 链路事件回调（由监控插件实现；在链路线程上触发，实现方自行保证线程安全）。 */
 class MonitorLinkSink {
 public:
-    virtual ~MonitorLinkSink() {}
+    virtual ~MonitorLinkSink(void) {}
 
     /** @brief 收到对端整表（已解码并转成框架结构）→ 实现方注入 simfw/peer_health_table。 */
     virtual void onLinkTable(const std::string &fromHostId, const simapi::PluginHealthTable &table) = 0;
@@ -94,9 +94,9 @@ public:
 class MonitorLink {
 public:
     /** @brief 构造：未启动。 */
-    MonitorLink();
+    MonitorLink(void);
     /** @brief 析构：若仍运行则先 stop()。 */
-    ~MonitorLink();
+    ~MonitorLink(void);
 
     MonitorLink(const MonitorLink &) = delete;
     MonitorLink &operator=(const MonitorLink &) = delete;
@@ -111,20 +111,20 @@ public:
     bool start(const LinkConfig &cfg, MonitorLinkSink *sink, std::string *err);
 
     /** @brief 停止：关监听 + 关所有连接 + join 全部自有线程。幂等。 */
-    void stop();
+    void stop(void);
 
     /** @brief 是否处于运行态（enabled 且已 start / 未 stop）。 */
-    bool running() const;
+    bool running(void) const;
 
     /** @brief 把一张健康表发给所有已握手的链路（同角色的连接共用一份字节）。 */
     void sendTable(const simapi::PluginHealthTable &table);
 
     /** @brief 在册链路数（含未握手）。 */
-    std::size_t linkCount() const;
+    std::size_t linkCount(void) const;
     /** @brief 已握手（可收发健康表）链路数。 */
-    std::size_t readyCount() const;
+    std::size_t readyCount(void) const;
     /** @brief 已握手链路的摘要文本（诊断/日志用，如 "out→S:6200[S]"）。 */
-    std::string describe() const;
+    std::string describe(void) const;
 
 private:
     struct Impl;

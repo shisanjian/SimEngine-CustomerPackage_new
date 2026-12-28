@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <map>
 #include <mutex>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -26,19 +27,20 @@ namespace adapter {
 /** @brief 官方 cRealTimeScheduler 子类：安全墙钟 + 运行中改倍率。 */
 class TunableRealTimeScheduler : public omnetpp::cRealTimeScheduler {
 public:
+    virtual ~TunableRealTimeScheduler(void) {}
     /** @brief 转调 protected startRun（读倍率并锚定墙钟）。 */
-    void beginRun() { startRun(); }
+    void beginRun(void) { startRun(); }
     /** @brief OMNeT scaling：1=1:1，2=两倍速，0.5=半速。 */
     void applyOmnetScaling(double scaling);
-    void executionResumed() override;
-    omnetpp::cEvent *takeNextEvent() override;
+    virtual void executionResumed(void) override;
+    virtual omnetpp::cEvent *takeNextEvent(void) override;
 
 protected:
-    void startRun() override;
+    virtual void startRun(void) override;
 
 private:
     /** @brief Windows 上用 QPC 商余换算微秒，避免官方 gettime.cc 的 int64 溢出。 */
-    static int64_t monotonicUsecs();
+    static int64_t monotonicUsecs(void);
     bool waitUntilSafe(int64_t targetTime);
 };
 
@@ -69,30 +71,31 @@ struct PendingModuleOp {
 class EngineScheduler : public omnetpp::cScheduler {
 public:
     explicit EngineScheduler(EngineContext *ctx);
-    ~EngineScheduler() override = default;
+    virtual ~EngineScheduler(void) override = default;
 
-    void setSimulation(omnetpp::cSimulation *s) override;
-    std::string str() const override;
-    void startRun() override;
-    void endRun() override;
-    void executionResumed() override;
-    omnetpp::cEvent *guessNextEvent() override;
-    omnetpp::cEvent *takeNextEvent() override;
-    void putBackEvent(omnetpp::cEvent *event) override;
+    virtual void setSimulation(omnetpp::cSimulation *s) override;
+    virtual std::string str(void) const override;
+    virtual void startRun(void) override;
+    virtual void endRun(void) override;
+    virtual void executionResumed(void) override;
+    virtual omnetpp::cEvent *guessNextEvent(void) override;
+    virtual omnetpp::cEvent *takeNextEvent(void) override;
+    virtual void putBackEvent(omnetpp::cEvent *event) override;
 
-    void onClockChanged();
+    void onClockChanged(void);
     void queueInject(PendingInject inj);
     void queueModuleOp(PendingModuleOp op);
-    void flushPending();
+    void flushPending(void);
     /** @brief 没有待创建/删除的模块，并且仿真线程没正在执行这一批。 */
-    bool moduleOpsIdle();
+    bool moduleOpsIdle(void);
 
 private:
-    omnetpp::cScheduler *active();
-    void flushInjects();
-    void flushModuleOps();
-    bool hasPending();
-    ClockMode mode() const;
+    omnetpp::cScheduler *active(void);
+    void flushInjects(void);
+    void flushModuleOps(void);
+    void noteDroppedInject(const PendingInject &inj);
+    bool hasPending(void);
+    ClockMode mode(void) const;
 
     EngineContext *ctx_ = nullptr;
     omnetpp::cSequentialScheduler sequential_;
@@ -101,6 +104,9 @@ private:
     std::vector<PendingInject> injects_;
     std::vector<PendingModuleOp> moduleOps_;
     std::atomic<bool> flushing_;  ///< flushPending 执行期间为真，避免把“正在创建”看成已经完成
+    int droppedInjects_ = 0;              ///< 找不到目标模块而被丢掉的注入条数
+    int droppedPathsOverflow_ = 0;        ///< 超过详报上限后只计数的路径数
+    std::set<std::string> droppedPaths_;  ///< 已经详报过的错误路径
 };
 
 }  // namespace adapter

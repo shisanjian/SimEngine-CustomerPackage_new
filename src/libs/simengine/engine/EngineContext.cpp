@@ -7,80 +7,80 @@
 
 namespace simengine {
 
-std::atomic<bool> &engineStopRequested() {
+std::atomic<bool> &engineStopRequested(void) {
     static std::atomic<bool> flag{false};
     return flag;
 }
 
-std::atomic<bool> &enginePauseRequested() {
+std::atomic<bool> &enginePauseRequested(void) {
     static std::atomic<bool> flag{false};
     return flag;
 }
 
-void requestEngineStop() {
+void requestEngineStop(void) {
     engineStopRequested().store(true);
 }
 
-void clearEngineStopRequest() {
+void clearEngineStopRequest(void) {
     engineStopRequested().store(false);
 }
 
-bool isEngineStopRequested() {
+bool isEngineStopRequested(void) {
     return engineStopRequested().load();
 }
 
-void requestEnginePause() {
+void requestEnginePause(void) {
     enginePauseRequested().store(true);
 }
 
-void clearEnginePauseRequest() {
+void clearEnginePauseRequest(void) {
     enginePauseRequested().store(false);
 }
 
-bool isEnginePauseRequested() {
+bool isEnginePauseRequested(void) {
     return enginePauseRequested().load();
 }
 
-std::atomic<bool> &engineHoldAtStart() {
+std::atomic<bool> &engineHoldAtStart(void) {
     static std::atomic<bool> flag{false};
     return flag;
 }
 
-void requestEngineHoldAtStart() {
+void requestEngineHoldAtStart(void) {
     engineHoldAtStart().store(true);
 }
 
-void clearEngineHoldAtStart() {
+void clearEngineHoldAtStart(void) {
     engineHoldAtStart().store(false);
 }
 
-bool consumeEngineHoldAtStart() {
+bool consumeEngineHoldAtStart(void) {
     return engineHoldAtStart().exchange(false);
 }
 
-std::atomic<bool> &engineFlushRequested() {
+std::atomic<bool> &engineFlushRequested(void) {
     static std::atomic<bool> flag{false};
     return flag;
 }
 
-void requestEngineFlush() {
+void requestEngineFlush(void) {
     engineFlushRequested().store(true);
 }
 
-void clearEngineFlushRequest() {
+void clearEngineFlushRequest(void) {
     engineFlushRequested().store(false);
 }
 
-bool isEngineFlushRequested() {
+bool isEngineFlushRequested(void) {
     return engineFlushRequested().load();
 }
 
-std::atomic<int> &engineClockModeNow() {
+std::atomic<int> &engineClockModeNow(void) {
     static std::atomic<int> v{static_cast<int>(ClockMode::Logical)};
     return v;
 }
 
-std::atomic<double> &engineRealtimeScaleNow() {
+std::atomic<double> &engineRealtimeScaleNow(void) {
     static std::atomic<double> v{1.0};
     return v;
 }

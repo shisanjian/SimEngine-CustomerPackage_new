@@ -32,26 +32,26 @@ namespace testhb {
 class TestHeartbeatA : public simfw::IPlugin {
 public:
     /** @brief 构造：初始为 Discovered。 */
-    TestHeartbeatA();
+    TestHeartbeatA(void);
     /** @brief 虚析构。 */
-    ~TestHeartbeatA() override;
+    virtual ~TestHeartbeatA(void) override;
 
     /** @brief 插件唯一 id（须与 config/plugins.json 登记一致）。 */
-    const char *id() const override { return "test.heartbeat.a"; }
+    virtual const char *id(void) const override { return "test.heartbeat.a"; }
     /** @brief 当前插件生命周期状态。 */
-    simfw::PluginState state() const override { return state_; }
+    virtual simfw::PluginState state(void) const override { return state_; }
 
     // ---- IPlugin 生命周期 ----
     /** @brief 装载：保存上下文并 hb_.bind()。 */
-    simfw::Result onLoad(simfw::IPluginContext &ctx) override;
+    virtual simfw::Result onLoad(simfw::IPluginContext &ctx) override;
     /** @brief 初始化：attachToTick()，此后每拍自动上报。 */
-    simfw::Result onInit() override;
+    virtual simfw::Result onInit(void) override;
     /** @brief 启动：切到 Running 并打印已装载插件全集。 */
-    simfw::Result onStart() override;
+    virtual simfw::Result onStart(void) override;
     /** @brief 停止：补发终态帧 Stopped（监控立即判 NormalStop）。 */
-    simfw::Result onStop() override;
+    virtual simfw::Result onStop(void) override;
     /** @brief 卸载：退订节拍并清空上下文。 */
-    simfw::Result onUnload() override;
+    virtual simfw::Result onUnload(void) override;
 
 private:
     simfw::IPluginContext *ctx_ = nullptr;                        ///< 宿主上下文

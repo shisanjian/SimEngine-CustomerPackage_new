@@ -34,7 +34,7 @@ void ActivityGate::release(Activity activity) {
     }
 }
 
-Activity ActivityGate::current() {
+Activity ActivityGate::current(void) {
     std::lock_guard<std::mutex> lock(g_mu);
     return g_current;
 }

@@ -11,53 +11,83 @@
 namespace simlogger {
 namespace {
 
-std::atomic<uint64_t> g_eventsExecuted(0);      // 仿真事件
-std::atomic<uint64_t> g_handlerIsolated(0);     // 处理器隔离
-std::atomic<uint64_t> g_listenerIsolated(0);    // 监听器隔离
-std::atomic<uint64_t> g_busPublished(0);        // 发布次数
-std::atomic<uint64_t> g_busDepth(0);            // 当前未派发数量
-std::atomic<uint64_t> g_busHighWater(0);        // 深度峰值
-std::atomic<uint64_t> g_logDropped(0);          // 日志丢弃
-std::atomic<uint64_t> g_recordDropped(0);       // 录制丢弃
-std::atomic<uint64_t> g_recordBytes(0);         // 录制字节
-std::atomic<bool> g_reportOnFinish(false);      // 仿真结束时是否写入日志
+/**
+ * @brief 仿真事件
+ */
+std::atomic<uint64_t> g_eventsExecuted(0);
+/**
+ * @brief 处理器隔离
+ */
+std::atomic<uint64_t> g_handlerIsolated(0);
+/**
+ * @brief 监听器隔离
+ */
+std::atomic<uint64_t> g_listenerIsolated(0);
+/**
+ * @brief 发布次数
+ */
+std::atomic<uint64_t> g_busPublished(0);
+/**
+ * @brief 当前未派发数量
+ */
+std::atomic<uint64_t> g_busDepth(0);
+/**
+ * @brief 深度峰值
+ */
+std::atomic<uint64_t> g_busHighWater(0);
+/**
+ * @brief 日志丢弃
+ */
+std::atomic<uint64_t> g_logDropped(0);
+/**
+ * @brief 录制丢弃
+ */
+std::atomic<uint64_t> g_recordDropped(0);
+/**
+ * @brief 录制字节
+ */
+std::atomic<uint64_t> g_recordBytes(0);
+/**
+ * @brief 仿真结束时是否写入日志
+ */
+std::atomic<bool> g_reportOnFinish(false);
 
-/** 把高水位抬到至少 value。并发时用比较交换，避免把较小的旧值写回去。 */
+/** @brief 把高水位抬到至少 value。并发时用比较交换，避免把较小的旧值写回去。 */
 void raiseHighWater(uint64_t value) {
     uint64_t cur = g_busHighWater.load();
-    while (value > cur && !g_busHighWater.compare_exchange_weak(cur, value)) {
+    while ((value > cur) && (!(g_busHighWater.compare_exchange_weak(cur, value)))) {
         // cur 已被别的线程更新，用新的 cur 再比一次
     }
 }
 
 }  // namespace
 
-void PerfStats::noteEventExecuted() {
+void PerfStats::noteEventExecuted(void) {
     g_eventsExecuted.fetch_add(1);
 }
 
-void PerfStats::noteHandlerIsolated() {
+void PerfStats::noteHandlerIsolated(void) {
     g_handlerIsolated.fetch_add(1);
 }
 
-void PerfStats::noteListenerIsolated() {
+void PerfStats::noteListenerIsolated(void) {
     g_listenerIsolated.fetch_add(1);
 }
 
-void PerfStats::noteBusEnqueued() {
+void PerfStats::noteBusEnqueued(void) {
     g_busPublished.fetch_add(1);                         // 发布次数与是否还在队列里无关
     const uint64_t depth = g_busDepth.fetch_add(1) + 1;  // 加之前的值再加一，得到入队后的深度
     raiseHighWater(depth);
 }
 
-void PerfStats::noteBusDequeued() {
+void PerfStats::noteBusDequeued(void) {
     uint64_t cur = g_busDepth.load();
-    while (cur > 0 && !g_busDepth.compare_exchange_weak(cur, cur - 1)) {
+    while ((cur > 0) && (!(g_busDepth.compare_exchange_weak(cur, cur - 1)))) {
         // 深度已经被别的派发改过，重新读再减，减到 0 为止
     }
 }
 
-void PerfStats::noteLogDropped() {
+void PerfStats::noteLogDropped(void) {
     g_logDropped.fetch_add(1);
 }
 
@@ -69,7 +99,7 @@ void PerfStats::noteRecordBytes(uint64_t count) {
     g_recordBytes.fetch_add(count);
 }
 
-PerfSnapshot PerfStats::snapshot() {
+PerfSnapshot PerfStats::snapshot(void) {
     PerfSnapshot snap;
     snap.eventsExecuted = g_eventsExecuted.load();
     snap.handlerIsolated = g_handlerIsolated.load();
@@ -86,8 +116,8 @@ void PerfStats::setReportOnFinish(bool enabled) {
     g_reportOnFinish.store(enabled);
 }
 
-void PerfStats::reportIfEnabled() {
-    if (!g_reportOnFinish.load()) {
+void PerfStats::reportIfEnabled(void) {
+    if (!(g_reportOnFinish.load())) {
         return;                                          // 开关关闭：不写日志，也不清掉正在累加的计数
     }
     const PerfSnapshot snap = snapshot();                // 先取样，下面这条日志本身不计入本场
@@ -104,7 +134,7 @@ void PerfStats::reportIfEnabled() {
     SimLogger::instance().flush();                       // 结束回调返回前，这行已经进日志文件
 }
 
-void PerfStats::reset() {
+void PerfStats::reset(void) {
     g_eventsExecuted.store(0);
     g_handlerIsolated.store(0);
     g_listenerIsolated.store(0);

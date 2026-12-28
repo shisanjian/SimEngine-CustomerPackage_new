@@ -20,13 +20,16 @@ using namespace omnetpp;  // cMessage、simTime、SimTime、endSimulation、Defi
 namespace models {  // 与头文件、NED @namespace(models) 一致
 
 LoadPumpControl g_loadPump;  // 测试 main 与模块共享的控制块（定义点）
-Define_Module(LoadPump);     // 注册给 NED：simple LoadPump ↔ models::LoadPump
+/**
+ * @brief 注册给 NED：simple LoadPump ↔ models::LoadPump
+ */
+Define_Module(LoadPump);
 
 /**
  * @brief 取单调时钟的秒值，用作 1 秒模式的墙钟起点/比较。
  * @return 从时钟纪元起算的秒（double），两次相减即墙钟间隔
  */
-double LoadPump::wallNowSec() {
+double LoadPump::wallNowSec(void) {
     using Clock = std::chrono::steady_clock;  // 不受系统校时影响
     // time_since_epoch 转秒；只用于差值，绝对值无业务含义
     return std::chrono::duration<double>(Clock::now().time_since_epoch()).count();
@@ -38,7 +41,7 @@ double LoadPump::wallNowSec() {
  * 必须在这里创建消息：handleMessage 里再 new 会把「消息分配」算进负载，
  * 本测试要突出 FES 调度本身，所以整场仿真只 new 一次。
  */
-void LoadPump::initialize() {
+void LoadPump::initialize(void) {
     handled_ = 0;                         // 本场从 0 开始（同一进程会跑两场：固定次数 + 1 秒）
     g_loadPump.handled = 0;               // 防止 main 读到上一场残留
     tick_ = new cMessage("loadPumpTick"); // 名字仅便于调试/日志，不参与计时
@@ -57,11 +60,15 @@ void LoadPump::initialize() {
 void LoadPump::handleMessage(cMessage *msg) {
     ++handled_;  // 先计数：停机那一次也算一次有效处理
     // 固定次数模式：oneSecondMode==false 且达到目标
-    const bool stopByCount = !g_loadPump.oneSecondMode && handled_ >= g_loadPump.targetCount;
+    const bool stopByCount = (!(g_loadPump.oneSecondMode)) && (handled_ >= g_loadPump.targetCount);
     // 1 秒模式：用墙钟而不是仿真时间（Logical 下 10 万次仿真时间只有 100 纳秒量级）
-    const bool stopByTime = g_loadPump.oneSecondMode && (wallNowSec() - wallStartSec_ >= 1.0);
-    if (stopByCount || stopByTime) {
-        delete msg;          // 本事件所有权在本函数，停机后不再 schedule，必须 delete
+    const bool stopByTime = (g_loadPump.oneSecondMode) && (wallNowSec() - wallStartSec_ >= 1.0);
+    if ((stopByCount) || (stopByTime)) {
+        {
+            cMessage *doomedMsg = msg;
+            delete doomedMsg;          // 本事件所有权在本函数，停机后不再 schedule，必须 delete
+            doomedMsg = nullptr;
+        }
         tick_ = nullptr;     // 告知 finish()：不要再 cancelAndDelete
         endSimulation();     // 抛 cTerminationException，OmnetAdapter::run 视为正常结束并 callFinish
         return;              // 不再把消息投回 FES
@@ -77,14 +84,16 @@ void LoadPump::handleMessage(cMessage *msg) {
  * 把本场次数写回 g_loadPump，供 main 打印。若异常路径没走到 handleMessage 的 delete，
  * 这里负责把仍在 FES 或仅被模块持有的 tick_ 释放掉。
  */
-void LoadPump::finish() {
+void LoadPump::finish(void) {
     g_loadPump.handled = handled_;  // main 在 waitUntilIdle 返回后读取
-    if (tick_ && tick_->isScheduled()) {
+    if ((tick_) && (tick_->isScheduled())) {
         cancelAndDelete(tick_);  // 还在 FES 里：必须先取消再删，不能直接 delete
         tick_ = nullptr;
     } else if (tick_) {
         delete tick_;  // 未调度、仅模块持有（本测试正常路径一般走不到）
         tick_ = nullptr;
+    } else {
+        /* 其余情况保持原处理 */
     }
 }
 

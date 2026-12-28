@@ -64,7 +64,7 @@ std::string joinFiles(const std::string &dir) {
     std::string all;
     const std::vector<std::string> names = acctest::listNames(dir);  // 根目录下的名字
     for (std::size_t i = 0; i < names.size(); ++i) {
-        if (!acctest::isDateName(names[i])) {                // 跳过不是 YYYY-MM-DD 的项
+        if (!(acctest::isDateName(names[i]))) {                // 跳过不是 YYYY-MM-DD 的项
             continue;
         }
         const std::string day = dir + "/" + names[i];        // 某一天的目录
@@ -122,7 +122,7 @@ TEST(AccLog, FilterFileOutputAndConcurrentLines) {
     logger.warn("警告应当落盘");                             // 正好达到阈值
     std::vector<std::thread> threads;
     for (int t = 0; t < 4; ++t) {
-        threads.push_back(std::thread([t]() {               // 四个线程同时写
+        threads.push_back(std::thread([t](void) {               // 四个线程同时写
             for (int i = 0; i < 40; ++i) {
                 const std::string token = "BEGIN-" + std::to_string(t) + "-" + std::to_string(i) + "-END";
                 simlogger::SimLogger::instance().error(token);  // 每条用 BEGIN 和 END 包住，方便看有没有被拆开
@@ -192,7 +192,7 @@ TEST(AccLog, QueryByTimeLevelAndModule) {
     byModule.module = "Radar";                              // 只看雷达
     byModule.minLevel = simlogger::LogLevel::Trace;         // 等级放得很低，不在等级上过滤掉 INFO
     const std::vector<simlogger::LogIndexRecord> radar = sink.query(byModule);
-    EXPECT_EQ(radar.size(), 2u);                            // late 和 early 都是 Radar
+    EXPECT_EQ(radar.size(), 2U);                            // late 和 early 都是 Radar
 
     simlogger::LogQuery combined;
     combined.fromTimestamp = 1500;                          // 时间下限
@@ -200,24 +200,24 @@ TEST(AccLog, QueryByTimeLevelAndModule) {
     combined.minLevel = simlogger::LogLevel::Warn;          // 至少是警告
     combined.module = "Plugin";                             // 还要是插件模块
     const std::vector<simlogger::LogIndexRecord> both = sink.query(combined);
-    ASSERT_EQ(both.size(), 1u);                             // 三个条件一起，只剩 mid
-    EXPECT_EQ(both[0].timestamp, 2000u);
+    ASSERT_EQ(both.size(), 1U);                             // 三个条件一起，只剩 mid
+    EXPECT_EQ(both[0].timestamp, 2000U);
 
     simlogger::LogQuery all;
     all.minLevel = simlogger::LogLevel::Trace;              // 不过滤等级和模块
     const std::vector<simlogger::LogIndexRecord> ordered = sink.query(all);
-    ASSERT_EQ(ordered.size(), 3u);
-    EXPECT_EQ(ordered[0].timestamp, 1000u);
-    EXPECT_EQ(ordered[1].timestamp, 2000u);
-    EXPECT_EQ(ordered[2].timestamp, 3000u);
+    ASSERT_EQ(ordered.size(), 3U);
+    EXPECT_EQ(ordered[0].timestamp, 1000U);
+    EXPECT_EQ(ordered[1].timestamp, 2000U);
+    EXPECT_EQ(ordered[2].timestamp, 3000U);
 
     simlogger::LogQuery limited;
     limited.minLevel = simlogger::LogLevel::Trace;
     limited.limit = 2;                                      // 只要最早的两条，不能是先插入的 3000 和 1000
     const std::vector<simlogger::LogIndexRecord> firstTwo = sink.query(limited);
-    ASSERT_EQ(firstTwo.size(), 2u);
-    EXPECT_EQ(firstTwo[0].timestamp, 1000u);
-    EXPECT_EQ(firstTwo[1].timestamp, 2000u);
+    ASSERT_EQ(firstTwo.size(), 2U);
+    EXPECT_EQ(firstTwo[0].timestamp, 1000U);
+    EXPECT_EQ(firstTwo[1].timestamp, 2000U);
 }
 
 /**
@@ -260,7 +260,7 @@ TEST(AccLog, RollByTimeAndSizeThenPurge) {
 
     bool rotated = false;                                  // 有没有哪一天出现了两个以上 runtime 文件
     for (std::size_t i = 0; i < top.size(); ++i) {
-        if (!acctest::isDateName(top[i])) {
+        if (!(acctest::isDateName(top[i]))) {
             continue;
         }
         const std::vector<std::string> files = acctest::listNames(dir + "/" + top[i]);

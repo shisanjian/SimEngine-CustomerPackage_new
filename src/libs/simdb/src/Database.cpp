@@ -1,3 +1,16 @@
+/**
+ * @file Database.cpp
+ * @brief 进程内唯一的数据库服务：初始化、连接池、同步 SQL 和异步写队列。
+ *
+ * 宿主启动时调用 initialize，退出前调用 shutdown。插件只使用 instance()，
+ * 不要自己创建或关闭。单例用 new 放在堆上，不在动态库卸载时析构，
+ * 否则工作线程已经消失，join 会卡住。
+ *
+ * 普通 query/execute 每次从池里借一条连接，返回时归还。
+ * executeAsync 把写入放进有界队列，由本服务自己的线程执行。
+ * 事务固定占用一条连接，提交或回滚后立刻归还。
+ */
+
 #include "simdb/Database.h"
 #include "ConnectionPool.h"
 #include "DatabaseConfig.h"
@@ -27,38 +40,54 @@ namespace {
 /** ***************************************************************************
  * @brief 确定配置文件位置；显式路径 > 环境变量 > 程序目录及工作目录。
  *****************************************************************************/
-std::string executableDirectory() {
+std::string executableDirectory(void) {
 #if defined(_WIN32)
     wchar_t wide[32768];
     const DWORD count = GetModuleFileNameW(nullptr, wide, 32768);
-    if (count == 0 || count >= 32768) return ".";
+    if ((count == 0) || (count >= 32768)) {
+        return ".";
+    }
     const int bytes = WideCharToMultiByte(CP_UTF8, 0, wide, static_cast<int>(count),
                                            nullptr, 0, nullptr, nullptr);
-    if (bytes <= 0) return ".";
+    if (bytes <= 0) {
+        return ".";
+    }
     std::string path(static_cast<std::size_t>(bytes), '\0');
     WideCharToMultiByte(CP_UTF8, 0, wide, static_cast<int>(count),
                         &path[0], bytes, nullptr, nullptr);
 #else
     char buffer[PATH_MAX] = {};
     const auto length = ::readlink("/proc/self/exe", buffer, sizeof(buffer) - 1);
-    if (length <= 0 || static_cast<std::size_t>(length) >= sizeof(buffer) - 1) return ".";
+    if ((length <= 0) || (static_cast<std::size_t>(length) >= sizeof(buffer) - 1)) {
+        return ".";
+    }
     const std::string path(buffer, static_cast<std::size_t>(length));
 #endif
     const auto slash = path.find_last_of("\\/");
-    if (slash == std::string::npos) return ".";
+    if (slash == std::string::npos) {
+        return ".";
+    }
     return path.substr(0, slash);
 }
 
+// 空路径时先看 SIMENGINE_DB_CONFIG，再按可执行文件位置找 config/database.json。
+// 三个候选都打不开时，仍返回第一个路径，后面打开文件会报出具体错误。
 std::string findConfigPath(const std::string& requested) {
-    if (!requested.empty()) return requested;
+    if (!(requested.empty())) {
+        return requested;
+    }
     const char* environment = std::getenv("SIMENGINE_DB_CONFIG");
-    if (environment && *environment) return environment;
+    if ((environment) && (*environment)) {
+        return environment;
+    }
     const std::string directory = executableDirectory();
-    const std::string candidates[] = {directory + "/../config/database.json",
+    const std::string candidates[3] = {directory + "/../config/database.json",
         directory + "/config/database.json", "config/database.json"};
-    for (const auto& candidate : candidates) {
+    for (const auto &candidate : candidates) {
         std::ifstream input(candidate);
-        if (input) return candidate;
+        if (input) {
+            return candidate;
+        }
     }
     return candidates[0];
 }
@@ -70,7 +99,9 @@ ExecResult executeOnPool(const std::shared_ptr<ConnectionPool>& pool,
                          const std::string& sql, const std::vector<DbValue>& params) {
     std::string error;
     auto lease = pool->acquire(&error);
-    if (!lease) return ExecResult::failed(error);
+    if (!(lease)) {
+        return ExecResult::failed(error);
+    }
     return lease->execute(sql, params);
 }
 } // namespace
@@ -93,7 +124,7 @@ struct Database::Impl {
     /** ***************************************************************************
      * @brief 取得池的强引用；关闭后新调用拿不到池，旧快照仍保持对象有效。
      *****************************************************************************/
-    std::shared_ptr<ConnectionPool> snapshot() const {
+    std::shared_ptr<ConnectionPool> snapshot(void) const {
         std::lock_guard<std::mutex> lock(mutex);
         return stopping ? nullptr : pool;
     }
@@ -101,13 +132,15 @@ struct Database::Impl {
     /** ***************************************************************************
      * @brief FIFO 取任务，锁外执行；收到关闭信号后先排空已接受任务。
      *****************************************************************************/
-    void workerLoop() {
-        for (;;) {
+    void workerLoop(void) {
+        while (1) {
             Task task;
             {
                 std::unique_lock<std::mutex> lock(mutex);
-                work.wait(lock, [this] { return stopping || !queue.empty(); });
-                if (stopping && queue.empty()) return;
+                work.wait(lock, [this] { return stopping || !(queue.empty()); });
+                if ((stopping) && (queue.empty())) {
+                    return;
+                }
                 task = std::move(queue.front());
                 queue.pop_front();
                 ++activeTasks;
@@ -116,7 +149,9 @@ struct Database::Impl {
             {
                 std::lock_guard<std::mutex> lock(mutex);
                 --activeTasks;
-                if (queue.empty() && activeTasks == 0) flushed.notify_all();
+                if ((queue.empty()) && (activeTasks == 0)) {
+                    flushed.notify_all();
+                }
             }
         }
     }
@@ -131,15 +166,15 @@ struct Transaction::Impl {
 /** ***************************************************************************
  * @brief 构造唯一服务；此处只分配状态，不进行网络访问。
  *****************************************************************************/
-Database::Database() : impl_(new Impl) {}
+Database::Database(void) : impl_(new Impl) {}
 /** ***************************************************************************
  * @brief 进程退出时兜底关闭服务；普通插件不得主动销毁单例。
  *****************************************************************************/
-Database::~Database() { shutdown(); }
+Database::~Database(void) { shutdown(); }
 /** ***************************************************************************
  * @brief 返回共享库中唯一服务对象；局部静态初始化天然线程安全。
  *****************************************************************************/
-Database& Database::instance() {
+Database& Database::instance(void) {
     // 对象留到进程结束再由系统回收。若在动态库卸载阶段析构，工作线程已经没了，join 会卡住。
     // 宿主和测试退出前要调用 shutdown()，那时线程还在，连接可以正常关掉。
     static Database *service = new Database;
@@ -163,8 +198,12 @@ bool Database::initializeImpl(const std::string& path, bool automatic) {
     {
         std::lock_guard<std::mutex> lock(impl_->mutex);
         // 自动初始化只允许发生一次；关闭或初始化失败后由宿主显式 initialize 恢复。
-        if (automatic && impl_->attempted) return impl_->pool && !impl_->stopping;
-        if (impl_->pool && !impl_->stopping) return true;
+        if ((automatic) && (impl_->attempted)) {
+            return (impl_->pool) && (!(impl_->stopping));
+        }
+        if ((impl_->pool) && (!(impl_->stopping))) {
+            return true;
+        }
         impl_->attempted = true;
         impl_->initializing = true;
     }
@@ -173,13 +212,20 @@ bool Database::initializeImpl(const std::string& path, bool automatic) {
     std::shared_ptr<ConnectionPool> pool; // 唯一池的强引用；SQL 入口只获取它的快照。
     std::vector<std::thread> workers; // 服务统一管理工作线程，插件不各建一套。
     try {
-        if (!loadDatabaseConfigFile(findConfigPath(path), &config, &error))
+        if (!(loadDatabaseConfigFile(findConfigPath(path), &config, &error))) {
             throw std::runtime_error(error);
+        }
         const char* password = std::getenv("SIMENGINE_DB_PASSWORD");
-        if (password) config.password = password; // 环境变量存在时允许覆盖为空密码。
-        if (!config.enabled) throw std::runtime_error("database is disabled");
+        if (password) {
+            config.password = password;
+        } // 环境变量存在时允许覆盖为空密码。
+        if (!(config.enabled)) {
+            throw std::runtime_error("database is disabled");
+        }
         pool = ConnectionPool::create(config, &error);
-        if (!pool) throw std::runtime_error(error);
+        if (!(pool)) {
+            throw std::runtime_error(error);
+        }
         {
             std::lock_guard<std::mutex> lock(impl_->mutex);
             impl_->stopping = false;
@@ -187,8 +233,9 @@ bool Database::initializeImpl(const std::string& path, bool automatic) {
         // 在发布池之前完整启动 worker；创建线程失败也必须回收已启动的线程。
         if (config.asyncWriteEnabled) {
             workers.reserve(config.asyncWorkers);
-            for (std::size_t i = 0; i < config.asyncWorkers; ++i)
+            for (std::size_t i = 0; i < config.asyncWorkers; ++i) {
                 workers.emplace_back([this] { impl_->workerLoop(); });
+            }
         }
         {
             std::lock_guard<std::mutex> lock(impl_->mutex);
@@ -207,8 +254,14 @@ bool Database::initializeImpl(const std::string& path, bool automatic) {
             impl_->initializing = false;
         }
         impl_->work.notify_all();
-        for (auto& worker : workers) if (worker.joinable()) worker.join(); // 等待后台任务结束，不强杀写线程。
-        if (pool) pool->shutdown();
+        for (auto &worker : workers) {
+            if (worker.joinable()) {
+                worker.join();
+            }
+        } // 等待后台任务结束，不强杀写线程。
+        if (pool) {
+            pool->shutdown();
+        }
         return false; // 不终止仿真；调用方可检查 lastError 后决定何时恢复。
     }
 }
@@ -216,7 +269,7 @@ bool Database::initializeImpl(const std::string& path, bool automatic) {
 /** ***************************************************************************
  * @brief 停止接受新请求，排空异步任务，等待借出的连接归还后释放资源。
  *****************************************************************************/
-void Database::shutdown() {
+void Database::shutdown(void) {
     std::lock_guard<std::mutex> lifecycle(impl_->lifecycle); // 启停互斥，防止同时创建第二个池。
     std::shared_ptr<ConnectionPool> pool; // 唯一池的强引用；SQL 入口只获取它的快照。
     std::vector<std::thread> workers; // 服务统一管理工作线程，插件不各建一套。
@@ -229,9 +282,15 @@ void Database::shutdown() {
         impl_->error = "database service is shut down";
     }
     impl_->work.notify_all();
-    for (auto& worker : workers) if (worker.joinable()) worker.join(); // 等待后台任务结束，不强杀写线程。
+    for (auto &worker : workers) {
+        if (worker.joinable()) {
+            worker.join();
+        }
+    } // 等待后台任务结束，不强杀写线程。
     // 已接受异步任务捕获了池快照，不经过 stopping 检查；因此这里可以等它们写完。
-    if (pool) pool->shutdown();
+    if (pool) {
+        pool->shutdown();
+    }
     {
         std::lock_guard<std::mutex> lock(impl_->mutex);
         impl_->pool.reset();
@@ -241,21 +300,23 @@ void Database::shutdown() {
 /** ***************************************************************************
  * @brief 查询服务状态或最近一次服务级错误，不返回内部对象的引用。
  *****************************************************************************/
-bool Database::isAvailable() const { return static_cast<bool>(impl_->snapshot()); }
+bool Database::isAvailable(void) const { return static_cast<bool>(impl_->snapshot()); }
 /** ***************************************************************************
  * @brief 复制最近的服务级错误，不返回受锁保护字符串的借用引用。
  *****************************************************************************/
-std::string Database::lastError() const {
+std::string Database::lastError(void) const {
     std::lock_guard<std::mutex> lock(impl_->mutex);
     return impl_->error;
 }
 /** ***************************************************************************
  * @brief 仅首次 API 允许懒初始化；失败/关闭后必须由宿主显式恢复。
  *****************************************************************************/
-bool Database::ensureInitialized() {
+bool Database::ensureInitialized(void) {
     {
         std::lock_guard<std::mutex> lock(impl_->mutex);
-        if (impl_->attempted && !impl_->initializing) return impl_->pool && !impl_->stopping;
+        if ((impl_->attempted) && (!(impl_->initializing))) {
+            return (impl_->pool) && (!(impl_->stopping));
+        }
     }
     return initializeImpl({}, true);
 }
@@ -264,21 +325,31 @@ bool Database::ensureInitialized() {
  * @brief 同步查询/写入自动借还连接；关闭竞态中的空快照返回错误。
  *****************************************************************************/
 QueryResult Database::query(const std::string& sql, const std::vector<DbValue>& params) {
-    if (!ensureInitialized()) return QueryResult::failed(lastError());
+    if (!(ensureInitialized())) {
+        return QueryResult::failed(lastError());
+    }
     const auto pool = impl_->snapshot(); // 强引用使关闭与本次 SQL 并发时对象仍有效。
-    if (!pool) return QueryResult::failed("database service is stopping");
+    if (!(pool)) {
+        return QueryResult::failed("database service is stopping");
+    }
     std::string error;
     auto lease = pool->acquire(&error);
-    if (!lease) return QueryResult::failed(error);
+    if (!(lease)) {
+        return QueryResult::failed(error);
+    }
     return lease->query(sql, params);
 }
 /** ***************************************************************************
  * @brief 同步执行非查询 SQL，使用当前池快照并自动归还连接。
  *****************************************************************************/
 ExecResult Database::execute(const std::string& sql, const std::vector<DbValue>& params) {
-    if (!ensureInitialized()) return ExecResult::failed(lastError());
+    if (!(ensureInitialized())) {
+        return ExecResult::failed(lastError());
+    }
     const auto pool = impl_->snapshot(); // 强引用使关闭与本次 SQL 并发时对象仍有效。
-    if (!pool) return ExecResult::failed("database service is stopping");
+    if (!(pool)) {
+        return ExecResult::failed("database service is stopping");
+    }
     return executeOnPool(pool, sql, params);
 }
 
@@ -287,13 +358,19 @@ ExecResult Database::execute(const std::string& sql, const std::vector<DbValue>&
  *****************************************************************************/
 ExecResult Database::executeBatch(const std::string& sql,
                                  const std::vector<std::vector<DbValue>>& rows) {
-    if (rows.empty()) return ExecResult::succeeded();
+    if (rows.empty()) {
+        return ExecResult::succeeded();
+    }
     auto transaction = beginTransaction();
-    if (!transaction) return ExecResult::failed(lastError().empty() ? "cannot begin transaction" : lastError());
+    if (!(transaction)) {
+        return ExecResult::failed(lastError().empty() ? "cannot begin transaction" : lastError());
+    }
     std::int64_t affected = 0;
-    for (const auto& row : rows) {
+    for (const auto &row : rows) {
         const auto result = transaction->execute(sql, row);
-        if (!result.ok()) return result; // Transaction 析构执行回滚，Lease 再归还连接。
+        if (!(result.ok())) {
+            return result;
+        } // Transaction 析构执行回滚，Lease 再归还连接。
         affected += result.affectedRows;
     }
     const auto result = transaction->commit();
@@ -307,12 +384,12 @@ std::future<ExecResult> Database::executeAsync(const std::string& sql,
                                               const std::vector<DbValue>& params) {
     auto promise = std::make_shared<std::promise<ExecResult>>();
     auto result = promise->get_future();
-    if (!ensureInitialized()) {
+    if (!(ensureInitialized())) {
         promise->set_value(ExecResult::failed(lastError()));
         return result;
     }
     std::lock_guard<std::mutex> lock(impl_->mutex);
-    if (impl_->stopping || !impl_->pool || impl_->workers.empty()) {
+    if ((impl_->stopping) || (!(impl_->pool)) || (impl_->workers.empty())) {
         promise->set_value(ExecResult::failed("async writes are disabled or service is stopping"));
     } else if (impl_->queue.size() >= impl_->config.asyncQueueSize) {
         promise->set_value(ExecResult::failed("async write queue is full"));
@@ -342,16 +419,22 @@ bool Database::flushAsyncWrites(int timeoutMs) {
 /** ***************************************************************************
  * @brief 创建固定连接的事务；失败时记录原因并返回空指针。
  *****************************************************************************/
-std::unique_ptr<Transaction> Database::beginTransaction() {
-    if (!ensureInitialized()) return {};
+std::unique_ptr<Transaction> Database::beginTransaction(void) {
+    if (!(ensureInitialized())) {
+        return {};
+    }
     const auto pool = impl_->snapshot(); // 强引用使关闭与本次 SQL 并发时对象仍有效。
-    if (!pool) return {};
+    if (!(pool)) {
+        return {};
+    }
     std::string error;
     auto lease = pool->acquire(&error);
     if (lease) {
         const auto result = lease->begin();
-        if (result.ok()) return std::unique_ptr<Transaction>(
+        if (result.ok()) {
+            return std::unique_ptr<Transaction>(
             new Transaction(std::unique_ptr<Transaction::Impl>(new Transaction::Impl(std::move(lease)))));
+        }
         error = result.error;
     }
     std::lock_guard<std::mutex> lock(impl_->mutex);
@@ -366,30 +449,40 @@ Transaction::Transaction(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 /** ***************************************************************************
  * @brief 未提交事务自动回滚；回滚失败标记坏连接，禁止复用。
  *****************************************************************************/
-Transaction::~Transaction() {
-    if (impl_ && impl_->active && !impl_->lease->rollback().ok()) impl_->lease.markBroken();
+Transaction::~Transaction(void) {
+    if ((impl_) && (impl_->active) && (!(impl_->lease->rollback().ok()))) {
+        impl_->lease.markBroken();
+    }
 }
 /** ***************************************************************************
  * @brief 在本事务独占的连接上查询；事务已结束则直接返回失败。
  *****************************************************************************/
 QueryResult Transaction::query(const std::string& sql, const std::vector<DbValue>& params) {
-    if (!impl_ || !impl_->active) return QueryResult::failed("transaction is not active");
+    if ((!(impl_)) || (!(impl_->active))) {
+        return QueryResult::failed("transaction is not active");
+    }
     return impl_->lease->query(sql, params);
 }
 /** ***************************************************************************
  * @brief 在本事务独占的连接上写入，不提前归还连接。
  *****************************************************************************/
 ExecResult Transaction::execute(const std::string& sql, const std::vector<DbValue>& params) {
-    if (!impl_ || !impl_->active) return ExecResult::failed("transaction is not active");
+    if ((!(impl_)) || (!(impl_->active))) {
+        return ExecResult::failed("transaction is not active");
+    }
     return impl_->lease->execute(sql, params);
 }
 /** ***************************************************************************
  * @brief 只提交一次并立即归还连接；结果不确定时丢弃连接。
  *****************************************************************************/
-ExecResult Transaction::commit() {
-    if (!impl_ || !impl_->active) return ExecResult::failed("transaction is not active");
+ExecResult Transaction::commit(void) {
+    if ((!(impl_)) || (!(impl_->active))) {
+        return ExecResult::failed("transaction is not active");
+    }
     auto result = impl_->lease->commit();
-    if (!result.ok()) impl_->lease.markBroken(); // 提交结果不确定，禁止自动重试或复用连接。
+    if (!(result.ok())) {
+        impl_->lease.markBroken();
+    } // 提交结果不确定，禁止自动重试或复用连接。
     impl_->active = false;
     impl_->lease = ConnectionPool::Lease();
     return result;
@@ -397,10 +490,14 @@ ExecResult Transaction::commit() {
 /** ***************************************************************************
  * @brief 显式回滚并立即归还连接；失败也结束本事务对象。
  *****************************************************************************/
-ExecResult Transaction::rollback() {
-    if (!impl_ || !impl_->active) return ExecResult::failed("transaction is not active");
+ExecResult Transaction::rollback(void) {
+    if ((!(impl_)) || (!(impl_->active))) {
+        return ExecResult::failed("transaction is not active");
+    }
     auto result = impl_->lease->rollback();
-    if (!result.ok()) impl_->lease.markBroken();
+    if (!(result.ok())) {
+        impl_->lease.markBroken();
+    }
     impl_->active = false;
     impl_->lease = ConnectionPool::Lease();
     return result;

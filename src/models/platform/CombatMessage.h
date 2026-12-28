@@ -21,15 +21,16 @@ namespace models {
 
 class CombatMessage : public omnetpp::cMessage {
 public:
+    virtual ~CombatMessage(void) {}
     /**
      * @brief 构造空载荷报文。
      * @param name 消息名，日志/调试用，如 "engageOrder"
      */
-    CombatMessage(const char *name = "combatMsg");
+    explicit CombatMessage(const char *name = "combatMsg");
     CombatMessage(const CombatMessage &other);
     CombatMessage &operator=(const CombatMessage &other);
     /** @brief OMNeT 转发/dup 时必须能深拷贝字段。 */
-    CombatMessage *dup() const override { return new CombatMessage(*this); }
+    virtual CombatMessage *dup(void) const override { return new CombatMessage(*this); }
 
     void setSourcePlatform(const std::string &v) { sourcePlatform_ = v; }
     void setDestPlatform(const std::string &v) { destPlatform_ = v; }
@@ -41,17 +42,17 @@ public:
     void setHeadingDeg(double v) { headingDeg_ = v; }
     void setText(const std::string &v) { text_ = v; }
 
-    const std::string &sourcePlatform() const { return sourcePlatform_; }
-    const std::string &destPlatform() const { return destPlatform_; }
+    const std::string &sourcePlatform(void) const { return sourcePlatform_; }
+    const std::string &destPlatform(void) const { return destPlatform_; }
     /** @brief 宿平台内子模块名，如 fireControl / c2 / nav。 */
-    const std::string &destComponent() const { return destComponent_; }
+    const std::string &destComponent(void) const { return destComponent_; }
     /** @brief 航迹或交战所针对的目标 platformId。 */
-    const std::string &targetId() const { return targetId_; }
-    double latitude() const { return latitude_; }
-    double longitude() const { return longitude_; }
-    double distanceKm() const { return distanceKm_; }
-    double headingDeg() const { return headingDeg_; }
-    const std::string &text() const { return text_; }
+    const std::string &targetId(void) const { return targetId_; }
+    double latitude(void) const { return latitude_; }
+    double longitude(void) const { return longitude_; }
+    double distanceKm(void) const { return distanceKm_; }
+    double headingDeg(void) const { return headingDeg_; }
+    const std::string &text(void) const { return text_; }
 
     /**
      * @brief 设置调度优先级（封装 cMessage::setSchedulingPriority）。
@@ -62,7 +63,7 @@ public:
     void setPriority(int p) { setSchedulingPriority(static_cast<short>(p)); }
 
     /** @brief 当前调度优先级，缺省 0。 */
-    int getPriority() const { return getSchedulingPriority(); }
+    int getPriority(void) const { return getSchedulingPriority(); }
 
 private:
     void copyFrom(const CombatMessage &other);

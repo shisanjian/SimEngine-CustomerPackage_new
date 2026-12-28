@@ -44,9 +44,9 @@ public:
     using FinishedCallback = std::function<void(bool ok)>;
 
     /** @brief 构造：创建 OmnetAdapter，仿真线程尚未启动。 */
-    SimulationEngine();
+    SimulationEngine(void);
     /** @brief 析构：stop(true) 停线程并关闭 OMNeT 内核。 */
-    ~SimulationEngine();
+    ~SimulationEngine(void);
 
     /**
      * @brief 初始化 OMNeT 内核、时间分辨率、无 GUI 的 MinimalEnv。
@@ -93,13 +93,13 @@ public:
 
     /** @brief 运行中请求回放。重发在回放自己的总线上，不碰本引擎的事件循环。 */
     bool requestReplay(const std::string &recordFile, double scale, double fromSimTimeSec);
-    void stopReplay();
-    bool isReplayPlaying() const;
-    std::string replayLastError() const;
-    std::string activeRecordFile() const;
-    bool pauseRecording();
-    bool resumeRecording();
-    bool isRecordingPaused() const;
+    void stopReplay(void);
+    bool isReplayPlaying(void) const;
+    std::string replayLastError(void) const;
+    std::string activeRecordFile(void) const;
+    bool pauseRecording(void);
+    bool resumeRecording(void);
+    bool isRecordingPaused(void) const;
     /** @brief 仿真线程在跑时也可以调用。关回放不调用 requestStop。 */
     bool applyReplay(const ReplayChoice &choice);
 
@@ -117,11 +117,11 @@ public:
     bool waitUntilModulesLoaded(int timeoutMs);
 
     /** @brief 请求暂停。未在跑时返回 false 并写 lastError。 */
-    bool pause();
+    bool pause(void);
     /** @brief 清除暂停请求，主循环继续取事件。 */
-    bool resume();
+    bool resume(void);
     /** @brief 非阻塞请求停止：先 resume 以免卡在暂停，再置停止标志。 */
-    void requestStop();
+    void requestStop(void);
 
     /**
      * @brief 停仿真线程并可选关闭内核。
@@ -130,7 +130,7 @@ public:
     void stop(bool shutdownKernel = true);
 
     /** @brief 阻塞直到 worker_ join 完成（或本来就没有线程）。 */
-    void waitUntilIdle();
+    void waitUntilIdle(void);
 
     /**
      * @brief 软停止（不关内核）后按原/新网络再 startAsync。
@@ -165,10 +165,10 @@ public:
     bool setClockMode(ClockMode mode);
 
     /** @brief 当前 ClockMode。 */
-    ClockMode clockMode() const;
+    ClockMode clockMode(void) const;
 
     /** @brief 当前 realtimeScale。 */
-    double realtimeScale() const;
+    double realtimeScale(void) const;
 
     /**
      * @brief 与 injectData 成对。injectAt 只有消息名；带字段用 injectData。
@@ -186,11 +186,11 @@ public:
     bool injectData(const std::string &modulePath, const std::string &msgName,
                     std::uint32_t typeId, const void *data, std::size_t size, double simTimeSec);
 
-    int pendingEventCount() const;
+    int pendingEventCount(void) const;
     bool peekNextEventTime(double *simTimeSec) const;
     std::vector<PendingEventInfo> queryEvents(double tBeginSec, double tEndSec);
     int cancelEvents(const std::string &modulePath, const std::string &msgName);
-    int isolatedHandlerFaults() const;
+    int isolatedHandlerFaults(void) const;
 
     std::vector<ModuleInfo> listModules(const std::string &parentPath, bool recursive) const;
     bool moduleExists(const std::string &modulePath) const;
@@ -199,10 +199,10 @@ public:
                       const std::string &instanceName,
                       const std::map<std::string, std::string> &params);
     bool deleteModule(const std::string &modulePath);
-    std::string lastCreatedModulePath() const;
+    std::string lastCreatedModulePath(void) const;
 
-    using ModuleOpCallback =
-        std::function<void(bool ok, std::string op, std::string path, std::string err)>;
+    using ModuleOpCallback = std::function<void(bool ok, simapi::ModuleOp op, std::string path,
+                                                simapi::ModuleOpError errKind, std::string err)>;
     /** @brief 仿真线程 flush 完 create/delete 后回调（可空）。 */
     void setModuleOpCallback(ModuleOpCallback cb);
 
@@ -210,23 +210,23 @@ public:
     void setFinishedCallback(FinishedCallback cb);
 
     /** @brief 当前 EngineState。 */
-    EngineState state() const;
+    EngineState state(void) const;
     /** @brief 是否正在 Running（未暂停）。 */
-    bool isRunning() const;
+    bool isRunning(void) const;
     /** @brief 状态为 Paused，或暂停标志已置位。 */
-    bool isPaused() const;
+    bool isPaused(void) const;
     /** @brief 后台线程仍在 run() 里。 */
-    bool isBusy() const;
+    bool isBusy(void) const;
     /** @brief 当前仿真时间（秒）；内核未就绪则为 0。 */
-    double simTimeSec() const;
+    double simTimeSec(void) const;
     /** @brief 当前/最近网络名。 */
-    std::string networkName() const;
+    std::string networkName(void) const;
     /** @brief 已加载的 NED 目录。 */
-    std::string nedFolder() const;
+    std::string nedFolder(void) const;
     /** @brief 只读上下文（插件查询状态时用）。 */
-    const EngineContext &context() const { return ctx_; }
+    const EngineContext &context(void) const { return ctx_; }
     /** @brief 最近一次错误字符串。 */
-    const std::string &lastError() const { return ctx_.lastError; }
+    const std::string &lastError(void) const { return ctx_.lastError; }
 
 private:
     /**
@@ -236,7 +236,7 @@ private:
     bool startAsyncUnlocked(const std::string &networkName, double timeLimitSec,
                             const RecordLaunch &record, bool holdAtZero);
     bool beginRunRecording(const std::string &scenarioName, const RecordLaunch &record);
-    void endRunRecording();
+    void endRunRecording(void);
 
     /** @brief 拷贝回调后在锁外调用，避免死锁。 */
     void notifyFinished(bool ok);
@@ -253,3 +253,14 @@ private:
 };
 
 }  // namespace simengine
+
+/**
+ * @brief 运行期卸下仿真引擎插件时调用。
+ * 为 1 时，随后的 stop(true) 只拆掉这场仿真，不执行 OMNeT 的 SHUTDOWN，
+ * 模块注册还在，同一个进程里可以再 initialize。
+ * 进程退出前要调用 simengine_release_runtime()。
+ */
+extern "C" SIMENGINE_API void simengine_set_preserve_runtime(int on);
+
+/** @brief 进程退出时执行一次 OMNeT SHUTDOWN。重复调用没有额外效果。 */
+extern "C" SIMENGINE_API void simengine_release_runtime(void);

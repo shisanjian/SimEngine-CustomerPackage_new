@@ -19,13 +19,13 @@ namespace {
 
 struct TickEvent {
     int n = 0;
-    static const char *topic() { return "test/perf_tick"; }
+    static const char *topic(void) { return "test/perf_tick"; }
 };
 
 int g_failed = 0;
 
 void expect(bool cond, const char *what) {
-    if (!cond) {
+    if (!(cond)) {
         std::cout << "失败: " << what << std::endl;
         ++g_failed;
     } else {
@@ -33,8 +33,8 @@ void expect(bool cond, const char *what) {
     }
 }
 
-std::string todayYmd() {
-    const std::time_t now = std::time(0);
+std::string todayYmd(void) {
+    const std::time_t now = std::time(nullptr);
     std::tm tm;
 #if defined(_WIN32)
     localtime_s(&tm, &now);
@@ -46,7 +46,7 @@ std::string todayYmd() {
     return std::string(buf);
 }
 
-void testReportSwitch() {
+void testReportSwitch(void) {
     simlogger::PerfStats::setReportOnFinish(false);
     simlogger::PerfStats::reset();
     simlogger::PerfStats::noteEventExecuted();
@@ -83,7 +83,7 @@ void testReportSwitch() {
 
 }  // namespace
 
-int main() {
+int main(void) {
     testReportSwitch();
     simlogger::PerfStats::reset();                         // 清掉进程里可能已经有的计数
     simlogger::PerfStats::noteEventExecuted();
@@ -114,7 +114,7 @@ int main() {
     });
     bus.resumeDispatch();
     bus.publish(TickEvent{1});
-    for (int i = 0; i < 50 && bus.isolatedListenerFaults() < 1; ++i) {
+    for (int i = 0; (i < 50) && (bus.isolatedListenerFaults() < 1); ++i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     const simlogger::PerfSnapshot after = simlogger::PerfStats::snapshot();

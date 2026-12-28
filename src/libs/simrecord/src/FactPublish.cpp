@@ -10,7 +10,7 @@
 namespace simrecord {
 namespace {
 
-std::atomic<simfw::EventBus *> g_factBus(0);
+std::atomic<simfw::EventBus *> g_factBus(nullptr);
 
 }  // namespace
 
@@ -18,7 +18,7 @@ void bindFactBus(simfw::EventBus *bus) {
     g_factBus.store(bus);
 }
 
-simfw::EventBus *factBus() {
+simfw::EventBus *factBus(void) {
     return g_factBus.load();
 }
 

@@ -64,7 +64,7 @@ SIMRECORD_API std::string makeRecordFileName(const std::string &directory,
  */
 class SIMRECORD_API Recorder {
 public:
-    static Recorder &instance();
+    static Recorder &instance(void);
 
     /**
      * @brief 打开记录文件并启动写线程。成功后，模型的 note* 和已经 attach 的总线消息才会入队。
@@ -88,17 +88,17 @@ public:
     bool start(const std::string &path, const RecordOptions &options = RecordOptions());
 
     /** @brief 停止接收新帧，把队列写完，写上索引和文件尾。未在录制时直接成功。 */
-    bool stop();
+    bool stop(void);
 
-    bool recording() const;                 ///< 是否还在接收新帧
+    bool recording(void) const;                 ///< 是否还在接收新帧
     /** @brief 暂停追加。仿真继续跑，暂停期间的事实不进当前文件。没在录制时失败。 */
-    bool pauseRecording();
+    bool pauseRecording(void);
     /** @brief 继续往当前这场的同一个文件追加。 */
-    bool resumeRecording();
-    bool recordingPaused() const;
+    bool resumeRecording(void);
+    bool recordingPaused(void) const;
     void setWriterHold(bool hold);          ///< 按住或放开写线程
     void attach(simfw::EventBus &bus);      ///< 订阅已知主题，在总线线程上编码后入队
-    void detach();                          ///< 取消订阅。销毁 EventBus 之前要调用
+    void detach(void);                          ///< 取消订阅。销毁 EventBus 之前要调用
 
     void noteManeuver(const ManeuverFact &fact);    ///< 一拍位置
     void noteDetection(const DetectionFact &fact);  ///< 一次探测
@@ -114,7 +114,7 @@ public:
      */
     void setSimTimeSec(double simTimeSec);
     /** @brief 最近一次 setSimTimeSec 写入的仿真秒。 */
-    double simTimeSec() const;
+    double simTimeSec(void) const;
 
     /**
      * @brief 用配置文件整份替换当前主题名单。成功后旧名单不再保留。
@@ -169,7 +169,7 @@ public:
      */
     bool queryTopic(const std::string &topic, bool *record) const;
     /** @brief 查出全部主题，顺序与加入顺序一致。配置文件按文件里的顺序。 */
-    std::vector<TopicRecord> queryTopics() const;
+    std::vector<TopicRecord> queryTopics(void) const;
     /**
      * @brief 按给出的名字查。结果顺序与 topics 一致。
      * 名单里没有的名字不出现在结果里，所以结果可能比 topics 短。
@@ -178,15 +178,15 @@ public:
     /** @brief 名单里有这项，并且 record 为 true。关闭或不存在都返回 false。 */
     bool topicEnabled(const std::string &topic) const;
 
-    uint64_t accepted() const;              ///< 成功入队的帧数
-    uint64_t dropped() const;               ///< 因队列满丢弃的帧数
-    uint64_t bytesWritten() const;          ///< 写线程已写入的字节
-    std::string lastError() const;
-    std::string path() const;               ///< 当前或最近一次记录文件路径
+    uint64_t accepted(void) const;              ///< 成功入队的帧数
+    uint64_t dropped(void) const;               ///< 因队列满丢弃的帧数
+    uint64_t bytesWritten(void) const;          ///< 写线程已写入的字节
+    std::string lastError(void) const;
+    std::string path(void) const;               ///< 当前或最近一次记录文件路径
 
 private:
-    Recorder();
-    ~Recorder();
+    Recorder(void);
+    ~Recorder(void);
     Recorder(const Recorder &);
     Recorder &operator=(const Recorder &);
 

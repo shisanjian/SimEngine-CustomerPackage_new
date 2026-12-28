@@ -27,11 +27,11 @@ namespace simapi {
 
 /** @brief 编译期字符串相等比较（用于 static_assert）。 */
 constexpr bool topicStrEq(const char *a, const char *b) {
-    if (a == nullptr || b == nullptr) {
+    if ((a == nullptr) || (b == nullptr)) {
         return a == b;
     }
     std::size_t i = 0;
-    while (a[i] != '\0' && b[i] != '\0') {
+    while ((a[i] != '\0') && (b[i] != '\0')) {
         if (a[i] != b[i]) {
             return false;
         }
@@ -42,7 +42,7 @@ constexpr bool topicStrEq(const char *a, const char *b) {
 
 /** @brief 编译期字符串非空判断。 */
 constexpr bool topicStrNonEmpty(const char *s) {
-    return s != nullptr && s[0] != '\0';
+    return (s != nullptr) && (s[0] != '\0');
 }
 
 // ---------------------------------------------------------------------------
@@ -80,7 +80,7 @@ constexpr uint32_t kLinkRoleBroadcast = 0;    ///< 广播：任何已握手连�
 // ---------------------------------------------------------------------------
 
 /** @brief 全部监控主题清单（新增主题时记得加进来，否则不会被校验覆盖）。 */
-constexpr const char *kAllMonitorTopics[] = {
+constexpr const char *kAllMonitorTopics[6] = {
     kTopicMonitorTick,
     kTopicPluginHeartbeat,
     kTopicDisplayBeat,
@@ -98,7 +98,7 @@ namespace detail {
 /** @brief 编译期：全部主题非空。 */
 constexpr bool topicsAllNonEmpty(const char *const *arr, std::size_t n) {
     for (std::size_t i = 0; i < n; ++i) {
-        if (!topicStrNonEmpty(arr[i])) {
+        if (!(topicStrNonEmpty(arr[i]))) {
             return false;
         }
     }
@@ -130,11 +130,11 @@ static_assert(detail::topicsAllUnique(kAllMonitorTopics, kAllMonitorTopicCount),
  * 编译期 static_assert 已保证唯一；本函数作为防御性检查，
  * 可在自测或插件启动自检时调用（例如断言返回为空）。
  */
-inline std::vector<std::string> findDuplicateMonitorTopics() {
+inline std::vector<std::string> findDuplicateMonitorTopics(void) {
     std::vector<std::string> dup;
     for (std::size_t i = 0; i < kAllMonitorTopicCount; ++i) {
         for (std::size_t j = i + 1; j < kAllMonitorTopicCount; ++j) {
-            if (!topicStrEq(kAllMonitorTopics[i], kAllMonitorTopics[j])) {
+            if (!(topicStrEq(kAllMonitorTopics[i], kAllMonitorTopics[j]))) {
                 continue;
             }
             bool exists = false;
@@ -144,7 +144,7 @@ inline std::vector<std::string> findDuplicateMonitorTopics() {
                     break;
                 }
             }
-            if (!exists) {
+            if (!(exists)) {
                 dup.push_back(kAllMonitorTopics[i]);
             }
         }
@@ -195,6 +195,8 @@ inline const char *pluginHealthObjKindName(PluginHealthObjKind k) {
     case PluginHealthObjKind::PeerHost: return "PeerHost";
     case PluginHealthObjKind::PeerPlugin: return "PeerPlugin";
     case PluginHealthObjKind::PeerDisplay: return "PeerDisplay";
+    default:
+        break;
     }
     return "Unknown";
 }
@@ -208,6 +210,8 @@ inline const char *pluginHealthReasonName(PluginHealthReason r) {
     case PluginHealthReason::HeartbeatTimeout: return "HeartbeatTimeout";
     case PluginHealthReason::NeverSeen: return "NeverSeen";
     case PluginHealthReason::PeerTableTimeout: return "PeerTableTimeout";
+    default:
+        break;
     }
     return "Unknown";
 }
@@ -229,13 +233,13 @@ struct MonitorTickEvent {
     uint64_t wallMs = 0;   ///< 下发时墙钟毫秒
 
     /** @brief 默认构造。 */
-    MonitorTickEvent() {}
+    MonitorTickEvent(void) {}
 
     /** @brief 便捷构造。 */
     MonitorTickEvent(uint64_t s, uint64_t w) : seq(s), wallMs(w) {}
 
     /** @brief 总线主题名。 */
-    static const char *topic() { return kTopicMonitorTick; }
+    static const char *topic(void) { return kTopicMonitorTick; }
 };
 
 /**
@@ -256,7 +260,7 @@ struct PluginHeartbeatEvent {
     uint64_t tickSeq = 0;        ///< 本次上报响应的 tick 序号（0=非 tick 驱动/手动发）
 
     /** @brief 默认构造：state=Discovered。 */
-    PluginHeartbeatEvent() : state(simfw::PluginState::Discovered) {}
+    PluginHeartbeatEvent(void) : state(simfw::PluginState::Discovered) {}
 
     /** @brief 便捷构造。 */
     PluginHeartbeatEvent(std::string pid, simfw::PluginState st,
@@ -264,7 +268,7 @@ struct PluginHeartbeatEvent {
         : pluginId(std::move(pid)), state(st), seq(s), wallMs(w), tickSeq(t) {}
 
     /** @brief 总线主题名。 */
-    static const char *topic() { return kTopicPluginHeartbeat; }
+    static const char *topic(void) { return kTopicPluginHeartbeat; }
 };
 
 /**
@@ -287,7 +291,7 @@ struct PluginHealthRow {
     uint64_t lastSeenAgeMs = 0;       ///< 距最后有效输入（心跳/整表）的毫秒数
 
     /** @brief 默认构造。 */
-    PluginHealthRow() {}
+    PluginHealthRow(void) {}
 
     /** @brief 便捷构造。 */
     PluginHealthRow(std::string id, PluginHealthObjKind k, bool on,
@@ -318,14 +322,14 @@ struct PluginHealthTable {
     std::vector<PluginHealthRow> rows;     ///< 行集合（全局视图）
 
     /** @brief 默认构造。 */
-    PluginHealthTable() {}
+    PluginHealthTable(void) {}
 
     /** @brief 便捷构造。 */
     PluginHealthTable(std::string host, uint64_t seq, uint64_t wall)
         : fromHostId(std::move(host)), tableSeq(seq), tableWallMs(wall) {}
 
     /** @brief 总线主题名（内部消费方订阅用）。 */
-    static const char *topic() { return kTopicPluginHealth; }
+    static const char *topic(void) { return kTopicPluginHealth; }
 };
 
 /**
@@ -368,14 +372,14 @@ struct DisplayBeatEvent {
     uint64_t wallMs = 0;    ///< 显控墙钟毫秒（仅展示）
 
     /** @brief 默认构造。 */
-    DisplayBeatEvent() {}
+    DisplayBeatEvent(void) {}
 
     /** @brief 便捷构造。 */
     DisplayBeatEvent(std::string id, uint64_t s, uint64_t w)
         : displayId(std::move(id)), seq(s), wallMs(w) {}
 
     /** @brief 总线主题名。 */
-    static const char *topic() { return kTopicDisplayBeat; }
+    static const char *topic(void) { return kTopicDisplayBeat; }
 };
 
 /**
@@ -390,13 +394,13 @@ struct PeerHealthTableEvent {
     PluginHealthTable table;   ///< 对端发来的健康表（信任对端自报内容）
 
     /** @brief 默认构造。 */
-    PeerHealthTableEvent() {}
+    PeerHealthTableEvent(void) {}
 
     /** @brief 便捷构造。 */
     explicit PeerHealthTableEvent(PluginHealthTable t) : table(std::move(t)) {}
 
     /** @brief 总线主题名。 */
-    static const char *topic() { return kTopicPeerHealthTable; }
+    static const char *topic(void) { return kTopicPeerHealthTable; }
 };
 
 /**
@@ -422,14 +426,14 @@ struct RoutedHealthTable {
     PluginHealthTable table;                   ///< 该去向专属的表内容
 
     /** @brief 默认构造。 */
-    RoutedHealthTable() {}
+    RoutedHealthTable(void) {}
 
     /** @brief 便捷构造。 */
     RoutedHealthTable(uint32_t role, PluginHealthTable t)
         : targetRole(role), table(std::move(t)) {}
 
     /** @brief 总线主题名（内部消费方订阅用）。 */
-    static const char *topic() { return kTopicPluginHealthRouted; }
+    static const char *topic(void) { return kTopicPluginHealthRouted; }
 };
 
 }  // namespace simapi
@@ -460,7 +464,7 @@ namespace simapi {
 class PluginHeartbeatSender {
 public:
     /** @brief 空构造：未绑定，调用 beat() 无副作用。 */
-    PluginHeartbeatSender() {}
+    PluginHeartbeatSender(void) {}
 
     /** @brief 构造即绑定总线与本插件 id。 */
     PluginHeartbeatSender(simfw::IPluginContext &ctx, std::string pluginId) {
@@ -502,15 +506,15 @@ public:
     }
 
     /** @brief 取消统一节拍订阅（请在 onUnload/析构前调用，避免回调悬空）。 */
-    void detachFromTick() {
-        if (ctx_ && subTick_.id != 0) {
+    void detachFromTick(void) {
+        if ((ctx_) && (subTick_.id != 0)) {
             ctx_->eventBus().unsubscribe(MonitorTickEvent::topic(), subTick_);
             subTick_ = simfw::EventBus::Handle();
         }
     }
 
     /** @brief 最近一次收到的 tick 序号（0=尚未收到；可用于自检链路）。 */
-    uint64_t lastTickSeq() const { return tickSeq_; }
+    uint64_t lastTickSeq(void) const { return tickSeq_; }
 
     /**
      * @brief 发布一条心跳/状态帧。
@@ -532,22 +536,22 @@ public:
      *              - 出错时补发：simfw::PluginState::Faulted（终态帧）
      */
     void beat(simfw::PluginState state) {
-        if (!ctx_ || pluginId_.empty()) {
+        if ((!(ctx_)) || (pluginId_.empty())) {
             return;                        // 未绑定：安全忽略
         }
         if (terminated_) {
             return;                        // 已进入终态：不再上报（防止被 tick 覆盖）
         }
-        PluginHeartbeatEvent ev(pluginId_, state, ++seq_, wallClockMs(), tickSeq_);
+        ++seq_;
+        PluginHeartbeatEvent ev(pluginId_, state, seq_, wallClockMs(), tickSeq_);
         ctx_->eventBus().publish(ev);      // 主题自动取 PluginHeartbeatEvent::topic()
-        if (state == simfw::PluginState::Stopped ||
-            state == simfw::PluginState::Faulted) {
+        if ((state == simfw::PluginState::Stopped) || (state == simfw::PluginState::Faulted)) {
             terminated_ = true;            // 终态帧只发一次，后续自动上报停止
         }
     }
 
     /** @brief 上报一帧“当前状态”（未调用 setState 时为 Running）。 */
-    void beat() { beat(curState_); }
+    void beat(void) { beat(curState_); }
 
     /**
      * @brief 设置“当前状态”：此后所有自动上报（含节拍驱动）都带上它。
@@ -558,11 +562,11 @@ public:
     void setState(simfw::PluginState s) { curState_ = s; }
 
     /** @brief 当前状态（默认 Running）。 */
-    simfw::PluginState state() const { return curState_; }
+    simfw::PluginState state(void) const { return curState_; }
 
 private:
     /** @brief 当前墙钟毫秒（仅作为展示用 wallMs，判定不依赖它）。 */
-    static uint64_t wallClockMs() {
+    static uint64_t wallClockMs(void) {
         return static_cast<uint64_t>(
             std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::system_clock::now().time_since_epoch()).count());
@@ -595,7 +599,7 @@ namespace simapi {
 /** @brief 判断字符串是否以 suffix 结尾（大小写敏感）。 */
 inline bool endsWithExt(const std::string &s, const char *suffix) {
     const std::string suf(suffix);
-    return s.size() >= suf.size() &&
+    return (s.size() >= suf.size()) && 
            s.compare(s.size() - suf.size(), suf.size(), suf) == 0;
 }
 
@@ -611,7 +615,7 @@ inline std::string normalizePluginEntry(const std::string &entry) {
     if (slash != std::string::npos) {
         e = e.substr(slash + 1);
     }
-    const char *exts[] = {".dll", ".so", ".dylib"};
+    const char *exts[3] = {".dll", ".so", ".dylib"};
     for (std::size_t i = 0; i < sizeof(exts) / sizeof(exts[0]); ++i) {
         if (endsWithExt(e, exts[i])) {
             e = e.substr(0, e.size() - std::string(exts[i]).size());
@@ -631,28 +635,27 @@ inline std::string normalizePluginEntry(const std::string &entry) {
  * @return true=成功读到至少一条
  */
 inline bool loadPluginIdsFromConfig(const std::string &hostDir, std::vector<std::string> *out) {
-    if (!out) {
+    if (!(out)) {
         return false;
     }
     out->clear();
-    const char *candidates[] = {
+    const char *candidates[4] = {
         "/config/plugins.json", "\\config\\plugins.json",
         "/plugins.json",        "\\plugins.json"
     };
     const std::size_t count = sizeof(candidates) / sizeof(candidates[0]);
     for (std::size_t i = 0; i < count; ++i) {
         simfw::PluginLoadConfig plc;
-        if (!simfw::loadPluginLoadConfigFile(hostDir + candidates[i], &plc).ok() ||
-            !plc.hasEntries()) {
+        if ((!(simfw::loadPluginLoadConfigFile(hostDir + candidates[i], &plc).ok())) || (!(plc.hasEntries()))) {
             continue;
         }
         for (std::size_t k = 0; k < plc.entries.size(); ++k) {
             const std::string id = normalizePluginEntry(plc.entries[k]);
-            if (!id.empty()) {
+            if (!(id.empty())) {
                 out->push_back(id);
             }
         }
-        if (!out->empty()) {
+        if (!(out->empty())) {
             return true;
         }
     }

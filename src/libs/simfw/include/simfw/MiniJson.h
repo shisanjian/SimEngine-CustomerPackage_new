@@ -42,12 +42,12 @@ struct Value {
     std::vector<Value> arr;           ///< Arr 元素
     std::vector<std::pair<std::string, Value> > obj;  ///< Obj 键值（保持文件顺序）
 
-    bool isNull() const { return type == Null; }
-    bool isBool() const { return type == Bool; }
-    bool isNum() const { return type == Num; }
-    bool isStr() const { return type == Str; }
-    bool isArr() const { return type == Arr; }
-    bool isObj() const { return type == Obj; }
+    bool isNull(void) const { return type == Null; }
+    bool isBool(void) const { return type == Bool; }
+    bool isNum(void) const { return type == Num; }
+    bool isStr(void) const { return type == Str; }
+    bool isArr(void) const { return type == Arr; }
+    bool isObj(void) const { return type == Obj; }
 
     /** @brief 按 key 查对象成员；不是对象或不存在返回 nullptr。 */
     const Value *find(const std::string &key) const {
@@ -76,7 +76,7 @@ struct Value {
     bool asBool(bool def = false) const { return type == Bool ? b : def; }
 
     /** @brief 字符串数组取值（元素非字符串则跳过）。 */
-    std::vector<std::string> asStringList() const {
+    std::vector<std::string> asStringList(void) const {
         std::vector<std::string> out;
         if (type != Arr) {
             return out;
@@ -102,11 +102,11 @@ public:
 
     /** @brief 解析整个文档；失败返回 false 并写 error_。 */
     bool parse(Value *out) {
-        if (!out) {
+        if (!(out)) {
             return fail("输出指针为空");
         }
         skipWs();
-        if (!parseValue(out)) {
+        if (!(parseValue(out))) {
             return false;
         }
         skipWs();
@@ -129,9 +129,9 @@ private:
     }
 
     /** @brief 当前下标对应的行号（1 起，报错用）。 */
-    std::size_t lineOf() const {
+    std::size_t lineOf(void) const {
         std::size_t line = 1;
-        for (std::size_t k = 0; k < i_ && k < text_.size(); ++k) {
+        for (std::size_t k = 0; (k < i_) && (k < text_.size()); ++k) {
             if (text_[k] == '\n') {
                 ++line;
             }
@@ -140,16 +140,16 @@ private:
     }
 
     /** @brief 跳过空白与 // 行注释。 */
-    void skipWs() {
+    void skipWs(void) {
         while (i_ < text_.size()) {
             const char c = text_[i_];
-            if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+            if ((c == ' ') || (c == '\t') || (c == '\r') || (c == '\n')) {
                 ++i_;
                 continue;
             }
-            if (c == '/' && i_ + 1 < text_.size() && text_[i_ + 1] == '/') {
+            if ((c == '/') && (i_ + 1 < text_.size()) && (text_[i_ + 1] == '/')) {
                 i_ += 2;
-                while (i_ < text_.size() && text_[i_] != '\n') {
+                while ((i_ < text_.size()) && (text_[i_] != '\n')) {
                     ++i_;
                 }
                 continue;
@@ -159,7 +159,8 @@ private:
     }
 
     bool parseValue(Value *out) {
-        if (++depth_ > kMaxDepth) {
+        ++depth_;
+        if (depth_ > kMaxDepth) {
             return fail("嵌套过深");
         }
         skipWs();
@@ -175,7 +176,7 @@ private:
         } else if (c == '"') {
             out->type = Value::Str;
             ok = parseString(&out->str);
-        } else if (c == 't' || c == 'f') {
+        } else if ((c == 't') || (c == 'f')) {
             ok = parseBool(out);
         } else if (c == 'n') {
             ok = parseNull(out);
@@ -191,32 +192,32 @@ private:
         out->obj.clear();
         ++i_;  // '{'
         skipWs();
-        if (i_ < text_.size() && text_[i_] == '}') {
+        if ((i_ < text_.size()) && (text_[i_] == '}')) {
             ++i_;
             return true;
         }
         while (true) {
             skipWs();
             std::string key;
-            if (!parseString(&key)) {
+            if (!(parseString(&key))) {
                 return false;
             }
             skipWs();
-            if (i_ >= text_.size() || text_[i_] != ':') {
+            if ((i_ >= text_.size()) || (text_[i_] != ':')) {
                 return fail("对象成员缺少冒号");
             }
             ++i_;
             Value v;
-            if (!parseValue(&v)) {
+            if (!(parseValue(&v))) {
                 return false;
             }
             out->obj.push_back(std::make_pair(key, v));
             skipWs();
-            if (i_ < text_.size() && text_[i_] == ',') {
+            if ((i_ < text_.size()) && (text_[i_] == ',')) {
                 ++i_;
                 continue;
             }
-            if (i_ < text_.size() && text_[i_] == '}') {
+            if ((i_ < text_.size()) && (text_[i_] == '}')) {
                 ++i_;
                 return true;
             }
@@ -229,22 +230,22 @@ private:
         out->arr.clear();
         ++i_;  // '['
         skipWs();
-        if (i_ < text_.size() && text_[i_] == ']') {
+        if ((i_ < text_.size()) && (text_[i_] == ']')) {
             ++i_;
             return true;
         }
         while (true) {
             Value v;
-            if (!parseValue(&v)) {
+            if (!(parseValue(&v))) {
                 return false;
             }
             out->arr.push_back(v);
             skipWs();
-            if (i_ < text_.size() && text_[i_] == ',') {
+            if ((i_ < text_.size()) && (text_[i_] == ',')) {
                 ++i_;
                 continue;
             }
-            if (i_ < text_.size() && text_[i_] == ']') {
+            if ((i_ < text_.size()) && (text_[i_] == ']')) {
                 ++i_;
                 return true;
             }
@@ -254,7 +255,7 @@ private:
 
     bool parseString(std::string *out) {
         skipWs();
-        if (i_ >= text_.size() || text_[i_] != '"') {
+        if ((i_ >= text_.size()) || (text_[i_] != '"')) {
             return fail("需要字符串");
         }
         ++i_;
@@ -264,9 +265,9 @@ private:
             if (c == '"') {
                 return true;
             }
-            if (c == '\\' && i_ < text_.size()) {
+            if ((c == '\\') && (i_ < text_.size())) {
                 const char e = text_[i_++];
-                if (e == '"' || e == '\\' || e == '/') {
+                if ((e == '"') || (e == '\\') || (e == '/')) {
                     out->push_back(e);
                 } else if (e == 'n') {
                     out->push_back('\n');
@@ -311,31 +312,31 @@ private:
 
     bool parseNumber(Value *out) {
         const std::size_t start = i_;
-        if (i_ < text_.size() && (text_[i_] == '-' || text_[i_] == '+')) {
+        if ((i_ < text_.size()) && ((text_[i_] == '-') || (text_[i_] == '+'))) {
             ++i_;
         }
         bool digits = false;
-        while (i_ < text_.size() && std::isdigit(static_cast<unsigned char>(text_[i_]))) {
+        while ((i_ < text_.size()) && (std::isdigit(static_cast<unsigned char>(text_[i_])))) {
             ++i_;
             digits = true;
         }
-        if (i_ < text_.size() && text_[i_] == '.') {
+        if ((i_ < text_.size()) && (text_[i_] == '.')) {
             ++i_;
-            while (i_ < text_.size() && std::isdigit(static_cast<unsigned char>(text_[i_]))) {
+            while ((i_ < text_.size()) && (std::isdigit(static_cast<unsigned char>(text_[i_])))) {
                 ++i_;
                 digits = true;
             }
         }
-        if (i_ < text_.size() && (text_[i_] == 'e' || text_[i_] == 'E')) {
+        if ((i_ < text_.size()) && ((text_[i_] == 'e') || (text_[i_] == 'E'))) {
             ++i_;
-            if (i_ < text_.size() && (text_[i_] == '-' || text_[i_] == '+')) {
+            if ((i_ < text_.size()) && ((text_[i_] == '-') || (text_[i_] == '+'))) {
                 ++i_;
             }
-            while (i_ < text_.size() && std::isdigit(static_cast<unsigned char>(text_[i_]))) {
+            while ((i_ < text_.size()) && (std::isdigit(static_cast<unsigned char>(text_[i_])))) {
                 ++i_;
             }
         }
-        if (!digits) {
+        if (!(digits)) {
             return fail("需要数字");
         }
         out->type = Value::Num;
@@ -358,7 +359,7 @@ inline bool parse(const std::string &text, Value *out, std::string *err) {
 /** @brief 读文件并解析；失败时 err 说明原因（含"打不开"）。 */
 inline bool loadFile(const std::string &path, Value *out, std::string *err) {
     std::ifstream in(path.c_str(), std::ios::binary);
-    if (!in) {
+    if (!(in)) {
         if (err) {
             *err = "打不开配置文件 " + path;
         }

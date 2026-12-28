@@ -19,7 +19,7 @@ target_include_directories(simfw
 )
 # PUBLIC simapi：EventBus.h 使用 simapi::EventPriority，插件只需链 simfw 也能看到该头
 # PUBLIC logger：模型与插件通过 simfw 传递拿到 simlogger 头，不能直接依赖 spdlog
-target_link_libraries(simfw PUBLIC simapi logger simauth Threads::Threads)
+target_link_libraries(simfw PUBLIC simapi logger Threads::Threads)
 simengine_mingw_link(simfw)
 if(UNIX AND NOT APPLE)
     target_link_libraries(simfw PRIVATE dl)

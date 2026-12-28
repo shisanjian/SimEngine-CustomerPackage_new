@@ -28,30 +28,30 @@ namespace sample {
 
 class RecordPlugin : public simfw::IPlugin, public simrecord::IRecordQuery {
 public:
-    RecordPlugin();
-    virtual ~RecordPlugin();
+    RecordPlugin(void);
+    virtual ~RecordPlugin(void);
 
-    const char *id() const override { return "sample.record"; }
-    simfw::PluginState state() const override { return state_; }
+    virtual const char *id(void) const override { return "sample.record"; }
+    virtual simfw::PluginState state(void) const override { return state_; }
 
-    simfw::Result onLoad(simfw::IPluginContext &ctx) override;
-    simfw::Result onInit() override;
-    simfw::Result onStart() override;
-    simfw::Result onStop() override;
-    simfw::Result onUnload() override;
-    void *queryInterface(const char *iid) override;
+    virtual simfw::Result onLoad(simfw::IPluginContext &ctx) override;
+    virtual simfw::Result onInit(void) override;
+    virtual simfw::Result onStart(void) override;
+    virtual simfw::Result onStop(void) override;
+    virtual simfw::Result onUnload(void) override;
+    virtual void *queryInterface(const char *iid) override;
 
-    std::vector<simrecord::ManeuverFact> maneuvers(double tBeginSec, double tEndSec) const override;
-    std::vector<simrecord::DetectionFact> detections(double tBeginSec, double tEndSec) const override;
-    std::vector<simrecord::LaunchFact> launches(double tBeginSec, double tEndSec) const override;
-    std::vector<simrecord::HitFact> hits(double tBeginSec, double tEndSec) const override;
-    std::string recordFile() const override;
+    virtual std::vector<simrecord::ManeuverFact> maneuvers(double tBeginSec, double tEndSec) const override;
+    virtual std::vector<simrecord::DetectionFact> detections(double tBeginSec, double tEndSec) const override;
+    virtual std::vector<simrecord::LaunchFact> launches(double tBeginSec, double tEndSec) const override;
+    virtual std::vector<simrecord::HitFact> hits(double tBeginSec, double tEndSec) const override;
+    virtual std::string recordFile(void) const override;
 
 private:
     /** @brief 仿真结束或宿主停止时封上本插件打开的记录文件。 */
-    void seal();
+    void seal(void);
     /** @brief 把内存里的条数打到日志，并对照已经封口的文件再解一次。 */
-    void logQueryExample();
+    void logQueryExample(void);
 
     void onManeuver(const simrecord::ManeuverFact &fact);
     void onDetection(const simrecord::DetectionFact &fact);

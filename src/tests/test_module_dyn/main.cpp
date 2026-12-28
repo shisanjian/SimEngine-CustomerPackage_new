@@ -55,12 +55,14 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>  // 控制台 UTF-8、exe 路径、文件是否存在
+#else
+#include <unistd.h>
 #endif
 
 namespace {  // 本文件内部辅助，不导出
 
 /** @brief Windows 下把控制台设为 UTF-8，避免中文乱码。 */
-void setupConsoleUtf8() {
+void setupConsoleUtf8(void) {
 #if defined(_WIN32)
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
@@ -80,16 +82,22 @@ std::string dirnameOf(const std::string &path) {
 }
 
 /** @brief 本 exe 所在目录（通常是产物 bin/）。 */
-std::string executableDir() {
+std::string executableDir(void) {
 #if defined(_WIN32)
     char buf[MAX_PATH] = {0};
     const DWORD n = GetModuleFileNameA(0, buf, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) {
+    if ((n == 0) || (n >= MAX_PATH)) {
         return ".";
     }
     return dirnameOf(buf);
 #else
-    return ".";
+    char buf[4096] = {0};
+    const ssize_t n = ::readlink("/proc/self/exe", buf, sizeof(buf) - 1);
+    if (n <= 0) {
+        return ".";
+    }
+    buf[n] = '\0';
+    return dirnameOf(buf);
 #endif
 }
 
@@ -98,7 +106,7 @@ bool pathExists(const std::string &p) {
     const DWORD a = GetFileAttributesA(p.c_str());
     return a != INVALID_FILE_ATTRIBUTES;
 #else
-    return true;
+    return ::access(p.c_str(), F_OK) == 0;
 #endif
 }
 
@@ -123,7 +131,7 @@ bool waitUntil(const std::function<bool()> &pred, double timeoutSec) {
     const auto deadline = std::chrono::steady_clock::now() +
                           std::chrono::duration_cast<std::chrono::steady_clock::duration>(
                               std::chrono::duration<double>(timeoutSec));
-    while (!pred()) {
+    while (!(pred())) {
         if (std::chrono::steady_clock::now() > deadline) {
             return false;
         }
@@ -143,22 +151,22 @@ int main(int argc, char **argv) {
               << "  NED : " << ned << "\n\n";
 
     simengine::SimulationEngine engine;
-    if (!engine.initialize(argc, argv)) {
+    if (!(engine.initialize(argc, argv))) {
         std::cerr << "initialize 失败: " << engine.lastError() << "\n";
         return 1;
     }
-    if (!engine.loadModels(ned)) {
+    if (!(engine.loadModels(ned))) {
         std::cerr << "loadModels 失败: " << engine.lastError() << "\n";
         return 1;
     }
     engine.setClockMode(simengine::ClockMode::Logical);
 
-    if (!engine.startAsync("simengine.scenarios.DummyDynScenario", 0.0)) {
+    if (!(engine.startAsync("simengine.scenarios.DummyDynScenario", 0.0))) {
         std::cerr << "startAsync 失败: " << engine.lastError() << "\n";
         engine.stop(true);
         return 1;
     }
-    if (!waitUntil([&engine] { return engine.isBusy() && engine.isRunning(); }, 10.0)) {
+    if (!(waitUntil([&engine] { return engine.isBusy() && engine.isRunning(); }, 10.0))) {
         std::cerr << "等待 Running 超时\n";
         engine.stop(true);
         return 1;
@@ -178,12 +186,12 @@ int main(int argc, char **argv) {
     params["tag"] = "hello";  // 对应 DummySimple 的 string tag；STRING 类型按赋值写入
     const bool queued =
         engine.createModule("", "simengine.tests.DummySimple", "added", params);
-    if (!queued) {
+    if (!(queued)) {
         std::cerr << "createModule 入队失败: " << engine.lastError() << "\n";
         engine.stop(true);
         return 1;
     }
-    if (!waitUntil([] { return models::g_dummyDyn.created >= 1; }, 5.0)) {
+    if (!(waitUntil([] { return models::g_dummyDyn.created >= 1; }, 5.0))) {
         std::cerr << "等待 DummySimple initialize 超时\n";
         engine.stop(true);
         return 1;
@@ -202,7 +210,7 @@ int main(int argc, char **argv) {
               << "    created 计数 : " << models::g_dummyDyn.created << "\n";
 
     bool okCreate = queued && sawHost && existsAfterCreate && gotInfo && info.isSimple &&
-                    info.name == "added" && models::g_dummyDyn.created == 1 &&
+                    (info.name == "added") && (models::g_dummyDyn.created == 1) && 
                     models::g_dummyDyn.lastTag == "hello";
 
     // ---------- [2] 删除：根必须失败，动态节点必须成功 ----------
@@ -217,7 +225,7 @@ int main(int argc, char **argv) {
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
     const bool rootStillThere = engine.moduleExists(netPath);
     engine.deleteModule(createdPath);
-    const bool gone = waitUntil([&engine, createdPath] { return !engine.moduleExists(createdPath); },
+    const bool gone = waitUntil([&engine, createdPath] { return !(engine.moduleExists(createdPath)); },
                                 5.0);
 
     std::cout << (okCreate ? "    通过\n" : "    失败\n");
@@ -235,14 +243,14 @@ int main(int argc, char **argv) {
     std::cout << "[3] 再 create 短类型名 DummySimple\n"
               << "    入队返回     : " << (queued2 ? "true" : "false") << "\n"
               << "    路径         : " << engine.lastCreatedModulePath() << "\n";
-    bool okAgain = queued2 && sawAgain && existsAgain && models::g_dummyDyn.created == 2;
+    bool okAgain = (queued2) && (sawAgain) && (existsAgain) && (models::g_dummyDyn.created == 2);
     std::cout << (okAgain ? "    通过\n" : "    失败\n");
 
     engine.requestStop();  // 内部会先 resume，避免卡在暂停 sleep
     engine.waitUntilIdle();
     engine.stop(true);
 
-    if (!okCreate || !okDelete || !okAgain) {
+    if ((!(okCreate)) || (!(okDelete)) || (!(okAgain))) {
         std::cerr << "\n未通过。插件侧示例见 EchoPlugin::startDynModuleDemo()。\n";
         return 1;
     }

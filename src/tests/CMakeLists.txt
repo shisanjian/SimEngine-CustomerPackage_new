@@ -16,6 +16,7 @@
 #             INCLUDES "${CMAKE_SOURCE_DIR}/src/libs/simfw/include")
 #       示例：test_gtest_tutorial、test_gtest_minijson、test_gtest_wire
 #       写法见 doc/GTest示例与扩展.md
+#   2d. 验收协议功能项：src/tests/gtest/ 下按类别分子目录，每个目录一个 GTest 工程。
 #
 # KIND TEST 与 src/apps 的区别：
 #   - 不会加入 SIMENGINE_APP_TARGETS，SimHost 不会依赖测试工程
@@ -43,3 +44,17 @@ foreach(_abs IN LISTS _test_kids)
         endif()
     endif()
 endforeach()
+
+# 登录示例和对端进程分属不同目录。全部登记完再补依赖，避免目录扫描顺序导致目标还不存在。
+if(TARGET test_login_example AND TARGET test_login_host_peer)
+    add_dependencies(test_login_example test_login_host_peer)
+endif()
+if(TARGET test_login_example_host AND TARGET test_login_display_peer)
+    add_dependencies(test_login_example_host test_login_display_peer)
+endif()
+if(TARGET test_gtest_acc_login AND TARGET test_login_host_peer)
+    add_dependencies(test_gtest_acc_login test_login_host_peer)
+endif()
+if(TARGET test_gtest_acc_login_host AND TARGET test_login_display_peer)
+    add_dependencies(test_gtest_acc_login_host test_login_display_peer)
+endif()

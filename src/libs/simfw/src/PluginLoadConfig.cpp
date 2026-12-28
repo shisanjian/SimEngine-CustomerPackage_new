@@ -42,17 +42,17 @@ struct JsonParser {
     explicit JsonParser(const std::string &src) : text(src), i(0) {}
 
     /** @brief 跳过空白与 // 行注释。 */
-    void skipWs() {
+    void skipWs(void) {
         while (i < text.size()) {
             const char c = text[i];
-            if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+            if ((c == ' ') || (c == '\t') || (c == '\r') || (c == '\n')) {
                 ++i;
                 continue;
             }
             // 非标准但方便：允许 // 行注释
-            if (c == '/' && i + 1 < text.size() && text[i + 1] == '/') {
+            if ((c == '/') && (i + 1 < text.size()) && (text[i + 1] == '/')) {
                 i += 2;
-                while (i < text.size() && text[i] != '\n') {
+                while ((i < text.size()) && (text[i] != '\n')) {
                     ++i;
                 }
                 continue;
@@ -64,7 +64,7 @@ struct JsonParser {
     /** @brief 若下一字符为 ch 则消费并返回 true。 */
     bool consume(char ch) {
         skipWs();
-        if (i < text.size() && text[i] == ch) {
+        if ((i < text.size()) && (text[i] == ch)) {
             ++i;
             return true;
         }
@@ -74,12 +74,12 @@ struct JsonParser {
     /** @brief 查看下一字符是否为 ch（不消费）。 */
     bool peek(char ch) {
         skipWs();
-        return i < text.size() && text[i] == ch;
+        return (i < text.size()) && (text[i] == ch);
     }
 
     /** @brief 期望下一字符为 ch，否则返回错误。 */
     Result expect(char ch, const char *what) {
-        if (!consume(ch)) {
+        if (!(consume(ch))) {
             return Result::error(Status::InvalidArgument,
                                  std::string("plugins.json: expected ") + what);
         }
@@ -89,7 +89,7 @@ struct JsonParser {
     /** @brief 解析 JSON 字符串到 out。 */
     Result parseString(std::string *out) {
         skipWs();
-        if (i >= text.size() || text[i] != '"') {
+        if ((i >= text.size()) || (text[i] != '"')) {
             return Result::error(Status::InvalidArgument, "plugins.json: expected string");
         }
         ++i;
@@ -99,11 +99,11 @@ struct JsonParser {
             if (c == '"') {
                 return Result::success();
             }
-            if (c == '\\' && i < text.size()) {
+            if ((c == '\\') && (i < text.size())) {
                 const char e = text[i++];
                 switch (e) {
-                case '"':
-                case '\\':
+                case '"':  /* 共用分支 */
+                case '\\':  /* 共用分支 */
                 case '/':
                     out->push_back(e);
                     break;
@@ -144,7 +144,7 @@ struct JsonParser {
     }
 
     /** @brief 跳过任意 JSON 值（不关心内容）。 */
-    Result skipValue() {
+    Result skipValue(void) {
         skipWs();
         if (i >= text.size()) {
             return Result::error(Status::InvalidArgument, "plugins.json: unexpected end");
@@ -154,11 +154,11 @@ struct JsonParser {
             std::string tmp;
             return parseString(&tmp);
         }
-        if (c == 't' || c == 'f') {
+        if ((c == 't') || (c == 'f')) {
             bool b = false;
             return parseBool(&b);
         }
-        if (c == 'n' && text.compare(i, 4, "null") == 0) {
+        if ((c == 'n') && (text.compare(i, 4, "null") == 0)) {
             i += 4;
             return Result::success();
         }
@@ -169,13 +169,11 @@ struct JsonParser {
             return skipArray();
         }
         // number
-        if (c == '-' || std::isdigit(static_cast<unsigned char>(c))) {
+        if ((c == '-') || (std::isdigit(static_cast<unsigned char>(c)))) {
             if (c == '-') {
                 ++i;
             }
-            while (i < text.size() &&
-                   (std::isdigit(static_cast<unsigned char>(text[i])) || text[i] == '.' ||
-                    text[i] == 'e' || text[i] == 'E' || text[i] == '+' || text[i] == '-')) {
+            while ((i < text.size()) && ((std::isdigit(static_cast<unsigned char>(text[i]))) || (text[i] == '.') || (text[i] == 'e') || (text[i] == 'E') || (text[i] == '+') || (text[i] == '-'))) {
                 ++i;
             }
             return Result::success();
@@ -184,27 +182,27 @@ struct JsonParser {
     }
 
     /** @brief 跳过整个 JSON 对象。 */
-    Result skipObject() {
+    Result skipObject(void) {
         Result r = expect('{', "'{'");
-        if (!r.ok()) {
+        if (!(r.ok())) {
             return r;
         }
         skipWs();
         if (consume('}')) {
             return Result::success();
         }
-        for (;;) {
+        while (1) {
             std::string key;
             r = parseString(&key);
-            if (!r.ok()) {
+            if (!(r.ok())) {
                 return r;
             }
             r = expect(':', "':'");
-            if (!r.ok()) {
+            if (!(r.ok())) {
                 return r;
             }
             r = skipValue();
-            if (!r.ok()) {
+            if (!(r.ok())) {
                 return r;
             }
             skipWs();
@@ -212,25 +210,25 @@ struct JsonParser {
                 return Result::success();
             }
             r = expect(',', "','");
-            if (!r.ok()) {
+            if (!(r.ok())) {
                 return r;
             }
         }
     }
 
     /** @brief 跳过整个 JSON 数组。 */
-    Result skipArray() {
+    Result skipArray(void) {
         Result r = expect('[', "'['");
-        if (!r.ok()) {
+        if (!(r.ok())) {
             return r;
         }
         skipWs();
         if (consume(']')) {
             return Result::success();
         }
-        for (;;) {
+        while (1) {
             r = skipValue();
-            if (!r.ok()) {
+            if (!(r.ok())) {
                 return r;
             }
             skipWs();
@@ -238,7 +236,7 @@ struct JsonParser {
                 return Result::success();
             }
             r = expect(',', "','");
-            if (!r.ok()) {
+            if (!(r.ok())) {
                 return r;
             }
         }
@@ -249,27 +247,27 @@ struct JsonParser {
         *enabledOut = true;
         idOut->clear();
         Result r = expect('{', "'{'");
-        if (!r.ok()) {
+        if (!(r.ok())) {
             return r;
         }
         skipWs();
         if (consume('}')) {
             return Result::success();
         }
-        for (;;) {
+        while (1) {
             std::string key;
             r = parseString(&key);
-            if (!r.ok()) {
+            if (!(r.ok())) {
                 return r;
             }
             r = expect(':', "':'");
-            if (!r.ok()) {
+            if (!(r.ok())) {
                 return r;
             }
-            if (key == "id" || key == "name" || key == "dll") {
+            if ((key == "id") || (key == "name") || (key == "dll")) {
                 std::string val;
                 r = parseString(&val);
-                if (!r.ok()) {
+                if (!(r.ok())) {
                     return r;
                 }
                 if (key == "id") {
@@ -279,12 +277,12 @@ struct JsonParser {
                 }
             } else if (key == "enabled") {
                 r = parseBool(enabledOut);
-                if (!r.ok()) {
+                if (!(r.ok())) {
                     return r;
                 }
             } else {
                 r = skipValue();
-                if (!r.ok()) {
+                if (!(r.ok())) {
                     return r;
                 }
             }
@@ -293,7 +291,7 @@ struct JsonParser {
                 return Result::success();
             }
             r = expect(',', "','");
-            if (!r.ok()) {
+            if (!(r.ok())) {
                 return r;
             }
         }
@@ -302,32 +300,32 @@ struct JsonParser {
     /** @brief 解析 plugins 数组，收集启用的条目。 */
     Result parsePluginsArray(std::vector<std::string> *entries) {
         Result r = expect('[', "'['");
-        if (!r.ok()) {
+        if (!(r.ok())) {
             return r;
         }
         skipWs();
         if (consume(']')) {
             return Result::success();
         }
-        for (;;) {
+        while (1) {
             skipWs();
             if (peek('"')) {
                 std::string id;
                 r = parseString(&id);
-                if (!r.ok()) {
+                if (!(r.ok())) {
                     return r;
                 }
-                if (!id.empty()) {
+                if (!(id.empty())) {
                     entries->push_back(id);
                 }
             } else if (peek('{')) {
                 std::string id;
                 bool enabled = true;
                 r = parsePluginObject(&id, &enabled);
-                if (!r.ok()) {
+                if (!(r.ok())) {
                     return r;
                 }
-                if (enabled && !id.empty()) {
+                if ((enabled) && (!(id.empty()))) {
                     entries->push_back(id);
                 }
             } else {
@@ -339,7 +337,7 @@ struct JsonParser {
                 return Result::success();
             }
             r = expect(',', "','");
-            if (!r.ok()) {
+            if (!(r.ok())) {
                 return r;
             }
         }
@@ -348,7 +346,7 @@ struct JsonParser {
     /** @brief 解析根对象并读取 plugins 数组。 */
     Result parseRoot(std::vector<std::string> *entries) {
         Result r = expect('{', "root '{'");
-        if (!r.ok()) {
+        if (!(r.ok())) {
             return r;
         }
         skipWs();
@@ -356,25 +354,25 @@ struct JsonParser {
             return Result::success();
         }
         bool sawPlugins = false;
-        for (;;) {
+        while (1) {
             std::string key;
             r = parseString(&key);
-            if (!r.ok()) {
+            if (!(r.ok())) {
                 return r;
             }
             r = expect(':', "':'");
-            if (!r.ok()) {
+            if (!(r.ok())) {
                 return r;
             }
-            if (key == "plugins" || key == "load_order" || key == "loadOrder") {
+            if ((key == "plugins") || (key == "load_order") || (key == "loadOrder")) {
                 r = parsePluginsArray(entries);
-                if (!r.ok()) {
+                if (!(r.ok())) {
                     return r;
                 }
                 sawPlugins = true;
             } else {
                 r = skipValue();
-                if (!r.ok()) {
+                if (!(r.ok())) {
                     return r;
                 }
             }
@@ -383,11 +381,11 @@ struct JsonParser {
                 break;
             }
             r = expect(',', "','");
-            if (!r.ok()) {
+            if (!(r.ok())) {
                 return r;
             }
         }
-        if (!sawPlugins) {
+        if (!(sawPlugins)) {
             return Result::error(Status::InvalidArgument,
                                  "plugins.json: 缺少 \"plugins\" 数组");
         }
@@ -396,10 +394,12 @@ struct JsonParser {
     }
 };
 
-// 读取整个配置文件内容到字符串。
+/**
+ * @brief 读取整个配置文件内容到字符串。
+ */
 std::string readFileAll(const std::string &path, Result *err) {
-    std::ifstream in(path.c_str(), std::ios::in | std::ios::binary);
-    if (!in) {
+    std::ifstream in(path.c_str(), (std::ios::in) | (std::ios::binary));
+    if (!(in)) {
         *err = Result::error(Status::NotFound, "cannot open plugin config: " + path);
         return std::string();
     }
@@ -411,9 +411,11 @@ std::string readFileAll(const std::string &path, Result *err) {
 
 }  // namespace
 
-// 从 JSON 文件解析插件装载清单。
+/**
+ * @brief 从 JSON 文件解析插件装载清单。
+ */
 Result loadPluginLoadConfigFile(const std::string &path, PluginLoadConfig *out) {
-    if (!out) {
+    if (!(out)) {
         return Result::error(Status::InvalidArgument, "null PluginLoadConfig");
     }
     out->entries.clear();
@@ -421,13 +423,13 @@ Result loadPluginLoadConfigFile(const std::string &path, PluginLoadConfig *out) 
 
     Result io = Result::success();
     const std::string text = readFileAll(path, &io);
-    if (!io.ok()) {
+    if (!(io.ok())) {
         return io;
     }
 
     JsonParser parser(text);
     Result r = parser.parseRoot(&out->entries);
-    if (!r.ok()) {
+    if (!(r.ok())) {
         return r;
     }
     out->sourcePath = path;

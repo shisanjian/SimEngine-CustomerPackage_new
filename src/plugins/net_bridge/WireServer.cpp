@@ -17,7 +17,7 @@
 
 namespace netbridge {
 
-uint64_t steadyNowMs() {
+uint64_t steadyNowMs(void) {
     return static_cast<uint64_t>(
         std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now().time_since_epoch()).count());
@@ -35,7 +35,7 @@ void closeSocketGracefully(wire_socket_t sock) {
     }
 #if defined(_WIN32)
     ::shutdown(sock, SD_BOTH);
-    ::closesocket(sock);
+    (void)::closesocket(sock);
 #else
     ::shutdown(sock, SHUT_RDWR);
     ::close(sock);
@@ -74,24 +74,27 @@ bool wsaAcquire(std::string *err) {
 }
 
 /** @brief 释放一次引用；减到 0 时 WSACleanup。 */
-void wsaRelease() {
+void wsaRelease(void) {
     std::lock_guard<std::mutex> lock(g_wsaMutex);
-    if (g_wsaRefs > 0 && --g_wsaRefs == 0) {
-        ::WSACleanup();
+    if (g_wsaRefs > 0) {
+        --g_wsaRefs;
+        if (g_wsaRefs == 0) {
+            (void)::WSACleanup();
+        }
     }
 }
 
 /** @brief 最近一次 socket 错误的可读描述。 */
-std::string lastSocketError() {
+std::string lastSocketError(void) {
     return "错误码 " + std::to_string(::WSAGetLastError());
 }
 
 /** @brief 取当前 socket 错误码。 */
-int socketErrCode() { return ::WSAGetLastError(); }
+int socketErrCode(void) { return ::WSAGetLastError(); }
 
 /** @brief 该错误是否属于"可重试"（accept 被打断等）。 */
 bool isRetryable(int code) {
-    return code == WSAEINTR || code == WSAEWOULDBLOCK || code == WSAECONNABORTED;
+    return (code == WSAEINTR) || (code == WSAEWOULDBLOCK) || (code == WSAECONNABORTED);
 }
 
 }  // namespace
@@ -101,9 +104,9 @@ bool isRetryable(int code) {
 namespace {
 
 bool wsaAcquire(std::string *) { return true; }
-void wsaRelease() {}
-std::string lastSocketError() { return "errno " + std::to_string(errno); }
-int socketErrCode() { return errno; }
+void wsaRelease(void) {}
+std::string lastSocketError(void) { return "errno " + std::to_string(errno); }
+int socketErrCode(void) { return errno; }
 bool isRetryable(int code) { return code == EINTR || code == EAGAIN || code == EWOULDBLOCK; }
 
 }  // namespace
@@ -120,7 +123,7 @@ int readBoundPort(wire_socket_t sock) {
         return 0;
     }
     sockaddr_storage ss;
-    std::memset(&ss, 0, sizeof(ss));
+    (void)std::memset(&ss, 0, sizeof(ss));
     wire_socklen_t len = static_cast<wire_socklen_t>(sizeof(ss));
     if (::getsockname(sock, reinterpret_cast<sockaddr *>(&ss), &len) != 0) {
         return 0;
@@ -143,10 +146,10 @@ const std::size_t kRecvChunk = 8192;
 // 构造 / 析构
 // ---------------------------------------------------------------------------
 
-WireServer::WireServer()
+WireServer::WireServer(void)
     : running_(false), stopRequested_(false), nextClientId_(0) {}
 
-WireServer::~WireServer() { stop(); }
+WireServer::~WireServer(void) { stop(); }
 
 // ---------------------------------------------------------------------------
 // start / stop
@@ -160,19 +163,19 @@ bool WireServer::start(const std::string &host, int port, int maxClients, WireSe
         }
         return false;
     }
-    if (!sink) {
+    if (!(sink)) {
         if (err) {
             *err = "WireServer::start 的 sink 为空";
         }
         return false;
     }
-    if (port < 0 || port > 65535) {
+    if ((port < 0) || (port > 65535)) {
         if (err) {
             *err = "端口越界：" + std::to_string(port);
         }
         return false;
     }
-    if (!wsaAcquire(err)) {
+    if (!(wsaAcquire(err))) {
         return false;
     }
 
@@ -180,10 +183,10 @@ bool WireServer::start(const std::string &host, int port, int maxClients, WireSe
     maxClients_ = maxClients > 0 ? maxClients : 8;
 
     char portText[16];
-    std::snprintf(portText, sizeof(portText), "%d", port);
+    (void)std::snprintf(portText, sizeof(portText), "%d", port);
 
     addrinfo hints;
-    std::memset(&hints, 0, sizeof(hints));
+    (void)std::memset(&hints, 0, sizeof(hints));
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
     hints.ai_protocol = IPPROTO_TCP;
@@ -257,14 +260,14 @@ bool WireServer::start(const std::string &host, int port, int maxClients, WireSe
     return true;
 }
 
-void WireServer::stop() {
+void WireServer::stop(void) {
     const bool hadListen = (listenSock_ != kWireInvalidSocket);
     bool hadClients = false;
     {
         std::lock_guard<std::mutex> lock(clientsMutex_);
-        hadClients = !clients_.empty() || !retired_.empty();
+        hadClients = (!(clients_.empty())) || (!(retired_.empty()));
     }
-    if (!running_.load() && !hadListen && !hadClients && !acceptThread_.joinable()) {
+    if ((!(running_.load())) && (!(hadListen)) && (!(hadClients)) && (!(acceptThread_.joinable()))) {
         return;                     // 从未启动 或 已经彻底停过：幂等返回
     }
 
@@ -323,7 +326,7 @@ void WireServer::readerLoop(std::shared_ptr<Client> c) {
     std::string why = "对端关闭";
     std::vector<char> buf(kRecvChunk);
 
-    while (!stopRequested_.load() && !c->closed.load()) {
+    while ((!(stopRequested_.load())) && (!(c->closed.load()))) {
         const int n = static_cast<int>(
             ::recv(c->sock, buf.data(), static_cast<int>(buf.size()), 0));
         if (n == 0) {
@@ -331,7 +334,7 @@ void WireServer::readerLoop(std::shared_ptr<Client> c) {
             break;
         }
         if (n < 0) {
-            if (stopRequested_.load() || c->closed.load()) {
+            if ((stopRequested_.load()) || (c->closed.load())) {
                 why = "本地关闭";
                 break;
             }
@@ -342,9 +345,9 @@ void WireServer::readerLoop(std::shared_ptr<Client> c) {
 
         frames.clear();
         std::string err;
-        if (!stream.feed(buf.data(), static_cast<std::size_t>(n), frames, err)) {
+        if (!(stream.feed(buf.data(), static_cast<std::size_t>(n), frames, err))) {
             // 协议错：回一帧 ERROR 让对端知道原因，然后断开（不信任这条流）
-            send(c->id, wire::encodeError(wire::ErrBadFrame, err));
+            (void)send(c->id, wire::encodeError(wire::ErrBadFrame, err));
             why = "协议错：" + err;
             break;
         }
@@ -379,7 +382,7 @@ void WireServer::dropClient(uint32_t clientId, const std::string &why) {
     }
 }
 
-void WireServer::pruneRetired() {
+void WireServer::pruneRetired(void) {
     std::vector<std::shared_ptr<Client> > done;
     {
         std::lock_guard<std::mutex> lock(clientsMutex_);
@@ -413,7 +416,7 @@ bool WireServer::send(uint32_t clientId, const std::string &frame) {
         }
         c = it->second;
     }
-    if (c->closed.load() || c->sock == kWireInvalidSocket) {
+    if ((c->closed.load()) || (c->sock == kWireInvalidSocket)) {
         return false;
     }
     std::lock_guard<std::mutex> wlock(c->wmutex);
@@ -429,7 +432,7 @@ bool WireServer::send(uint32_t clientId, const std::string &frame) {
     return true;
 }
 
-std::vector<uint32_t> WireServer::clientIds() const {
+std::vector<uint32_t> WireServer::clientIds(void) const {
     std::lock_guard<std::mutex> lock(clientsMutex_);
     std::vector<uint32_t> out;
     out.reserve(clients_.size());
@@ -440,7 +443,7 @@ std::vector<uint32_t> WireServer::clientIds() const {
     return out;
 }
 
-std::size_t WireServer::clientCount() const {
+std::size_t WireServer::clientCount(void) const {
     std::lock_guard<std::mutex> lock(clientsMutex_);
     return clients_.size();
 }
@@ -453,10 +456,10 @@ void WireServer::closeClient(uint32_t clientId, const std::string &why) {
 // accept 线程：接新连接、上限保护、派发 reader 线程
 // ---------------------------------------------------------------------------
 
-void WireServer::acceptLoop() {
-    while (!stopRequested_.load()) {
+void WireServer::acceptLoop(void) {
+    while (!(stopRequested_.load())) {
         sockaddr_storage ss;
-        std::memset(&ss, 0, sizeof(ss));
+        (void)std::memset(&ss, 0, sizeof(ss));
         wire_socklen_t len = static_cast<wire_socklen_t>(sizeof(ss));
         const wire_socket_t s =
             ::accept(listenSock_, reinterpret_cast<sockaddr *>(&ss), &len);
@@ -484,7 +487,7 @@ void WireServer::acceptLoop() {
             char host[NI_MAXHOST] = {0};
             char serv[NI_MAXSERV] = {0};
             if (::getnameinfo(reinterpret_cast<sockaddr *>(&ss), plen, host, sizeof(host), serv,
-                              sizeof(serv), NI_NUMERICHOST | NI_NUMERICSERV) == 0) {
+                              sizeof(serv), (NI_NUMERICHOST) | (NI_NUMERICSERV)) == 0) {
                 peerIp = host;
                 peerPort = std::atoi(serv);
             }
@@ -514,7 +517,8 @@ void WireServer::acceptLoop() {
         }
 
         std::shared_ptr<Client> c(new Client());
-        c->id = ++nextClientId_;
+        ++nextClientId_;
+        c->id = nextClientId_;
         c->sock = s;
         c->ip = peerIp;
         c->port = peerPort;

@@ -18,16 +18,19 @@ namespace simlogger {
 /** @brief 日志输出后端接口。由 Logger 写线程回调。 */
 class SIMLOGGER_API ILogSink {
 public:
-    virtual ~ILogSink() {}  // 虚析构：通过基类指针 delete 派生类时必须走派生析构
+    /**
+     * @brief 虚析构：通过基类指针 delete 派生类时走派生析构
+     */
+    virtual ~ILogSink(void) {}
 
     /** @brief 输出一条已格式化的记录。record 是结构化字段，formatted 是即将落盘的整行文本。 */
     virtual void write(const LogRecord &record, const std::string &formatted) = 0;
 
     /** @brief 刷盘/刷控制台。Fatal 和 shutdown 时会调用，保证进程退出前落盘。 */
-    virtual void flush() = 0;
+    virtual void flush(void) = 0;
 
     /** @brief 后端名称，如 console / file / database，便于排查“日志打到哪了”。 */
-    virtual const char *name() const = 0;
+    virtual const char *name(void) const = 0;
 };
 
 }  // namespace simlogger

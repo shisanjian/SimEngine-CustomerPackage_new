@@ -19,18 +19,25 @@ using namespace omnetpp;  // 引入 OMNeT++ 命名空间，使 cMessage、simTim
 
 namespace models {  // 进入 models 命名空间，与头文件中的 Seeker 定义对应
 
-Define_Module(Seeker);  // OMNeT++ 模块注册宏：把 C++ 类 Seeker 注册到仿真内核，使 NED 中的 Seeker 能实例化
+/**
+ * @brief OMNeT++ 模块注册宏：把 C++ 类 Seeker 注册到仿真内核，使 NED 中的 Seeker 能实例化
+ */
+Define_Module(Seeker);
 
-/** 取消尚未触发的寻的定时。 */
-Seeker::~Seeker() {  // 对象销毁时由 C++ 运行时调用
+/**
+ * @brief 取消尚未触发的寻的定时。
+ * 对象销毁时由 C++ 运行时调用
+ */
+Seeker::~Seeker(void) {
     cancelAndDelete(seekEvent_);  // 取消并释放寻的定时消息
     seekEvent_ = nullptr;         // 成员指针置空
 }  // ~Seeker 结束
 
 /**
  * @brief 读导引头半径与更新周期，预约第一次寻的。
+ * 由 ComponentBase::initialize 按阶段调用
  */
-void Seeker::initializeComponent(int stage) {  // 由 ComponentBase::initialize 按阶段调用
+void Seeker::initializeComponent(int stage) {
     if (stage == 0) {  // 第一阶段：读参并预约寻的
         seekerRangeKm_ = par("seekerRangeKm");              // 读取导引头作用距离（公里），超此距离不改航向
         seekInterval_ = par("seekInterval");                // 读取寻的更新周期
@@ -57,12 +64,13 @@ void Seeker::initializeComponent(int stage) {  // 由 ComponentBase::initialize 
  *
  * 本拍仍然计算（拿到最新航向），丢掉的是“中间那些来不及算的周期”。
  * 队列里同时只有一条 seekEvent_，所以跳拍 = 把下一拍约得更远，不是从 FES 批量删除。
+ * 每当有消息送达本模块时调用
  */
-void Seeker::handleMessage(cMessage *msg) {  // 每当有消息送达本模块时调用
+void Seeker::handleMessage(cMessage *msg) {
     if (msg == seekEvent_) {  // 若是寻的闹钟（复用，不 delete）
         updateGuidance();     // 算航向发给 nav（本拍保留，不丢当前这一次）
         PlatformCore *host = hostPlatform();  // 取得本弹平台身体
-        if (host && host->isAlive()) {  // 导弹仍存活
+        if ((host) && (host->isAlive())) {  // 导弹仍存活
             scheduleAt(simTime() + nextSeekDelay(), seekEvent_);  // 可能 +1 拍，也可能 +N 拍
         }  // 续订寻的判断结束
         lastSeekWall_ = std::chrono::steady_clock::now();  // 记下本拍墙钟，供下一拍估落后
@@ -76,9 +84,10 @@ void Seeker::handleMessage(cMessage *msg) {  // 每当有消息送达本模块�
  * @brief 教程：Wall 且墙上落后超过阈值时，下一拍跨过中间周期。
  *
  * Logical 尽快推演不跟墙钟，不丢拍。下令/发射不要抄这段。
+ * 计算距下一寻的的仿真延迟
  */
-simtime_t Seeker::nextSeekDelay() {  // 计算距下一寻的的仿真延迟
-    if (!catchUpSkip_ || !seekWallArmed_) {  // 未开教程，或还没有上一拍
+simtime_t Seeker::nextSeekDelay(void) {
+    if ((!(catchUpSkip_)) || (!(seekWallArmed_))) {  // 未开教程，或还没有上一拍
         return seekInterval_;  // 按 NED 周期预约
     }  // 需要估落后
     const int mode = simengine::engineClockModeNow().load();  // 当前推进模式
@@ -115,10 +124,11 @@ simtime_t Seeker::nextSeekDelay() {  // 计算距下一寻的的仿真延迟
 
 /**
  * @brief 目标存活且在作用距离内则算航向，发给 nav。
+ * 每个寻的周期调用一次
  */
-void Seeker::updateGuidance() {  // 每个寻的周期调用一次
+void Seeker::updateGuidance(void) {
     PlatformCore *host = hostPlatform();  // 取得本弹平台身体
-    if (!host || !host->isAlive()) {  // 弹不存在或已死
+    if ((!(host)) || (!(host->isAlive()))) {  // 弹不存在或已死
         return;  // 弹已死或外壳正在拆，直接返回
     }  // 本弹存活才继续
     const std::string &tid = host->targetId();  // 取得锁定目标 ID 引用
@@ -126,7 +136,7 @@ void Seeker::updateGuidance() {  // 每个寻的周期调用一次
         return;  // 无目标可跟踪，直接返回
     }  // 目标 ID 有效才继续
     PlatformCore *tgt = PlatformRegistry::instance().find(tid);  // 在名册里查目标平台
-    if (!tgt || !tgt->isAlive()) {  // 目标不存在或已摧毁
+    if ((!(tgt)) || (!(tgt->isAlive()))) {  // 目标不存在或已摧毁
         if (hadLock_) {  // 曾经锁过，现在丢了才打日志
             SIM_INFO(simlogger::LogCategory::Model) << "[导引头] " << host->platformId() << " 丢失目标 " << tid  // 打印丢失目标日志
                       << " 时刻=" << simTime() << "\n"  // 续写仿真时刻
@@ -158,7 +168,7 @@ void Seeker::updateGuidance() {  // 每个寻的周期调用一次
     g->setLongitude(tgt->longitude());    // 设置目标经度
     sendLocal("nav", g);  // 投给导航组件，nav 把航向写进 core
 
-    if (lockCount_ == 1 || lockCount_ % 10 == 0) {  // 首次或每 10 次降频打印
+    if ((lockCount_ == 1) || (lockCount_ % 10 == 0)) {  // 首次或每 10 次降频打印
         SIM_INFO(simlogger::LogCategory::Model) << "[导引头] " << host->platformId() << " 跟踪 " << tid  // 打印跟踪日志
                   << " 距离=" << d << "公里 指令航向=" << heading  // 续写距离与航向
                   << "度 时刻=" << simTime() << "\n"  // 续写时刻
@@ -166,8 +176,11 @@ void Seeker::updateGuidance() {  // 每个寻的周期调用一次
     }  // 降频打印判断结束
 }  // updateGuidance 结束
 
-/** 仿真结束打印给出制导的次数。 */
-void Seeker::finish() {  // 仿真结束时由内核调用
+/**
+ * @brief 仿真结束打印给出制导的次数。
+ * 仿真结束时由内核调用
+ */
+void Seeker::finish(void) {
     PlatformCore *host = hostPlatform();  // 取得本弹平台身体
     SIM_INFO(simlogger::LogCategory::Model) << "[导引头] " << (host ? host->platformId() : componentId_)  // 打印结束统计
               << " 结束 锁定次数=" << lockCount_ << " 丢拍=" << skipCount_  // 续写制导次数与教程丢拍数

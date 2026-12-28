@@ -62,7 +62,7 @@ struct BridgeConfig {
  * @return true=读到并解析成功；false=用默认值（err 说明原因）
  */
 inline bool loadBridgeConfig(const std::string &hostDir, BridgeConfig *out, std::string *err) {
-    if (!out) {
+    if (!(out)) {
         if (err) {
             *err = "输出指针为空";
         }
@@ -70,7 +70,7 @@ inline bool loadBridgeConfig(const std::string &hostDir, BridgeConfig *out, std:
     }
     BridgeConfig cfg;   // 先拿一份默认值
 
-    const char *rel[] = {"/config/netbridge.json", "\\config\\netbridge.json",
+    const char *rel[4] = {"/config/netbridge.json", "\\config\\netbridge.json",
                          "/netbridge.json", "\\netbridge.json"};
     simfw::json::Value root;
     std::string path;
@@ -83,7 +83,7 @@ inline bool loadBridgeConfig(const std::string &hostDir, BridgeConfig *out, std:
             break;
         }
     }
-    if (!ok) {
+    if (!(ok)) {
         if (err) {
             *err = "未找到 netbridge.json（已用内置默认值：" + cfg.listenHost + ":" +
                    std::to_string(cfg.listenPort) + "）";
@@ -91,7 +91,7 @@ inline bool loadBridgeConfig(const std::string &hostDir, BridgeConfig *out, std:
         *out = cfg;
         return false;
     }
-    if (!root.isObj()) {
+    if (!(root.isObj())) {
         if (err) {
             *err = "netbridge.json 根节点不是对象，已用内置默认值";
         }
@@ -101,44 +101,54 @@ inline bool loadBridgeConfig(const std::string &hostDir, BridgeConfig *out, std:
 
     // ---- 逐字段覆盖（类型不符则保持默认） ----
     const simfw::json::Value *v = nullptr;
-    if ((v = root.find("enabled")) != nullptr && v->isBool()) {
+    v = root.find("enabled");
+    if ((v != nullptr) && (v->isBool())) {
         cfg.enabled = v->b;
     }
-    if ((v = root.find("listenHost")) != nullptr && v->isStr() && !v->str.empty()) {
+    v = root.find("listenHost");
+    if ((v != nullptr) && (v->isStr()) && (!(v->str.empty()))) {
         cfg.listenHost = v->str;
     }
-    if ((v = root.find("hostId")) != nullptr && v->isStr() && !v->str.empty()) {
+    v = root.find("hostId");
+    if ((v != nullptr) && (v->isStr()) && (!(v->str.empty()))) {
         cfg.hostId = v->str;
     }
-    if ((v = root.find("listenPort")) != nullptr && v->isNum()) {
+    v = root.find("listenPort");
+    if ((v != nullptr) && (v->isNum())) {
         cfg.listenPort = static_cast<int>(v->asInt(cfg.listenPort));
     }
-    if ((v = root.find("maxClients")) != nullptr && v->isNum()) {
+    v = root.find("maxClients");
+    if ((v != nullptr) && (v->isNum())) {
         cfg.maxClients = static_cast<int>(v->asInt(cfg.maxClients));
     }
-    if ((v = root.find("helloTimeoutMs")) != nullptr && v->isNum()) {
+    v = root.find("helloTimeoutMs");
+    if ((v != nullptr) && (v->isNum())) {
         cfg.helloTimeoutMs = static_cast<int>(v->asInt(cfg.helloTimeoutMs));
     }
-    if ((v = root.find("idleTimeoutMs")) != nullptr && v->isNum()) {
+    v = root.find("idleTimeoutMs");
+    if ((v != nullptr) && (v->isNum())) {
         cfg.idleTimeoutMs = static_cast<int>(v->asInt(cfg.idleTimeoutMs));
     }
-    if ((v = root.find("pingIntervalMs")) != nullptr && v->isNum()) {
+    v = root.find("pingIntervalMs");
+    if ((v != nullptr) && (v->isNum())) {
         cfg.pingIntervalMs = static_cast<int>(v->asInt(cfg.pingIntervalMs));
     }
-    if ((v = root.find("logFrames")) != nullptr && v->isBool()) {
+    v = root.find("logFrames");
+    if ((v != nullptr) && (v->isBool())) {
         cfg.logFrames = v->b;
     }
-    if ((v = root.find("allowDisplayIds")) != nullptr && v->isArr()) {
+    v = root.find("allowDisplayIds");
+    if ((v != nullptr) && (v->isArr())) {
         cfg.allowDisplayIds = v->asStringList();
     }
 
     // ---- 越界纠正（错值退回默认并提示，不让配置把桥弄死） ----
     std::string warn;
-    if (cfg.listenPort <= 0 || cfg.listenPort > 65535) {
+    if ((cfg.listenPort <= 0) || (cfg.listenPort > 65535)) {
         warn += " listenPort 越界→6100;";
         cfg.listenPort = 6100;
     }
-    if (cfg.maxClients <= 0 || cfg.maxClients > 64) {
+    if ((cfg.maxClients <= 0) || (cfg.maxClients > 64)) {
         warn += " maxClients 越界→8;";
         cfg.maxClients = 8;
     }

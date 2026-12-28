@@ -44,10 +44,10 @@ std::string formatLogRecord(const LogRecord &record) {
  * 偏移量和质数是 FNV-1a 标准常数，不要改，否则旧索引对不上。
  */
 std::string checksumFnv1a(const std::string &text) {
-    uint64_t hash = 14695981039346656037ull;              // FNV-1a 64 位 offset basis
+    uint64_t hash = 14695981039346656037ULL;              // FNV-1a 64 位 offset basis
     for (std::size_t i = 0; i < text.size(); ++i) {       // 按字节吸收
-        hash ^= static_cast<unsigned char>(text[i]);      // 先异或当前字节（避免 char 符号扩展）
-        hash *= 1099511628211ull;                         // 再乘 FNV prime
+        hash ^= (static_cast<unsigned char>(text[i]));      // 先异或当前字节（避免 char 符号扩展）
+        hash *= 1099511628211ULL;                         // 再乘 FNV prime
     }
     std::ostringstream oss;
     oss << std::hex << std::nouppercase << std::setfill('0') << std::setw(16) << hash;  // 固定 16 位小写十六进制
@@ -55,7 +55,7 @@ std::string checksumFnv1a(const std::string &text) {
 }
 
 /** 当前线程标识。Windows 用稳定的 DWORD tid；其它平台把 thread::id 打成字符串。 */
-std::string currentThreadId() {
+std::string currentThreadId(void) {
 #if defined(_WIN32)
     return std::to_string(static_cast<unsigned long>(GetCurrentThreadId()));  // 数字 tid，跨 DLL 一致
 #else

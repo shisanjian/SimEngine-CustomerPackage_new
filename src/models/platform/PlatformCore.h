@@ -20,23 +20,23 @@ struct MissileLaunchSpec;
 class PlatformCore : public omnetpp::cSimpleModule {
 public:
     /** @brief 业务 ID，全网唯一，指挥/通信/导引头都认这个。 */
-    const std::string &platformId() const { return platformId_; }
+    const std::string &platformId(void) const { return platformId_; }
     /** @brief 上级 platformId；空=指挥链顶端。 */
-    const std::string &commandSuperior() const { return commandSuperior_; }
+    const std::string &commandSuperior(void) const { return commandSuperior_; }
     /** @brief 导弹锁定目标；飞机一般为空。 */
-    const std::string &targetId() const { return targetId_; }
+    const std::string &targetId(void) const { return targetId_; }
     /** @brief 发射本弹的平台 ID。 */
-    const std::string &shooterId() const { return shooterId_; }
-    ForceSide side() const { return side_; }
-    PlatformKind kind() const { return kind_; }
-    double latitude() const { return latitude_; }
-    double longitude() const { return longitude_; }
-    double altitudeM() const { return altitudeM_; }
-    double headingDeg() const { return headingDeg_; }
-    double speedMps() const { return speedMps_; }
-    double killRadiusKm() const { return killRadiusKm_; }
+    const std::string &shooterId(void) const { return shooterId_; }
+    ForceSide side(void) const { return side_; }
+    PlatformKind kind(void) const { return kind_; }
+    double latitude(void) const { return latitude_; }
+    double longitude(void) const { return longitude_; }
+    double altitudeM(void) const { return altitudeM_; }
+    double headingDeg(void) const { return headingDeg_; }
+    double speedMps(void) const { return speedMps_; }
+    double killRadiusKm(void) const { return killRadiusKm_; }
     /** @brief false 后停止机动；雷达扫描会跳过。 */
-    bool isAlive() const { return alive_; }
+    bool isAlive(void) const { return alive_; }
 
     /**
      * @brief 导航/导引头改航向。
@@ -88,32 +88,28 @@ public:
     omnetpp::cModule *findComponent(const char *nedName) const;
 
     /** @brief 父 compound；导弹命中后 deleteModule 的就是它。 */
-    omnetpp::cModule *shellModule() const { return getParentModule(); }
+    omnetpp::cModule *shellModule(void) const { return getParentModule(); }
 
-    PlatformCore() {}
+    PlatformCore(void) {}
     /** @brief 注销注册表并 cancelAndDelete 自有定时消息。 */
-    virtual ~PlatformCore();
+    virtual ~PlatformCore(void);
 
 protected:
-    int numInitStages() const override { return 2; }
-
+    virtual int numInitStages(void) const override { return 2; }
     /**
      * @brief stage0：读 NED、登记、调度移动（导弹再调度超时自毁）。
      *        stage1：打印指挥链上下级。
      */
-    void initialize(int stage) override;
-
+    virtual void initialize(int stage) override;
     /**
      * @brief 处理 moveEvent / selfDestructEvent / destroyShellEvent。
      * @param msg 未知消息则 delete
      */
-    void handleMessage(omnetpp::cMessage *msg) override;
-
+    virtual void handleMessage(omnetpp::cMessage *msg) override;
     /** @brief 注销并打印最终位置。 */
-    void finish() override;
-
+    virtual void finish(void) override;
     /** @brief 按航向推进一步；导弹则判断是否进入杀伤半径。 */
-    void advanceMotion();
+    void advanceMotion(void);
 
     /**
      * @brief 命中：目标 setAlive(false)，本弹预约立刻拆除外壳。
@@ -122,7 +118,7 @@ protected:
     void detonateOn(PlatformCore *target);
 
     /** @brief 对父 compound 调用 deleteModule（仅动态导弹）。 */
-    void destroyShell();
+    void destroyShell(void);
 
 private:
     std::string platformId_;           ///< 对应 NED platformId

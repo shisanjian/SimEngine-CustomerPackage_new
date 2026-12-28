@@ -38,7 +38,7 @@ struct LoadPumpControl {
     std::uint64_t handled;      ///< 实际处理次数；finish() 写回，main 用来打印吞吐
 
     /** @brief 默认：10 万次、非 1 秒模式、计数为 0。 */
-    LoadPumpControl() : targetCount(100000), oneSecondMode(false), handled(0) {}
+    LoadPumpControl(void) : targetCount(100000), oneSecondMode(false), handled(0) {}
 };
 
 /** @brief 进程内唯一控制块，定义在 LoadPump.cc。 */
@@ -56,25 +56,27 @@ extern LoadPumpControl g_loadPump;
  * 时间分辨率就是皮秒。用 0 延迟会堆在同一仿真时刻；用 1ps 既紧凑又让 FES 真正按时间排序。
  */
 class LoadPump : public omnetpp::cSimpleModule {
+public:
+    virtual ~LoadPump(void) {}
 protected:
     omnetpp::cMessage *tick_ = nullptr;  ///< 反复重用的自消息；删除后必须置空，避免 finish 二次释放
     std::uint64_t handled_ = 0;          ///< 本场仿真已处理次数（工作线程内）
     double wallStartSec_ = 0.0;          ///< initialize 时的墙钟秒，供 1 秒模式判断
 
     /** @brief 阶段 0 初始化：清计数、创建自消息并投入 FES。 */
-    void initialize() override;
+    virtual void initialize(void) override;
 
     /**
      * @brief 处理一次自消息：计数，然后停机或再调度。
      * @param msg 本模块之前 scheduleAt 出去的那条 tick_（所有权在本函数）
      */
-    void handleMessage(omnetpp::cMessage *msg) override;
+    virtual void handleMessage(omnetpp::cMessage *msg) override;
 
     /** @brief 仿真结束：回写统计并保证消息不再泄漏。 */
-    void finish() override;
+    virtual void finish(void) override;
 
     /** @brief 单调墙钟（秒）。不用 system_clock，避免校时把 1 秒测试拉长/缩短。 */
-    static double wallNowSec();
+    static double wallNowSec(void);
 };
 
 }  // namespace models

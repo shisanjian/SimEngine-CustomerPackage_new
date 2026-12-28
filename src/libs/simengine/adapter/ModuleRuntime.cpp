@@ -26,7 +26,7 @@ cModuleType *findNedType(const std::string &nedType) {
         return type;
     }
     if (nedType.find('.') == std::string::npos) {
-        const char *prefixes[] = {
+        const char *prefixes[8] = {
             "simengine.tests.",     "simengine.platform.", "simengine.weapons.",
             "simengine.sensors.",   "simengine.comm.",     "simengine.scenarios.",
             "simengine.samples.",
@@ -39,22 +39,22 @@ cModuleType *findNedType(const std::string &nedType) {
         }
     }
     const std::string::size_type dot = nedType.rfind('.');
-    if (dot != std::string::npos && dot + 1 < nedType.size()) {
+    if ((dot != std::string::npos) && (dot + 1 < nedType.size())) {
         type = cModuleType::find(nedType.substr(dot + 1).c_str());
     }
     return type;
 }
 
 std::string uniqueChildName(cModule *parent, const std::string &wanted) {
-    if (!wanted.empty() && !parent->getSubmodule(wanted.c_str())) {
+    if ((!(wanted.empty())) && (!(parent->getSubmodule(wanted.c_str())))) {
         return wanted;
     }
-    for (;;) {
+    while (1) {
         ++g_dynSeq;
         std::ostringstream os;
         os << (wanted.empty() ? "dyn" : wanted.c_str()) << "_" << g_dynSeq;
         const std::string n = os.str();
-        if (!parent->getSubmodule(n.c_str())) {
+        if (!(parent->getSubmodule(n.c_str()))) {
             return n;
         }
     }
@@ -63,7 +63,7 @@ std::string uniqueChildName(cModule *parent, const std::string &wanted) {
 }  // namespace
 
 void fillModuleInfo(cModule *mod, ModuleInfo *out) {
-    if (!mod || !out) {
+    if ((!(mod)) || (!(out))) {
         return;
     }
     out->path = mod->getFullPath();
@@ -76,7 +76,7 @@ void fillModuleInfo(cModule *mod, ModuleInfo *out) {
 }
 
 cModule *findParentModule(cSimulation *sim, const std::string &parentPath) {
-    if (!sim) {
+    if (!(sim)) {
         return nullptr;
     }
     if (parentPath.empty()) {
@@ -86,12 +86,12 @@ cModule *findParentModule(cSimulation *sim, const std::string &parentPath) {
 }
 
 void collectSubmodules(cModule *parent, bool recursive, std::vector<ModuleInfo> *out) {
-    if (!parent || !out) {
+    if ((!(parent)) || (!(out))) {
         return;
     }
-    for (cModule::SubmoduleIterator it(parent); !it.end(); ++it) {
+    for (cModule::SubmoduleIterator it(parent); !(it.end()); ++it) {
         cModule *ch = *it;
-        if (!ch) {
+        if (!(ch)) {
             continue;
         }
         ModuleInfo info;
@@ -105,30 +105,40 @@ void collectSubmodules(cModule *parent, bool recursive, std::vector<ModuleInfo> 
 
 bool createNedModule(cSimulation *sim, const std::string &parentPath, const std::string &nedType,
                      const std::string &instanceName, const std::map<std::string, std::string> &params,
-                     std::string *outPath, std::string *err) {
-    if (!sim) {
+                     std::string *outPath, std::string *err, simapi::ModuleOpError *errKind) {
+    if (!(sim)) {
         if (err) {
             *err = "simulation not ready";
+        }
+        if (errKind) {
+            *errKind = simapi::ModuleOpError::SimulationNotReady;
         }
         return false;
     }
     cModule *parent = findParentModule(sim, parentPath);
-    if (!parent) {
+    if (!(parent)) {
         if (err) {
             *err = "parent module not found: " + parentPath;
+        }
+        if (errKind) {
+            *errKind = simapi::ModuleOpError::ParentNotFound;
         }
         return false;
     }
     cModuleType *type = findNedType(nedType);
-    if (!type) {
+    if (!(type)) {
         if (err) {
             *err = "NED type not found: " + nedType;
+        }
+        if (errKind) {
+            *errKind = simapi::ModuleOpError::NedTypeNotFound;
         }
         return false;
     }
     const std::string name = uniqueChildName(parent, instanceName);
+    cModule *mod = nullptr;
     try {
-        cModule *mod = type->create(name.c_str(), parent);
+        mod = type->create(name.c_str(), parent);
         for (std::map<std::string, std::string>::const_iterator it = params.begin();
              it != params.end(); ++it) {
             if (mod->hasPar(it->first.c_str())) {
@@ -149,30 +159,49 @@ bool createNedModule(cSimulation *sim, const std::string &parentPath, const std:
         }
         return true;
     } catch (const std::exception &ex) {
+        if (mod != nullptr) {
+            try {
+                mod->deleteModule();
+            } catch (...) {
+            }
+        }
         if (err) {
             *err = ex.what();
+        }
+        if (errKind) {
+            *errKind = simapi::ModuleOpError::EngineException;
         }
         return false;
     }
 }
 
-bool deleteNedModule(cSimulation *sim, const std::string &modulePath, std::string *err) {
-    if (!sim) {
+bool deleteNedModule(cSimulation *sim, const std::string &modulePath, std::string *err,
+                     simapi::ModuleOpError *errKind) {
+    if (!(sim)) {
         if (err) {
             *err = "simulation not ready";
+        }
+        if (errKind) {
+            *errKind = simapi::ModuleOpError::SimulationNotReady;
         }
         return false;
     }
     cModule *mod = sim->findModuleByPath(modulePath.c_str());
-    if (!mod) {
+    if (!(mod)) {
         if (err) {
             *err = "module not found: " + modulePath;
+        }
+        if (errKind) {
+            *errKind = simapi::ModuleOpError::ModuleNotFound;
         }
         return false;
     }
     if (mod == sim->getSystemModule()) {
         if (err) {
             *err = "cannot delete network root";
+        }
+        if (errKind) {
+            *errKind = simapi::ModuleOpError::DeleteNetworkRoot;
         }
         return false;
     }
@@ -182,6 +211,9 @@ bool deleteNedModule(cSimulation *sim, const std::string &modulePath, std::strin
     } catch (const std::exception &ex) {
         if (err) {
             *err = ex.what();
+        }
+        if (errKind) {
+            *errKind = simapi::ModuleOpError::EngineException;
         }
         return false;
     }

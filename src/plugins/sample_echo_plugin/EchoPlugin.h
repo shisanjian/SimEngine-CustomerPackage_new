@@ -46,43 +46,43 @@ public:
 
     /** @brief 构造示例控制插件 */
 
-    EchoPlugin();
+    EchoPlugin(void);
 
     /** @brief 虚析构 */
 
-    virtual ~EchoPlugin();
+    virtual ~EchoPlugin(void);
 
 
 
     /** @brief 返回插件唯一标识 */
 
-    const char *id() const override { return "sample.echo"; }
+    virtual const char *id(void) const override { return "sample.echo"; }
 
     /** @brief 返回当前插件生命周期状态 */
 
-    simfw::PluginState state() const override { return state_; }
+    virtual simfw::PluginState state(void) const override { return state_; }
 
 
 
     /** @brief 装载阶段：保存宿主上下文 */
 
-    simfw::Result onLoad(simfw::IPluginContext &ctx) override;
+    virtual simfw::Result onLoad(simfw::IPluginContext &ctx) override;
 
     /** @brief 初始化：订阅引擎 State / Heartbeat 事件 */
 
-    simfw::Result onInit() override;
+    virtual simfw::Result onInit(void) override;
 
     /** @brief 启动：先停在时间 0，加载示例模型后再让仿真跑起来 */
 
-    simfw::Result onStart() override;
+    virtual simfw::Result onStart(void) override;
 
     /** @brief 停止：宿主卸载时请求引擎停机 */
 
-    simfw::Result onStop() override;
+    virtual simfw::Result onStop(void) override;
 
     /** @brief 卸载：取消总线订阅并清空上下文 */
 
-    simfw::Result onUnload() override;
+    virtual simfw::Result onUnload(void) override;
 
 
 
@@ -100,34 +100,34 @@ private:
 
     /** @brief 查找 simengine.core 并取得 ISimulationControl */
 
-    simengine::ISimulationControl *acquireEngine() const;
+    simengine::ISimulationControl *acquireEngine(void) const;
 
     /** @brief 初始化、加载 NED，并停在仿真时间 0 */
 
-    simfw::Result runSimulation();
+    simfw::Result runSimulation(void);
 
     /**
      * @brief 【示例】空网络停在时间 0 时，按 CombatScenario.ned 动态创建三架飞机，再 resume。
      * 必须在 startPaused(EmptyNetwork) 成功之后调用。
      * resume 之后有 injectData 示例：给 commander 传 headingDegDelta / speedMps。
      */
-    simfw::Result loadModelsThenRun();
+    simfw::Result loadModelsThenRun(void);
 
     /** @brief Wall 示例：运行中交替用 setRealtimeScale 与总线 ClockModeEvent 切倍率 */
 
-    void startWallScaleDemo();
+    void startWallScaleDemo(void);
 
     /** @brief 停止倍率演示任务（宿主线程池） */
 
-    void stopWallScaleDemo();
+    void stopWallScaleDemo(void);
 
     /**
      * @brief 【动态模块示例】只调 ISimulationControl::createModule；后续由回执回调串起来。
      * 调用方不必 new 线程。
      */
-    void startDynModuleDemo();
+    void startDynModuleDemo(void);
     void onModuleOpResult(const simapi::ModuleOpResultEvent &ev);
-    void publishBusCreateB();
+    void publishBusCreateB(void);
     bool pathEndsWith(const std::string &path, const char *name) const;
 
 

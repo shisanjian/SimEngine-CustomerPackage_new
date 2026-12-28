@@ -40,14 +40,14 @@ namespace {
 const char kFileMagic[8] = {'S', 'I', 'M', 'P', 'L', 'G', '0', '1'};
 const char kIndexMagic[8] = {'P', 'L', 'G', 'I', 'D', 'X', '0', '1'};
 const char kFooterMagic[8] = {'P', 'L', 'G', 'F', 'T', 'R', '0', '1'};
-const char kCatalogHeader[] = "# simplugin-catalog 1";
-const uint32_t kRecordMagic = 0x31474C50u;  // 小端是 "PLG1"
-const uint32_t kVersion = 1u;
+const char kCatalogHeader[22] = "# simplugin-catalog 1";
+const uint32_t kRecordMagic = 0x31474C50U;  // 小端是 "PLG1"
+const uint32_t kVersion = 1U;
 const std::size_t kHeaderBytes = 32;
 const std::size_t kFooterBytes = 32;
 
 /** 插件记录用的墙钟毫秒。和仿真秒分开，只用于文件名和清单。 */
-int64_t wallNowMs() {
+int64_t wallNowMs(void) {
     return static_cast<int64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
                                     std::chrono::system_clock::now().time_since_epoch())
                                     .count());
@@ -56,12 +56,12 @@ int64_t wallNowMs() {
 /** 插件 ID 会进目录名。去掉 Windows 路径里不允许的字符，避免写出目录外面。 */
 std::string sanitizeId(const std::string &text) {
     std::string out;
-    for (std::size_t i = 0; i < text.size() && out.size() < 48; ++i) {
+    for (std::size_t i = 0; (i < text.size()) && (out.size() < 48); ++i) {
         const unsigned char c = static_cast<unsigned char>(text[i]);
-        const bool bad = c < 32 || c == '\\' || c == '/' || c == ':' || c == '*' || c == '?' ||
-                         c == '"' || c == '<' || c == '>' || c == '|';
+        const bool bad = (c < 32) || (c == '\\') || (c == '/') || (c == ':') || (c == '*') || (c == '?') || 
+                         (c == '"') || (c == '<') || (c == '>') || (c == '|');
         if (bad) {
-            if (!out.empty() && out[out.size() - 1] != '_') {
+            if ((!(out.empty())) && (out[out.size() - 1] != '_')) {
                 out.push_back('_');
             }
             continue;
@@ -81,7 +81,7 @@ void mkdirOne(const std::string &dir) {
 #if defined(_WIN32)
     _mkdir(dir.c_str());
 #else
-    mkdir(dir.c_str(), 0755);
+    mkdir(dir.c_str(), 0755);  /* octal */
 #endif
 }
 
@@ -90,10 +90,10 @@ void mkdirParent(const std::string &filePath) {
     for (std::size_t i = 0; i < filePath.size(); ++i) {
         const char c = filePath[i];
         cur.push_back(c);
-        if (c != '/' && c != '\\') {
+        if ((c != '/') && (c != '\\')) {
             continue;
         }
-        if (cur.size() == 3 && cur[1] == ':') {             // "C:/"
+        if ((cur.size() == 3) && (cur[1] == ':')) {             // "C:/"
             continue;
         }
         mkdirOne(cur);
@@ -101,14 +101,14 @@ void mkdirParent(const std::string &filePath) {
 }
 
 uint32_t readU32(const unsigned char *p) {
-    return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) |
-           (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
+    return (static_cast<uint32_t>(p[0])) | ((static_cast<uint32_t>(p[1])) << (8)) |
+           ((static_cast<uint32_t>(p[2])) << (16)) | ((static_cast<uint32_t>(p[3])) << (24));
 }
 
 uint64_t readU64(const unsigned char *p) {
     uint64_t v = 0;
     for (int i = 0; i < 8; ++i) {
-        v |= static_cast<uint64_t>(p[i]) << (8 * i);
+        v |= ((static_cast<uint64_t>(p[i])) << (8 * i));
     }
     return v;
 }
@@ -116,7 +116,7 @@ uint64_t readU64(const unsigned char *p) {
 void writeU32(std::ofstream *out, uint32_t v) {
     unsigned char b[4];
     for (int i = 0; i < 4; ++i) {
-        b[i] = static_cast<unsigned char>((v >> (8 * i)) & 0xffu);
+        b[i] = static_cast<unsigned char>(((v) >> (8 * i)) & (0xFFU));
     }
     out->write(reinterpret_cast<char *>(b), 4);
 }
@@ -124,14 +124,14 @@ void writeU32(std::ofstream *out, uint32_t v) {
 void writeU64(std::ofstream *out, uint64_t v) {
     unsigned char b[8];
     for (int i = 0; i < 8; ++i) {
-        b[i] = static_cast<unsigned char>((v >> (8 * i)) & 0xffu);
+        b[i] = static_cast<unsigned char>(((v) >> (8 * i)) & (0xFFU));
     }
     out->write(reinterpret_cast<char *>(b), 8);
 }
 
 void writeF64(std::ofstream *out, double v) {
     unsigned char b[8];
-    std::memcpy(b, &v, 8);
+    (void)std::memcpy(b, &v, 8);
     out->write(reinterpret_cast<char *>(b), 8);
 }
 
@@ -146,7 +146,7 @@ bool fileExists(const std::string &path) {
  */
 std::string makePluginPath(const std::string &directory, const std::string &pluginId) {
     std::string dir = directory.empty() ? std::string("records/plugins") : directory;
-    if (!dir.empty() && dir[dir.size() - 1] != '/' && dir[dir.size() - 1] != '\\') {
+    if ((!(dir.empty())) && (dir[dir.size() - 1] != '/') && (dir[dir.size() - 1] != '\\')) {
         dir.push_back('/');
     }
     dir += sanitizeId(pluginId);
@@ -158,23 +158,23 @@ std::string makePluginPath(const std::string &directory, const std::string &plug
         ms = -ms;
     }
     std::tm localTime;
-    std::memset(&localTime, 0, sizeof(localTime));
+    (void)std::memset(&localTime, 0, sizeof(localTime));
 #if defined(_WIN32)
     localtime_s(&localTime, &sec);
 #else
     localtime_r(&sec, &localTime);
 #endif
     char stamp[32];
-    std::snprintf(stamp, sizeof(stamp), "%04d%02d%02d_%02d%02d%02d_%03d", localTime.tm_year + 1900,
+    (void)std::snprintf(stamp, sizeof(stamp), "%04d%02d%02d_%02d%02d%02d_%03d", localTime.tm_year + 1900,
                   localTime.tm_mon + 1, localTime.tm_mday, localTime.tm_hour, localTime.tm_min,
                   localTime.tm_sec, ms);
     std::string path = dir + stamp + ".plg";
-    if (!fileExists(path)) {
+    if (!(fileExists(path))) {
         return path;
     }
     for (int n = 2; n < 1000; ++n) {
         path = dir + stamp + "_" + std::to_string(static_cast<long long>(n)) + ".plg";
-        if (!fileExists(path)) {
+        if (!(fileExists(path))) {
             return path;
         }
     }
@@ -184,7 +184,7 @@ std::string makePluginPath(const std::string &directory, const std::string &plug
 /** 清单和引擎的 runs.txt 分开。首行必须是 # simplugin-catalog 1。 */
 void appendCatalog(const std::string &directory, const std::string &pluginId, const std::string &filePath) {
     std::string dir = directory.empty() ? std::string("records/plugins") : directory;
-    if (!dir.empty() && dir[dir.size() - 1] != '/' && dir[dir.size() - 1] != '\\') {
+    if ((!(dir.empty())) && (dir[dir.size() - 1] != '/') && (dir[dir.size() - 1] != '\\')) {
         dir.push_back('/');
     }
     const std::string catalog = dir + "plugin-catalog.txt";
@@ -194,15 +194,15 @@ void appendCatalog(const std::string &directory, const std::string &pluginId, co
     if (in) {
         old.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
     }
-    std::ofstream out(catalog.c_str(), std::ios::binary | std::ios::trunc);
-    if (!out) {
+    std::ofstream out(catalog.c_str(), (std::ios::binary) | (std::ios::trunc));
+    if (!(out)) {
         return;
     }
-    if (old.empty() || old.compare(0, std::strlen(kCatalogHeader), kCatalogHeader) != 0) {
+    if ((old.empty()) || (old.compare(0, std::strlen(kCatalogHeader), kCatalogHeader) != 0)) {
         out << kCatalogHeader << "\n";
     } else {
         out << old;
-        if (!old.empty() && old[old.size() - 1] != '\n') {
+        if ((!(old.empty())) && (old[old.size() - 1] != '\n')) {
             out << '\n';
         }
     }
@@ -211,13 +211,13 @@ void appendCatalog(const std::string &directory, const std::string &pluginId, co
 
 /** 类型名为空表示不过滤类型。tEndSec < 0 表示不设仿真时刻上限。 */
 bool keepObject(const PluginObject &obj, const std::string &typeName, double tBeginSec, double tEndSec) {
-    if (!typeName.empty() && obj.typeName != typeName) {
+    if ((!(typeName.empty())) && (obj.typeName != typeName)) {
         return false;
     }
     if (obj.simTimeSec + 1e-9 < tBeginSec) {
         return false;
     }
-    if (tEndSec >= 0.0 && obj.simTimeSec > tEndSec + 1e-9) {
+    if ((tEndSec >= 0.0) && (obj.simTimeSec > tEndSec + 1e-9)) {
         return false;
     }
     return true;
@@ -233,9 +233,9 @@ bool readOne(const std::vector<unsigned char> &file, uint64_t offset, PluginObje
         return false;
     }
     p += 4;
-    std::memcpy(&obj->simTimeSec, p, 8);
+    (void)std::memcpy(&obj->simTimeSec, p, 8);
     p += 8;
-    std::memcpy(&obj->wallMs, p, 8);
+    (void)std::memcpy(&obj->wallMs, p, 8);
     p += 8;
     const uint32_t idLen = readU32(p);
     p += 4;
@@ -263,7 +263,7 @@ bool readOne(const std::vector<unsigned char> &file, uint64_t offset, PluginObje
     p += payloadLen;
     const uint32_t stored = readU32(p);
     p += 4;
-    const uint32_t actual = io::crc32(obj->payload.empty() ? 0 : obj->payload.data(), obj->payload.size());
+    const uint32_t actual = io::crc32(obj->payload.empty() ? nullptr : obj->payload.data(), obj->payload.size());
     if (stored != actual) {
         return false;
     }
@@ -275,7 +275,7 @@ bool readOne(const std::vector<unsigned char> &file, uint64_t offset, PluginObje
 
 class PluginDataStore::Impl {
 public:
-    Impl() : openFlag(false), mu() {}
+    Impl(void) : openFlag(false), mu() {}
 
     bool openFlag;
     std::string pluginId;
@@ -287,12 +287,12 @@ public:
     std::ofstream file;
 };
 
-PluginDataStore::PluginDataStore() : impl_(new Impl()) {}
+PluginDataStore::PluginDataStore(void) : impl_(new Impl()) {}
 
-PluginDataStore::~PluginDataStore() {
-    close();
+PluginDataStore::~PluginDataStore(void) {
+    (void)close();
     delete impl_;
-    impl_ = 0;
+    impl_ = nullptr;
 }
 
 bool PluginDataStore::open(const std::string &pluginId, const std::string &directory) {
@@ -309,15 +309,15 @@ bool PluginDataStore::open(const std::string &pluginId, const std::string &direc
     impl_->directory = directory.empty() ? std::string("records/plugins") : directory;
     impl_->path = makePluginPath(impl_->directory, pluginId);  // 时间戳文件名，和引擎 .srec 不重名
     mkdirParent(impl_->path);
-    impl_->file.open(impl_->path.c_str(), std::ios::binary | std::ios::trunc);
-    if (!impl_->file) {
+    impl_->file.open(impl_->path.c_str(), (std::ios::binary) | (std::ios::trunc));
+    if (!(impl_->file)) {
         impl_->lastError = "打不开插件记录文件";
         return false;
     }
     unsigned char header[kHeaderBytes];
-    std::memset(header, 0, sizeof(header));
-    std::memcpy(header, kFileMagic, 8);                      // SIMPLG01，引擎查询看到这个魔数会拒绝
-    header[8] = static_cast<unsigned char>(kVersion & 0xffu);
+    (void)std::memset(header, 0, sizeof(header));
+    (void)std::memcpy(header, kFileMagic, 8);                      // SIMPLG01，引擎查询看到这个魔数会拒绝
+    header[8] = static_cast<unsigned char>((kVersion) & (0xFFU));
     impl_->file.write(reinterpret_cast<char *>(header), kHeaderBytes);
     impl_->rows.clear();
     impl_->lastError.clear();
@@ -329,7 +329,7 @@ bool PluginDataStore::open(const std::string &pluginId, const std::string &direc
 bool PluginDataStore::append(const std::string &typeName, double simTimeSec,
                              const std::vector<unsigned char> &payload) {
     std::lock_guard<std::mutex> lock(impl_->mu);
-    if (!impl_->openFlag) {
+    if (!(impl_->openFlag)) {
         impl_->lastError = "插件记录还没有打开";
         return false;
     }
@@ -348,13 +348,13 @@ bool PluginDataStore::append(const std::string &typeName, double simTimeSec,
     writeU32(&impl_->file, static_cast<uint32_t>(obj.typeName.size()));
     impl_->file.write(obj.typeName.data(), static_cast<std::streamsize>(obj.typeName.size()));
     writeU32(&impl_->file, static_cast<uint32_t>(obj.payload.size()));
-    if (!obj.payload.empty()) {
+    if (!(obj.payload.empty())) {
         impl_->file.write(reinterpret_cast<const char *>(obj.payload.data()),
                           static_cast<std::streamsize>(obj.payload.size()));
     }
-    writeU32(&impl_->file, io::crc32(obj.payload.empty() ? 0 : obj.payload.data(), obj.payload.size()));
+    writeU32(&impl_->file, io::crc32(obj.payload.empty() ? nullptr : obj.payload.data(), obj.payload.size()));
     impl_->file.flush();                                    // 进程意外退出时，已追加的条还在文件里
-    if (!impl_->file) {
+    if (!(impl_->file)) {
         impl_->lastError = "写插件记录失败";
         return false;
     }
@@ -363,9 +363,9 @@ bool PluginDataStore::append(const std::string &typeName, double simTimeSec,
     return true;
 }
 
-bool PluginDataStore::close() {
+bool PluginDataStore::close(void) {
     std::lock_guard<std::mutex> lock(impl_->mu);
-    if (!impl_->openFlag) {
+    if (!(impl_->openFlag)) {
         return true;                                        // 重复 close 不算失败
     }
     std::vector<unsigned char> index;
@@ -375,16 +375,16 @@ bool PluginDataStore::close() {
     const std::streampos indexPos = impl_->file.tellp();
     impl_->file.write(reinterpret_cast<char *>(index.data()), static_cast<std::streamsize>(index.size()));
     unsigned char footer[kFooterBytes];
-    std::memset(footer, 0, sizeof(footer));
-    std::memcpy(footer, kFooterMagic, 8);
+    (void)std::memset(footer, 0, sizeof(footer));
+    (void)std::memcpy(footer, kFooterMagic, 8);
     const uint64_t pos = static_cast<uint64_t>(indexPos);
     const uint32_t bytes = static_cast<uint32_t>(index.size());
     const uint32_t crc = io::crc32(index.data(), index.size());
     const uint32_t count = static_cast<uint32_t>(impl_->rows.size());
-    std::memcpy(footer + 8, &pos, 8);
-    std::memcpy(footer + 16, &bytes, 4);
-    std::memcpy(footer + 20, &count, 4);
-    std::memcpy(footer + 24, &crc, 4);
+    (void)std::memcpy(footer + 8, &pos, 8);
+    (void)std::memcpy(footer + 16, &bytes, 4);
+    (void)std::memcpy(footer + 20, &count, 4);
+    (void)std::memcpy(footer + 24, &crc, 4);
     impl_->file.write(reinterpret_cast<char *>(footer), kFooterBytes);
     impl_->file.flush();
     impl_->file.close();
@@ -393,21 +393,21 @@ bool PluginDataStore::close() {
     return true;
 }
 
-bool PluginDataStore::isOpen() const { return impl_->openFlag; }
+bool PluginDataStore::isOpen(void) const { return impl_->openFlag; }
 
-std::string PluginDataStore::path() const {
+std::string PluginDataStore::path(void) const {
     std::lock_guard<std::mutex> lock(impl_->mu);
     return impl_->path;
 }
 
-std::string PluginDataStore::lastError() const {
+std::string PluginDataStore::lastError(void) const {
     std::lock_guard<std::mutex> lock(impl_->mu);
     return impl_->lastError;
 }
 
 bool PluginDataStore::query(const std::string &typeName, double tBeginSec, double tEndSec,
                             std::vector<PluginObject> *out) const {
-    if (!out) {
+    if (!(out)) {
         return false;
     }
     out->clear();
@@ -430,7 +430,7 @@ bool PluginDataStore::query(const std::string &typeName, double tBeginSec, doubl
 /** 类型名和正文各带一个长度前缀。字段顺序就是反序列化顺序，不要调换。 */
 bool serializePluginPayload(const std::string &typeName, const std::string &text,
                             std::vector<unsigned char> *out) {
-    if (!out) {
+    if (!(out)) {
         return false;
     }
     out->clear();
@@ -441,16 +441,16 @@ bool serializePluginPayload(const std::string &typeName, const std::string &text
 
 bool deserializePluginPayload(const std::vector<unsigned char> &payload, std::string *typeName,
                               std::string *text) {
-    if (!typeName || !text) {
+    if ((!(typeName)) || (!(text))) {
         return false;
     }
     io::Cursor cur(payload.data(), payload.size());
-    return cur.str(typeName) && cur.str(text);
+    return (cur.str(typeName)) && (cur.str(text));
 }
 
 bool queryPluginFile(const std::string &path, const std::string &typeName, double tBeginSec, double tEndSec,
                      std::vector<PluginObject> *out, std::string *error) {
-    if (!out) {
+    if (!(out)) {
         if (error) {
             *error = "没有输出容器";
         }
@@ -458,7 +458,7 @@ bool queryPluginFile(const std::string &path, const std::string &typeName, doubl
     }
     out->clear();
     std::ifstream in(path.c_str(), std::ios::binary);
-    if (!in) {
+    if (!(in)) {
         if (error) {
             *error = "打不开插件记录";
         }
@@ -493,8 +493,8 @@ bool queryPluginFile(const std::string &path, const std::string &typeName, doubl
     const uint64_t indexOffset = readU64(footer + 8);
     const uint32_t indexBytes = readU32(footer + 16);
     const uint32_t storedCrc = readU32(footer + 24);
-    if (indexOffset + indexBytes > file.size() || io::crc32(file.data() + static_cast<std::size_t>(indexOffset),
-                                                            indexBytes) != storedCrc) {
+    if ((indexOffset + indexBytes > file.size()) || (io::crc32(file.data() + static_cast<std::size_t>(indexOffset),
+                                                            indexBytes) != storedCrc)) {
         if (error) {
             *error = "插件记录索引校验失败";
         }
@@ -504,7 +504,7 @@ bool queryPluginFile(const std::string &path, const std::string &typeName, doubl
     while (cursor + 4 <= indexOffset) {
         PluginObject obj;
         uint64_t next = 0;
-        if (!readOne(file, cursor, &obj, &next) || next <= cursor || next > indexOffset) {
+        if ((!(readOne(file, cursor, &obj, &next))) || (next <= cursor) || (next > indexOffset)) {
             if (error) {
                 *error = "插件记录有一条校验失败";
             }

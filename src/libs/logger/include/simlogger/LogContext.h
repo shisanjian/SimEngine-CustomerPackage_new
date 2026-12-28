@@ -30,13 +30,24 @@ namespace simlogger {
  */
 class SIMLOGGER_API LogScope {
 public:
-    // module：本作用域的模块全路径；category：本作用域缺省类别（默认 Model）
+    /**
+     * @brief module：本作用域的模块全路径；category：本作用域缺省类别（默认 Model）
+     */
     explicit LogScope(const std::string &module,
                       LogCategory category = LogCategory::Model);
-    ~LogScope();  // 析构时把线程状态恢复成构造前的快照
+    /**
+     * @brief 析构时把线程状态恢复成构造前的快照
+     */
+    ~LogScope(void);
 
-    LogScope(const LogScope &) = delete;             // 禁止拷贝：RAII 只能有一个所有者
-    LogScope &operator=(const LogScope &) = delete;  // 禁止赋值，理由同上
+    /**
+     * @brief 禁止拷贝：RAII 只能有一个所有者
+     */
+    LogScope(const LogScope &) = delete;
+    /**
+     * @brief 禁止赋值，理由同上
+     */
+    LogScope &operator=(const LogScope &) = delete;
 
 private:
     std::string prevModule_;      // 进入作用域前的模块名，析构时写回
@@ -50,8 +61,14 @@ private:
  */
 class SIMLOGGER_API LogContext {
 public:
-    LogContext();   // 分配 Impl（原子仿真时间 + 模块名互斥锁）
-    ~LogContext();  // 释放 Impl
+    /**
+     * @brief 分配 Impl（原子仿真时间 + 模块名互斥锁）
+     */
+    LogContext(void);
+    /**
+     * @brief 释放 Impl
+     */
+    ~LogContext(void);
 
     /**
      * @brief 由仿真引擎在事件执行前后更新。
@@ -64,15 +81,36 @@ public:
 
     /** @brief 绑定当前线程的模块名（插件/模型手动指定时使用）。 */
     void setThreadModule(const std::string &module);
-    std::string threadModule() const;  // 未设置时返回空串
-    void clearThreadModule();          // 清除“已设置”标记，后续 capture 回退到 lastModule
+    /**
+     * @brief 未设置时返回空串
+     */
+    std::string threadModule(void) const;
+    /**
+     * @brief 清除“已设置”标记，后续 capture 回退到 lastModule
+     */
+    void clearThreadModule(void);
 
-    void setThreadCategory(LogCategory category);  // 绑定当前线程缺省类别
-    LogCategory threadCategory() const;            // 读取当前线程缺省类别
+    /**
+     * @brief 绑定当前线程缺省类别
+     */
+    void setThreadCategory(LogCategory category);
+    /**
+     * @brief 读取当前线程缺省类别
+     */
+    LogCategory threadCategory(void) const;
 
-    double simTime() const;            // 最近一次 updateSimulation 的仿真秒
-    uint64_t eventId() const;          // 最近一次事件号
-    std::string lastModule() const;    // 引擎写入的最近模块名（非线程绑定）
+    /**
+     * @brief 最近一次 updateSimulation 的仿真秒
+     */
+    double simTime(void) const;
+    /**
+     * @brief 最近一次事件号
+     */
+    uint64_t eventId(void) const;
+    /**
+     * @brief 引擎写入的最近模块名（非线程绑定）
+     */
+    std::string lastModule(void) const;
 
     /**
      * @brief 根据当前上下文生成完整 LogRecord。
@@ -83,8 +121,14 @@ public:
                       const std::string &moduleOverride = std::string()) const;
 
 private:
-    LogContext(const LogContext &);             // C++14：不声明 =delete 而只声明不定义，禁止拷贝
-    LogContext &operator=(const LogContext &);  // 禁止赋值：全局只应有一份上下文
+    /**
+     * @brief 禁止拷贝
+     */
+    LogContext(const LogContext &);
+    /**
+     * @brief 禁止赋值：全局只应有一份上下文
+     */
+    LogContext &operator=(const LogContext &);
 
     class Impl;   // 实现细节藏在 cpp，头文件不暴露 atomic/mutex，减少包含污染
     Impl *impl_;  // 堆上实现体；不用 unique_ptr 是为了 Imp 在 dll 边界上更简单

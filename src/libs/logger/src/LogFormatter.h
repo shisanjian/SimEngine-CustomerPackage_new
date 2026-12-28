@@ -12,8 +12,17 @@
 
 namespace simlogger {
 
-std::string formatLogRecord(const LogRecord &record);  // 固定 key=value 行，便于 grep / 后续入库
-std::string checksumFnv1a(const std::string &text);    // 64 位 FNV-1a，写入索引 checksum 字段
-std::string currentThreadId();                         // Windows 用 GetCurrentThreadId，其它平台用 std::thread::id
+/**
+ * @brief 固定 key=value 行，便于 grep / 后续入库
+ */
+std::string formatLogRecord(const LogRecord &record);
+/**
+ * @brief 64 位 FNV-1a，写入索引 checksum 字段
+ */
+std::string checksumFnv1a(const std::string &text);
+/**
+ * @brief Windows 用 GetCurrentThreadId，其它平台用 std::thread::id
+ */
+std::string currentThreadId(void);
 
 }  // namespace simlogger

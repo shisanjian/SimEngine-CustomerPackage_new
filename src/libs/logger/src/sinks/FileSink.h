@@ -15,6 +15,7 @@
 #include "simlogger/sinks/ILogSink.h"  // 继承 write/flush/name
 
 #include <memory>  // shared_ptr<spdlog::logger>
+#include <mutex>   // 串行化 write/flush 和 spdlog 单线程 sink
 #include <string>  // 日期目录路径
 
 namespace spdlog {
@@ -25,23 +26,73 @@ namespace simlogger {
 
 class FileSink : public ILogSink {
 public:
-    explicit FileSink(const LoggerConfig &config);  // 创建根目录并打开当天三个 logger
-    ~FileSink();                                    // flush 后让 shared_ptr 释放 spdlog logger
+    /**
+     * @brief 创建根目录并打开当天三个 logger
+     */
+    explicit FileSink(const LoggerConfig &config);
+    /**
+     * @brief flush 后让 shared_ptr 释放 spdlog logger
+     */
+    virtual ~FileSink(void);
 
-    void write(const LogRecord &record, const std::string &formatted) override;  // 按等级/类别分流写入
-    void flush() override;                                                       // 三个文件都刷盘
-    const char *name() const override { return "file"; }                         // 后端标识
+    /**
+     * @brief 按等级/类别分流写入
+     */
+    virtual void write(const LogRecord &record, const std::string &formatted) override;
+    /**
+     * @brief 三个文件都刷盘
+     */
+    virtual void flush(void) override;
+    /**
+     * @brief 后端标识
+     */
+    virtual const char *name(void) const override { return "file"; }
 
-    std::string lastFilePath() const { return lastFilePath_; }    // 供 DatabaseSink 记录 file_path
-    uint64_t lastFileOffset() const { return lastFileOffset_; }   // 本行写入前的文件大小
+    /**
+     * @brief dispatch 在 write() 返回之后才取值，中间可能插入另一次 write，所以也要过锁。
+     */
+    std::string lastFilePath(void) const {
+        std::lock_guard<std::mutex> lock(mu_);
+        return lastFilePath_;
+    }
+    /**
+     * @brief 本行写入前的文件大小
+     */
+    uint64_t lastFileOffset(void) const {
+        std::lock_guard<std::mutex> lock(mu_);
+        return lastFileOffset_;
+    }
 
 private:
-    FileSink(const FileSink &);             // 禁止拷贝：三个 spdlog logger 不能共享所有权语义混乱
-    FileSink &operator=(const FileSink &);  // 禁止赋值
+    /**
+     * @brief 禁止拷贝：三个 spdlog logger 不能共享所有权语义混乱
+     */
+    FileSink(const FileSink &);
+    /**
+     * @brief 禁止赋值
+     */
+    FileSink &operator=(const FileSink &);
 
-    void ensureDate(uint64_t timestampMs);                 // 跨天则归档旧目录并重开 logger
-    void openLoggersForDate(const std::string &dateDir);   // 为 YYYY-MM-DD 创建三个 rotating logger
-    void archiveOldDirectories(const std::string &today);  // 把超期日期目录 rename 到 archive/
+    /**
+     * @brief 已持 mu_
+     */
+    void writeLocked(const LogRecord &record, const std::string &formatted);
+    /**
+     * @brief 已持 mu_
+     */
+    void flushLocked(void);
+    /**
+     * @brief 跨天则归档旧目录并重开 logger；调用方已持 mu_
+     */
+    void ensureDate(uint64_t timestampMs);
+    /**
+     * @brief 为 YYYY-MM-DD 创建三个 rotating logger；调用方已持 mu_
+     */
+    void openLoggersForDate(const std::string &dateDir);
+    /**
+     * @brief 把超期日期目录 rename 到 archive/
+     */
+    void archiveOldDirectories(const std::string &today);
 
     LoggerConfig config_;                              // 根目录、滚动大小、保留天数
     std::string currentDate_;                          // 当前已打开的日期，避免每条日志都重开文件
@@ -51,6 +102,7 @@ private:
     std::shared_ptr<spdlog::logger> securityLogger_;   // SECURITY security.log
     std::string lastFilePath_;                         // 最近一次写入的 runtime.log 路径
     uint64_t lastFileOffset_;                          // 最近一次写入前的偏移
+    mutable std::mutex mu_;                            // 保护本类全部可变成员和三个 spdlog logger
 };
 
 }  // namespace simlogger

@@ -2,7 +2,7 @@
 
 /**
  * @file ThreadPool.h
- * @brief 进程内通用「固定大小」线程池（C++14）
+ * @brief 进程内通用「固定大小」线程池
  *
  * ============================================================================
  * 一句话理解
@@ -40,15 +40,18 @@
  */
 
 #include "simfw/Export.h"
+#include "simfw/PluginScope.h"
 
 #include <condition_variable>
 #include <cstddef>
 #include <functional>
 #include <future>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <queue>
 #include <stdexcept>
+#include <string>
 #include <thread>
 #include <type_traits>
 #include <utility>
@@ -87,16 +90,34 @@ public:
      * 会抛 std::future_error（broken_promise）。已经在跑的任务会跑完。
      * 析构后不可再 submit。
      */
-    ~ThreadPool();
+    ~ThreadPool(void);
 
     ThreadPool(const ThreadPool &) = delete;
     ThreadPool &operator=(const ThreadPool &) = delete;
 
     /** @brief 当前工人线程数量。 */
-    std::size_t threadCount() const;
+    std::size_t threadCount(void) const;
+
+    /**
+     * @brief 丢掉还没开始、且属于 pluginId 的任务。
+     * 已经在跑的不动。空 id 什么都不丢，避免误伤宿主任务。
+     */
+    std::size_t dropQueuedFor(const std::string &pluginId);
+
+    /**
+     * @brief 等到属于 pluginId 的任务都跑完。
+     * timeoutMs < 0 一直等。超时返回 false。空 id 直接返回 true。
+     */
+    bool waitOwnerIdle(const std::string &pluginId, int timeoutMs);
+
+    /** @brief 还排在队列里、没开始执行的任务数。 */
+    std::size_t queuedTasks(void) const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return tasks_.size();
+    }
 
     /** @brief 是否已进入停止流程（通常只在析构时为 true）。 */
-    bool stopped() const;
+    bool stopped(void) const;
 
     /**
      * @brief 把「可调用对象 + 参数」打包成任务，丢进队列，立刻返回 future。
@@ -118,7 +139,7 @@ public:
      * 常见写法（四种，效果等价，任选一种）：
      *
      *   // ① 无参 lambda：参数写进闭包捕获列表
-     *   pool.submit([a, b]() { return a + b; });
+     *   pool.submit([a, b](void) { return a + b; });
      *
      *   // ② 带形参 lambda + submit 后面跟实参
      *   pool.submit([](int a, int b) { return a + b; }, 1, 2);
@@ -131,9 +152,9 @@ public:
      */
     template <typename F, typename... Args>
     auto submit(F &&f, Args &&... args)
-        -> std::future<typename std::result_of<F(Args...)>::type> {
+        -> std::future<std::invoke_result_t<F, Args...>> {
         // R = 任务函数的返回类型（例如 ScanResult、int、void…）
-        using R = typename std::result_of<F(Args...)>::type;
+        using R = std::invoke_result_t<F, Args...>;
 
         // packaged_task<R()>：执行后把 R 类型结果写入内部共享状态，
         // 与之关联的 future 才能 get 到值。
@@ -149,7 +170,10 @@ public:
                 throw std::runtime_error("ThreadPool: submit on stopped pool");
             }
             // 队列里存的是「无参 void()」：工人只负责调用，不关心返回值类型
-            tasks_.emplace([task]() { (*task)(); });
+            PoolTask item;
+            item.owner = activePlugin();
+            item.fn = [task](void) { (*task)(); };
+            tasks_.push(std::move(item));
         }
         cv_.notify_one();  // 只叫醒一个工人即可（一个任务只需一人领）
         return fut;        // 注意：这里不阻塞；阻塞发生在调用方 fut.get()
@@ -157,12 +181,19 @@ public:
 
 private:
     /** @brief 每个工人线程的主循环：等任务 → 取任务 → 执行 → 再等。 */
-    void workerLoop();
+    void workerLoop(void);
+
+    struct PoolTask {
+        std::string owner;
+        std::function<void()> fn;
+    };
 
     std::vector<std::thread> workers_;        ///< 固定数量的工人线程
-    std::queue<std::function<void()>> tasks_; ///< 待办任务队列（FIFO）
-    mutable std::mutex mutex_;                ///< 保护 tasks_ 与 stop_
+    std::queue<PoolTask> tasks_;              ///< 待办任务队列（FIFO）
+    std::map<std::string, int> running_;      ///< 正在执行的、按插件 id 计数
+    mutable std::mutex mutex_;                ///< 保护 tasks_、running_ 与 stop_
     std::condition_variable cv_;              ///< 「有新任务 / 要停止」时唤醒工人
+    std::condition_variable idleCv_;          ///< 某个插件的在跑任务归零时叫醒等待方
     bool stop_;                               ///< true 后不再收新任务，工人排空后退出
 };
 
@@ -176,6 +207,6 @@ private:
  *
  * Radar / 插件应优先用这个，避免到处 new 自己的池。
  */
-SIMFW_API ThreadPool &defaultThreadPool();
+SIMFW_API ThreadPool &defaultThreadPool(void);
 
 }  // namespace simfw

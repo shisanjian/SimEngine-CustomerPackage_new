@@ -6,6 +6,7 @@
  */
 
 #include "simapi/ISimulationControl.h"
+#include "simapi/ModuleEvents.h"
 
 #include <map>
 #include <string>
@@ -29,9 +30,10 @@ void collectSubmodules(omnetpp::cModule *parent, bool recursive, std::vector<Mod
 bool createNedModule(omnetpp::cSimulation *sim, const std::string &parentPath,
                      const std::string &nedType, const std::string &instanceName,
                      const std::map<std::string, std::string> &params, std::string *outPath,
-                     std::string *err);
+                     std::string *err, simapi::ModuleOpError *errKind);
 
-bool deleteNedModule(omnetpp::cSimulation *sim, const std::string &modulePath, std::string *err);
+bool deleteNedModule(omnetpp::cSimulation *sim, const std::string &modulePath, std::string *err,
+                     simapi::ModuleOpError *errKind);
 
 }  // namespace adapter
 }  // namespace simengine

@@ -41,7 +41,7 @@ target_link_libraries(logger
 
 # MinGW 下补上必要的系统库链接（与其它 libs 一致）
 simengine_mingw_link(logger)
-# 工程统一的警告/优化/C++14 标志
+# 工程统一的字符集和调试标志。语言标准由根目录 CMAKE_CXX_STANDARD 决定。
 simengine_apply_flags(logger)
 # Debug 下生成 pdb，方便 VS 调试
 simengine_debug_pdb(logger)

@@ -65,25 +65,25 @@ inline const char *toString(LogLevel level) {
 
 /** @brief 配置字符串转等级。大小写都认；无法识别时回退 Info，避免误关日志。 */
 inline LogLevel logLevelFromString(const std::string &text) {
-    if (text == "TRACE" || text == "trace") {           // 跟踪
+    if ((text == "TRACE") || (text == "trace")) {           // 跟踪
         return LogLevel::Trace;
     }
-    if (text == "DEBUG" || text == "debug") {           // 调试
+    if ((text == "DEBUG") || (text == "debug")) {           // 调试
         return LogLevel::Debug;
     }
-    if (text == "INFO" || text == "info") {             // 信息
+    if ((text == "INFO") || (text == "info")) {             // 信息
         return LogLevel::Info;
     }
-    if (text == "WARN" || text == "warn" || text == "WARNING" || text == "warning") {  // 警告，兼容 WARNING
+    if ((text == "WARN") || (text == "warn") || (text == "WARNING") || (text == "warning")) {  // 警告，兼容 WARNING
         return LogLevel::Warn;
     }
-    if (text == "ERROR" || text == "error") {           // 错误
+    if ((text == "ERROR") || (text == "error")) {           // 错误
         return LogLevel::Error;
     }
-    if (text == "FATAL" || text == "fatal") {           // 致命
+    if ((text == "FATAL") || (text == "fatal")) {           // 致命
         return LogLevel::Fatal;
     }
-    if (text == "OFF" || text == "off") {               // 关闭
+    if ((text == "OFF") || (text == "off")) {               // 关闭
         return LogLevel::Off;
     }
     return LogLevel::Info;  // 无法识别时用 Info，宁可多打也不静默
@@ -113,25 +113,25 @@ inline const char *toString(LogCategory category) {
 
 /** @brief 配置字符串转类别。大小写都认；无法识别时回退 System。 */
 inline LogCategory logCategoryFromString(const std::string &text) {
-    if (text == "SYSTEM" || text == "system") {
+    if ((text == "SYSTEM") || (text == "system")) {
         return LogCategory::System;
     }
-    if (text == "EVENT" || text == "event") {
+    if ((text == "EVENT") || (text == "event")) {
         return LogCategory::Event;
     }
-    if (text == "TIME" || text == "time") {
+    if ((text == "TIME") || (text == "time")) {
         return LogCategory::Time;
     }
-    if (text == "PLUGIN" || text == "plugin") {
+    if ((text == "PLUGIN") || (text == "plugin")) {
         return LogCategory::Plugin;
     }
-    if (text == "MODEL" || text == "model") {
+    if ((text == "MODEL") || (text == "model")) {
         return LogCategory::Model;
     }
-    if (text == "SECURITY" || text == "security") {
+    if ((text == "SECURITY") || (text == "security")) {
         return LogCategory::Security;
     }
-    if (text == "DATABASE" || text == "database") {
+    if ((text == "DATABASE") || (text == "database")) {
         return LogCategory::Database;
     }
     return LogCategory::System;  // 无法识别时归到系统类别
@@ -142,7 +142,7 @@ inline LogCategory logCategoryFromString(const std::string &text) {
  */
 inline int categoryIndex(LogCategory category) {
     const int index = static_cast<int>(category);                 // 枚举底层就是连续整数
-    if (index < 0 || index >= kLogCategoryCount) {                // 非法转型或未来新增未同步
+    if ((index < 0) || (index >= kLogCategoryCount)) {                // 非法转型或未来新增未同步
         return 0;                                                 // 安全回退到 SYSTEM 槽位
     }
     return index;                                                 // 合法下标，可直接索引数组

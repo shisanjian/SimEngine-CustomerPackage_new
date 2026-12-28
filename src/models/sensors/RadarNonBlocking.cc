@@ -9,9 +9,15 @@ using namespace omnetpp;  // 引入 OMNeT++ 命名空间，便于直接使用 cM
 
 namespace models {  // 进入 models 命名空间，与头文件中的 RadarNonBlocking 对应
 
-Define_Module(RadarNonBlocking);  // 向 OMNeT++ 内核注册本模块，使 NED 中的 RadarNonBlocking 可以实例化
+/**
+ * @brief 向 OMNeT++ 内核注册本模块，使 NED 中的 RadarNonBlocking 可以实例化
+ */
+Define_Module(RadarNonBlocking);
 
-void RadarNonBlocking::initialize() {  // 仿真开始时调用一次：读参数并挂上首次扫描事件
+/**
+ * @brief 仿真开始时调用一次：读参数并挂上首次扫描事件
+ */
+void RadarNonBlocking::initialize(void) {
     radarId_ = par("radarId").stdstringValue();  // 读取雷达 ID 字符串
     latitude_ = par("latitude");                 // 读取雷达纬度
     longitude_ = par("longitude");               // 读取雷达经度
@@ -29,7 +35,10 @@ void RadarNonBlocking::initialize() {  // 仿真开始时调用一次：读参�
     scheduleAt(simTime() + scanInterval_, scanEvent_);   // 在当前时刻加上一个扫描周期后首次扫描（与阻塞版首次调度方式一致）
 }  // 初始化结束；pollEvent_ 此时尚未调度，等有未完成 future 时再挂
 
-void RadarNonBlocking::handleMessage(cMessage *msg) {  // 根据消息类型分流：扫描、轮询、或丢弃未知消息
+/**
+ * @brief 根据消息类型分流：扫描、轮询、或丢弃未知消息
+ */
+void RadarNonBlocking::handleMessage(cMessage *msg) {
     if (msg == scanEvent_) {  // 扫描闹钟到时：应发起新一轮探测任务提交
         startScan();  // 收集快照、submit 到线程池，并立刻尝试 poll 一次
         if (pendingFutures_.empty()) {  // 若没有挂起的 future（无父网、无飞机、或 poll 已在本拍全部取完）
@@ -45,13 +54,20 @@ void RadarNonBlocking::handleMessage(cMessage *msg) {  // 根据消息类型分�
         }  // 若返回 false，pollPendingScans 内部已再次预约 pollEvent_，此处无需调度扫描
         return;  // 轮询消息处理完毕
     }  // 既不是扫描也不是轮询
-    delete msg;  // 删除未知消息，防止泄漏
+    {
+        cMessage *doomedMsg = msg;
+        delete doomedMsg;  // 删除未知消息，防止泄漏
+        doomedMsg = nullptr;
+    }
 }  // handleMessage 结束
 
-void RadarNonBlocking::startScan() {  // 发起一次扫描：只负责采样和提交，不在此阻塞等待结果
+/**
+ * @brief 发起一次扫描：只负责采样和提交，不在此阻塞等待结果
+ */
+void RadarNonBlocking::startScan(void) {
     ++scanCount_;               // 扫描序号加一
     lastScanTime_ = simTime();  // 记录本拍扫描开始的仿真时刻，供后续计算下一拍扫描时间
-    if (!getParentModule()) {   // 没有父网络则无法遍历飞机模块
+    if (!(getParentModule())) {   // 没有父网络则无法遍历飞机模块
         EV << "[雷达-非阻塞] " << radarId_ << " 找不到父网络\n";  // 写事件日志
         pendingFutures_.clear();  // 清空可能残留的 future，使 handleMessage 走“无挂起任务则立刻预约下次扫描”分支
         return;  // 中止本拍提交
@@ -81,7 +97,7 @@ void RadarNonBlocking::startScan() {  // 发起一次扫描：只负责采样和
     for (std::size_t i = 0; i < targets.size(); ++i) {  // 为每架飞机提交一个探测任务
         RadarTargetSnapshot snap = targets[i];  // 复制快照，按值进入 lambda
         pendingFutures_.push_back(pool.submit(  // 提交任务并把 future 存入待轮询列表（不在此 get）
-            [radarLat, radarLon, rangeKm, snap]() -> RadarScanResult {  // 工作线程只使用捕获的值，不碰仿真对象
+            [radarLat, radarLon, rangeKm, snap](void) -> RadarScanResult {  // 工作线程只使用捕获的值，不碰仿真对象
                 return detectOneTarget(radarLat, radarLon, rangeKm, snap);  // 计算距离并判定是否在半径内
             }));  // submit 立即返回，仿真线程继续
     }  // 全部任务已入队
@@ -89,10 +105,13 @@ void RadarNonBlocking::startScan() {  // 发起一次扫描：只负责采样和
     pollPendingScans();  // 立刻非阻塞检查一次：若线程池极快已算完则可当场打印；否则内部会调度 pollEvent_
 }  // startScan 结束；仿真线程此时已回到事件循环，计算可在后台继续
 
-bool RadarNonBlocking::pollPendingScans() {  // 非阻塞轮询：未齐则预约再看，齐了则取结果并返回 true
+/**
+ * @brief 非阻塞轮询：未齐则预约再看，齐了则取结果并返回 true
+ */
+bool RadarNonBlocking::pollPendingScans(void) {
     bool allReady = true;  // 先假设全部就绪，循环中发现未完成则改为 false
     for (std::size_t i = 0; i < pendingFutures_.size(); ++i) {  // 逐个检查挂起的 future
-        if (!pendingFutures_[i].valid()) {  // 无效 future（已 get 过或未关联任务）跳过，不参与就绪判断
+        if (!(pendingFutures_[i].valid())) {  // 无效 future（已 get 过或未关联任务）跳过，不参与就绪判断
             continue;  // 检查下一个
         }  // future 有效
         if (pendingFutures_[i].wait_for(std::chrono::seconds(0)) !=  // 零超时等待：立即返回，不阻塞仿真线程
@@ -102,8 +121,8 @@ bool RadarNonBlocking::pollPendingScans() {  // 非阻塞轮询：未齐则预�
         }  // 该 future 已就绪，继续检查下一个
     }  // 就绪检查循环结束
 
-    if (!allReady) {  // 仍有任务未完成
-        if (pollEvent_ && !pollEvent_->isScheduled()) {  // poll 消息存在且当前不在 FES 中（避免重复 schedule 同一消息导致断言失败）
+    if (!(allReady)) {  // 仍有任务未完成
+        if ((pollEvent_) && (!(pollEvent_->isScheduled()))) {  // poll 消息存在且当前不在 FES 中（避免重复 schedule 同一消息导致断言失败）
             scheduleAt(simTime() + pollInterval_, pollEvent_);  // 在 pollInterval_ 之后再来一轮非阻塞检查
         }  // 若已调度则保持原预约，不重复插入
         return false;  // 告诉调用方：还不能安排下一拍扫描
@@ -111,12 +130,12 @@ bool RadarNonBlocking::pollPendingScans() {  // 非阻塞轮询：未齐则预�
 
     int foundInRange = 0;  // 本周期半径内命中数
     for (std::size_t i = 0; i < pendingFutures_.size(); ++i) {  // 按顺序取出每个已就绪结果
-        if (!pendingFutures_[i].valid()) {  // 跳过无效 future，避免对空 future 调用 get 抛异常
+        if (!(pendingFutures_[i].valid())) {  // 跳过无效 future，避免对空 future 调用 get 抛异常
             continue;  // 处理下一个
         }  // 有效且（由前面循环保证）已就绪
         applyScanResult(pendingFutures_[i].get(), radarId_, &foundInRange, &detectCount_);  // get 此时应立即返回；打印并更新命中计数
     }  // 全部结果已消费
-    if (foundInRange == 0 && !pendingFutures_.empty()) {  // 提交过任务但半径内一个都没命中
+    if ((foundInRange == 0) && (!(pendingFutures_.empty()))) {  // 提交过任务但半径内一个都没命中
         SIM_INFO(simlogger::LogCategory::Model) << "  （本周期探测半径内无目标）时刻=" << simTime() << "\n";  // 打印空结果与时刻
     }  // 空列表时不打印该句（无飞机场景已在 startScan 提示过）
     SIM_INFO(simlogger::LogCategory::Model) << std::flush;     // 刷新控制台输出
@@ -124,7 +143,10 @@ bool RadarNonBlocking::pollPendingScans() {  // 非阻塞轮询：未齐则预�
     return true;                 // 调用方可按 lastScanTime_ + scanInterval_ 调度下一拍 scanEvent_
 }  // pollPendingScans 结束
 
-void RadarNonBlocking::finish() {  // 仿真结束：释放轮询消息并打印统计，避免消息残留
+/**
+ * @brief 仿真结束：释放轮询消息并打印统计，避免消息残留
+ */
+void RadarNonBlocking::finish(void) {
     if (pollEvent_) {  // 若轮询消息仍存在（可能还挂在 FES 上）
         cancelAndDelete(pollEvent_);  // 从事件队列取消并 delete，防止结束阶段仍投递到已销毁模块
         pollEvent_ = nullptr;         // 置空指针，避免悬空

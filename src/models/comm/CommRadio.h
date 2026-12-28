@@ -11,22 +11,21 @@ namespace models {
  * 超 rangeKm 丢弃。转发必须 dup，因为基类会 delete 原报文。
  */
 class CommRadio : public ComponentBase {
+public:
+    virtual ~CommRadio(void) {}
 protected:
     /**
      * @brief stage0 读 rangeKm；stage1 打印半径。
      * @param stage 初始化阶段
      */
-    void initializeComponent(int stage) override;
-
+    virtual void initializeComponent(int stage) override;
     /** @brief 直接交给基类（识别 CombatMessage）。 */
-    void handleMessage(omnetpp::cMessage *msg) override;
-
+    virtual void handleMessage(omnetpp::cMessage *msg) override;
     /**
      * @brief 按宿平台分流本地投递 / 远程转发。
      * @param msg 原报文，不要在此 delete
      */
-    void onCombatMessage(CombatMessage *msg) override;
-
+    virtual void onCombatMessage(CombatMessage *msg) override;
     /**
      * @brief sendDirect 到本平台 destComponent；名为空则按 kind 猜 fireControl/c2。
      * @param msg 会 dup 后再发

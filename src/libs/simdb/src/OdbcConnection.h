@@ -1,7 +1,13 @@
 #pragma once
 
-// 这个类是 ODBC API 与 simdb 公共接口之间的适配器。
-// 任何 SQL 句柄、驱动错误和参数绑定细节都尽量停留在本文件/实现文件内。
+/**
+ * @file OdbcConnection.h
+ * @brief 一条 DM8 ODBC 连接，只在 libsimdb 内部使用。
+ *
+ * SQL 句柄、驱动错误和参数绑定都留在这里。上层只拿 QueryResult 和 ExecResult。
+ * open 负责登录，query/execute 负责语句，begin/commit/rollback 负责事务。
+ * 连接串里有密码，不要写进日志。
+ */
 
 #include "DatabaseConfig.h"
 #include "simdb/Database.h"
@@ -27,9 +33,9 @@ namespace simdb {
 class OdbcConnection {
 public:
     // 初始对象不持有 SQLHDBC；真正连接由 open() 完成。
-    OdbcConnection();
+    OdbcConnection(void);
     // 析构时自动断开，保证异常返回路径也不会泄漏连接。
-    ~OdbcConnection();
+    ~OdbcConnection(void);
 
     OdbcConnection(const OdbcConnection &) = delete;
     OdbcConnection &operator=(const OdbcConnection &) = delete;
@@ -46,13 +52,13 @@ public:
      *****************************************************************************/
     bool open(SQLHENV environment, const DatabaseConfig &config, std::string *error);
     // 断开当前连接并释放 SQLHDBC；可重复调用。
-    void close();
+    void close(void);
     // 判断 SQLHDBC 是否有效。
-    bool isOpen() const { return handle_ != SQL_NULL_HDBC; }
+    bool isOpen(void) const { return handle_ != SQL_NULL_HDBC; }
     // 判断最近一次操作是否发生连接级错误。
-    bool isBroken() const { return broken_; }
-    bool hasTransaction() const { return transaction_; }
-    void markBroken() { broken_ = true; }
+    bool isBroken(void) const { return broken_; }
+    bool hasTransaction(void) const { return transaction_; }
+    void markBroken(void) { broken_ = true; }
 
     // 参数全部采用绑定参数，禁止业务代码把用户输入直接拼到 SQL 中。
     // 执行查询并把结果复制到 QueryResult，语句句柄不会泄漏到上层。
@@ -69,17 +75,17 @@ public:
     /** ***************************************************************************
      * @brief 关闭自动提交，当前物理连接进入事务。
      *****************************************************************************/
-    ExecResult begin();
+    ExecResult begin(void);
     // 提交事务并恢复自动提交。
     /** ***************************************************************************
      * @brief 提交并恢复自动提交；任一步失败标坏连接。
      *****************************************************************************/
-    ExecResult commit();
+    ExecResult commit(void);
     // 回滚事务并恢复自动提交。
     /** ***************************************************************************
      * @brief 回滚并恢复自动提交；失败不得复用连接。
      *****************************************************************************/
-    ExecResult rollback();
+    ExecResult rollback(void);
 
 private:
     // prepareAndBind 同时负责申请语句句柄和绑定参数。

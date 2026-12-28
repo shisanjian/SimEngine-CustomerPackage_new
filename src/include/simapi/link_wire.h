@@ -54,7 +54,7 @@ namespace wire {
 // 常量
 // ---------------------------------------------------------------------------
 
-constexpr uint32_t kMagic = 0x424D4953u;      ///< 'S','I','M','B'
+constexpr uint32_t kMagic = 0x424D4953U;      ///< 'S','I','M','B'
 constexpr uint16_t kVersion = 1;
 constexpr size_t kHeaderSize = 16;
 constexpr uint16_t kEndianFlagLe = 0x0001;
@@ -124,15 +124,15 @@ inline const char *roleName(uint32_t r) {
 // ---------------------------------------------------------------------------
 
 inline void putU32(std::string &out, uint32_t v) {
-    out.push_back(static_cast<char>(v & 0xFFu));
-    out.push_back(static_cast<char>((v >> 8) & 0xFFu));
-    out.push_back(static_cast<char>((v >> 16) & 0xFFu));
-    out.push_back(static_cast<char>((v >> 24) & 0xFFu));
+    out.push_back(static_cast<char>((v) & (0xFFU)));
+    out.push_back(static_cast<char>(((v) >> (8)) & (0xFFU)));
+    out.push_back(static_cast<char>(((v) >> (16)) & (0xFFU)));
+    out.push_back(static_cast<char>(((v) >> (24)) & (0xFFU)));
 }
 
 inline void putU64(std::string &out, uint64_t v) {
     for (int i = 0; i < 8; ++i) {
-        out.push_back(static_cast<char>((v >> (8 * i)) & 0xFFu));
+        out.push_back(static_cast<char>(((v) >> (8 * i)) & (0xFFU)));
     }
 }
 
@@ -154,36 +154,36 @@ public:
     Reader(const char *data, size_t size) : data_(data), size_(size) {}
 
     /** @brief body 剩余字节数。 */
-    size_t remain() const { return size_ - pos_; }
+    size_t remain(void) const { return size_ - pos_; }
     /** @brief 是否全程未越界。 */
-    bool ok() const { return ok_; }
+    bool ok(void) const { return ok_; }
     /** @brief 是否已读到末尾。 */
-    bool atEnd() const { return pos_ == size_; }
+    bool atEnd(void) const { return pos_ == size_; }
 
-    uint32_t u32() {
-        if (!ok_ || remain() < 4) { ok_ = false; return 0; }
+    uint32_t u32(void) {
+        if ((!(ok_)) || (remain() < 4)) { ok_ = false; return 0; }
         uint32_t v = 0;
         for (int i = 0; i < 4; ++i) {
-            v |= static_cast<uint32_t>(static_cast<unsigned char>(data_[pos_ + i])) << (8 * i);
+            v |= ((static_cast<uint32_t>(static_cast<unsigned char>(data_[pos_ + i]))) << (8 * i));
         }
         pos_ += 4;
         return v;
     }
 
-    uint64_t u64() {
-        if (!ok_ || remain() < 8) { ok_ = false; return 0; }
+    uint64_t u64(void) {
+        if ((!(ok_)) || (remain() < 8)) { ok_ = false; return 0; }
         uint64_t v = 0;
         for (int i = 0; i < 8; ++i) {
-            v |= static_cast<uint64_t>(static_cast<unsigned char>(data_[pos_ + i])) << (8 * i);
+            v |= ((static_cast<uint64_t>(static_cast<unsigned char>(data_[pos_ + i]))) << (8 * i));
         }
         pos_ += 8;
         return v;
     }
 
     /** @brief 读 CDR 字符串；长度非法或缺少结尾 NUL 即失败。 */
-    std::string str() {
+    std::string str(void) {
         const uint32_t n = u32();
-        if (!ok_ || n == 0 || n > kMaxStr || remain() < n) { ok_ = false; return std::string(); }
+        if ((!(ok_)) || (n == 0) || (n > kMaxStr) || (remain() < n)) { ok_ = false; return std::string(); }
         const char *p = data_ + pos_;
         if (p[n - 1] != '\0') { ok_ = false; return std::string(); }
         pos_ += n;
@@ -206,8 +206,8 @@ inline std::string makeFrame(uint16_t msgType, const std::string &body) {
     std::string out;
     out.reserve(kHeaderSize + body.size());
     putU32(out, kMagic);
-    putU32(out, static_cast<uint32_t>(kVersion) |
-                    (static_cast<uint32_t>(kEndianFlagLe) << 16));
+    putU32(out, (static_cast<uint32_t>(kVersion)) |
+                    ((static_cast<uint32_t>(kEndianFlagLe)) << (16)));
     putU32(out, static_cast<uint32_t>(msgType));   // 高 16 位 reserved = 0
     putU32(out, static_cast<uint32_t>(body.size()));
     out.append(body);
@@ -226,7 +226,7 @@ inline bool parseHeader(const char *head, size_t size, uint16_t &msgType,
     const uint32_t verFlags = r.u32();
     const uint32_t typeRsv = r.u32();
     bodyLen = r.u32();
-    if (!r.ok()) {
+    if (!(r.ok())) {
         err = "头部读取失败";
         return false;
     }
@@ -234,11 +234,11 @@ inline bool parseHeader(const char *head, size_t size, uint16_t &msgType,
         err = "magic 不匹配";
         return false;
     }
-    if ((verFlags & 0xFFFFu) != kVersion) {
+    if (((verFlags) & (0xFFFFU)) != kVersion) {
         err = "版本不支持";
         return false;
     }
-    if (((verFlags >> 16) & kEndianFlagLe) == 0) {
+    if ((((verFlags) >> (16)) & (kEndianFlagLe)) == 0) {
         err = "仅支持小端（CDR_LE）";
         return false;
     }
@@ -246,7 +246,7 @@ inline bool parseHeader(const char *head, size_t size, uint16_t &msgType,
         err = "body 过大";
         return false;
     }
-    msgType = static_cast<uint16_t>(typeRsv & 0xFFFFu);
+    msgType = static_cast<uint16_t>((typeRsv) & (0xFFFFU));
     return true;
 }
 
@@ -256,13 +256,13 @@ public:
     /** @brief 投入一段字节，把解析出的完整帧追加到 out；协议错时返回 false。 */
     bool feed(const char *data, size_t size,
               std::vector<std::pair<uint16_t, std::string> > &out, std::string &err) {
-        if (data != nullptr && size > 0) {
+        if ((data != nullptr) && (size > 0)) {
             buf_.append(data, size);
         }
         while (buf_.size() >= kHeaderSize) {
             uint16_t msgType = 0;
             uint32_t bodyLen = 0;
-            if (!parseHeader(buf_.data(), kHeaderSize, msgType, bodyLen, err)) {
+            if (!(parseHeader(buf_.data(), kHeaderSize, msgType, bodyLen, err))) {
                 return false;
             }
             const size_t total = kHeaderSize + bodyLen;
@@ -276,7 +276,7 @@ public:
     }
 
     /** @brief 尚未成帧的残留字节数（诊断半包）。 */
-    size_t pending() const { return buf_.size(); }
+    size_t pending(void) const { return buf_.size(); }
 
 private:
     std::string buf_;
@@ -295,7 +295,7 @@ struct Row {
     uint64_t lastSeenAgeMs = 0;
     std::string objId;
 
-    Row() {}
+    Row(void) {}
     Row(uint32_t k, std::string id, uint32_t on, uint32_t st, uint32_t rs, uint64_t age)
         : kind(k), online(on), state(st), reason(rs), lastSeenAgeMs(age),
           objId(std::move(id)) {}
@@ -392,8 +392,8 @@ inline bool decodeError(const std::string &body, uint32_t &code, std::string &me
     return r.ok();
 }
 
-inline std::string encodePing() { return makeFrame(MsgPing, std::string()); }
-inline std::string encodePong() { return makeFrame(MsgPong, std::string()); }
+inline std::string encodePing(void) { return makeFrame(MsgPing, std::string()); }
+inline std::string encodePong(void) { return makeFrame(MsgPong, std::string()); }
 
 /** @brief 编码整表（msgType = MsgPeerTable / MsgHealthTable）。 */
 inline std::string encodeTable(const Table &t, uint16_t msgType) {
@@ -422,7 +422,7 @@ inline bool decodeTable(const std::string &body, Table &out) {
     out.tableSeq = r.u64();
     out.tableWallMs = r.u64();
     const uint32_t n = r.u32();
-    if (!r.ok() || n > kMaxRows) {
+    if ((!(r.ok())) || (n > kMaxRows)) {
         return false;
     }
     if (body.size() < 20 + kRowFixed * n) {
@@ -443,7 +443,7 @@ inline bool decodeTable(const std::string &body, Table &out) {
         out.rows[i].objId = r.str();
     }
     out.fromHostId = r.str();
-    return r.ok() && r.atEnd();
+    return (r.ok()) && (r.atEnd());
 }
 
 }  // namespace wire

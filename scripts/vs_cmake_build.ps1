@@ -163,6 +163,9 @@ try {
         Invoke-RefreshVsProjects
     }
     if ($Action -eq 'refresh') {
+        # simapi 只有头文件。VS 用这个标记判断生成是否成功，不写出来解决方案会计失败。
+        $stamp = Join-Path $BuildDir 'simapi.stamp'
+        New-Item -ItemType File -Force -Path $stamp | Out-Null
         exit 0
     }
 

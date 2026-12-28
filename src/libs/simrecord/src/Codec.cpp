@@ -35,18 +35,18 @@ bool encodeTarget(const simapi::EchoTarget &target, std::vector<unsigned char> *
 
 bool decodeTarget(Cursor *cur, simapi::EchoTarget *target) {
     int32_t id = 0;
-    if (!cur->i32(&id)) {
+    if (!(cur->i32(&id))) {
         return false;
     }
     target->id = id;
-    if (!cur->str(&target->name)) {
+    if (!(cur->str(&target->name))) {
         return false;
     }
-    if (!cur->f64(&target->pos.x) || !cur->f64(&target->pos.y) || !cur->f64(&target->pos.z)) {
+    if ((!(cur->f64(&target->pos.x))) || (!(cur->f64(&target->pos.y))) || (!(cur->f64(&target->pos.z)))) {
         return false;
     }
     unsigned char active = 0;
-    if (!cur->u8(&active)) {
+    if (!(cur->u8(&active))) {
         return false;
     }
     target->active = active != 0;
@@ -54,34 +54,34 @@ bool decodeTarget(Cursor *cur, simapi::EchoTarget *target) {
 }
 
 bool decodeManeuver(Cursor *cur, ManeuverFact *fact) {
-    return cur->f64(&fact->simTimeSec) && cur->str(&fact->platformId) && cur->str(&fact->kind) &&
-           cur->str(&fact->side) && cur->f64(&fact->latitude) && cur->f64(&fact->longitude) &&
-           cur->f64(&fact->altitudeM) && cur->f64(&fact->headingDeg) && cur->f64(&fact->speedMps) &&
+    return (cur->f64(&fact->simTimeSec)) && (cur->str(&fact->platformId)) && (cur->str(&fact->kind)) && 
+           (cur->str(&fact->side)) && (cur->f64(&fact->latitude)) && (cur->f64(&fact->longitude)) && 
+           (cur->f64(&fact->altitudeM)) && (cur->f64(&fact->headingDeg)) && (cur->f64(&fact->speedMps)) && 
            cur->i32(&fact->alive);
 }
 
 bool decodeDetection(Cursor *cur, DetectionFact *fact) {
-    return cur->f64(&fact->simTimeSec) && cur->str(&fact->radarPlatformId) &&
-           cur->str(&fact->targetId) && cur->f64(&fact->distanceKm) && cur->f64(&fact->latitude) &&
+    return (cur->f64(&fact->simTimeSec)) && (cur->str(&fact->radarPlatformId)) && 
+           (cur->str(&fact->targetId)) && (cur->f64(&fact->distanceKm)) && (cur->f64(&fact->latitude)) && 
            cur->f64(&fact->longitude);
 }
 
 bool decodeLaunch(Cursor *cur, LaunchFact *fact) {
-    return cur->f64(&fact->simTimeSec) && cur->str(&fact->shooterId) && cur->str(&fact->missileId) &&
-           cur->str(&fact->targetId) && cur->f64(&fact->latitude) && cur->f64(&fact->longitude) &&
+    return (cur->f64(&fact->simTimeSec)) && (cur->str(&fact->shooterId)) && (cur->str(&fact->missileId)) && 
+           (cur->str(&fact->targetId)) && (cur->f64(&fact->latitude)) && (cur->f64(&fact->longitude)) && 
            cur->f64(&fact->headingDeg);
 }
 
 bool decodeHit(Cursor *cur, HitFact *fact) {
-    return cur->f64(&fact->simTimeSec) && cur->str(&fact->missileId) && cur->str(&fact->targetId) &&
-           cur->str(&fact->shooterId) && cur->f64(&fact->distanceKm) && cur->f64(&fact->latitude) &&
+    return (cur->f64(&fact->simTimeSec)) && (cur->str(&fact->missileId)) && (cur->str(&fact->targetId)) && 
+           (cur->str(&fact->shooterId)) && (cur->f64(&fact->distanceKm)) && (cur->f64(&fact->latitude)) && 
            cur->f64(&fact->longitude);
 }
 
 }  // namespace
 
 bool decodeManeuverBytes(const unsigned char *data, std::size_t size, ManeuverFact *out) {
-    if (!out) {
+    if (!(out)) {
         return false;
     }
     io::Cursor cur(data, size);
@@ -89,7 +89,7 @@ bool decodeManeuverBytes(const unsigned char *data, std::size_t size, ManeuverFa
 }
 
 bool decodeDetectionBytes(const unsigned char *data, std::size_t size, DetectionFact *out) {
-    if (!out) {
+    if (!(out)) {
         return false;
     }
     io::Cursor cur(data, size);
@@ -97,7 +97,7 @@ bool decodeDetectionBytes(const unsigned char *data, std::size_t size, Detection
 }
 
 bool decodeLaunchBytes(const unsigned char *data, std::size_t size, LaunchFact *out) {
-    if (!out) {
+    if (!(out)) {
         return false;
     }
     io::Cursor cur(data, size);
@@ -105,7 +105,7 @@ bool decodeLaunchBytes(const unsigned char *data, std::size_t size, LaunchFact *
 }
 
 bool decodeHitBytes(const unsigned char *data, std::size_t size, HitFact *out) {
-    if (!out) {
+    if (!(out)) {
         return false;
     }
     io::Cursor cur(data, size);
@@ -165,7 +165,7 @@ bool encodeHit(const HitFact &fact, std::vector<unsigned char> *out) {
 bool encodeState(const simapi::StateEvent &event, std::vector<unsigned char> *out) {
     out->clear();
     appendU32(out, static_cast<uint32_t>(event.state));
-    appendStr(out, event.message);
+    appendU8(out, static_cast<unsigned char>(event.message));
     return true;
 }
 
@@ -212,9 +212,10 @@ bool encodeDeleteModule(const simapi::DeleteModuleEvent &event, std::vector<unsi
 bool encodeModuleOp(const simapi::ModuleOpResultEvent &event, std::vector<unsigned char> *out) {
     out->clear();
     appendU8(out, event.ok ? 1 : 0);
-    appendStr(out, event.op);
+    appendU8(out, static_cast<unsigned char>(event.op));
+    appendU8(out, static_cast<unsigned char>(event.error));
     appendStr(out, event.modulePath);
-    appendStr(out, event.message);
+    appendStr(out, event.detail);
     return true;
 }
 
@@ -224,7 +225,7 @@ bool encodeEchoAck(const simapi::EchoAckEvent &event, std::vector<unsigned char>
     appendU32(out, static_cast<uint32_t>(event.code));
     appendU64(out, static_cast<uint64_t>(event.seq));
     unsigned char score[4];
-    std::memcpy(score, &event.score, 4);
+    (void)std::memcpy(score, &event.score, 4);
     out->insert(out->end(), score, score + 4);
     appendF64(out, event.timestamp);
     appendU32(out, static_cast<uint32_t>(event.severity));
@@ -251,8 +252,8 @@ bool encodeEchoAck(const simapi::EchoAckEvent &event, std::vector<unsigned char>
 }
 
 bool isCommandTopic(const std::string &topic) {
-    return topic == simapi::HostQuitEvent::topic() || topic == simapi::ClockModeEvent::topic() ||
-           topic == simapi::CreateModuleEvent::topic() || topic == simapi::DeleteModuleEvent::topic();
+    return (topic == simapi::HostQuitEvent::topic()) || (topic == simapi::ClockModeEvent::topic()) || 
+           (topic == simapi::CreateModuleEvent::topic()) || (topic == simapi::DeleteModuleEvent::topic());
 }
 
 bool publishPayload(simfw::EventBus &bus, const std::string &topic, const unsigned char *data,
@@ -260,7 +261,7 @@ bool publishPayload(simfw::EventBus &bus, const std::string &topic, const unsign
     Cursor cur(data, size);
     if (topic == ManeuverFact::topic()) {
         ManeuverFact fact;
-        if (!decodeManeuver(&cur, &fact)) {
+        if (!(decodeManeuver(&cur, &fact))) {
             return false;
         }
         bus.publish(fact);
@@ -268,7 +269,7 @@ bool publishPayload(simfw::EventBus &bus, const std::string &topic, const unsign
     }
     if (topic == DetectionFact::topic()) {
         DetectionFact fact;
-        if (!decodeDetection(&cur, &fact)) {
+        if (!(decodeDetection(&cur, &fact))) {
             return false;
         }
         bus.publish(fact);
@@ -276,7 +277,7 @@ bool publishPayload(simfw::EventBus &bus, const std::string &topic, const unsign
     }
     if (topic == LaunchFact::topic()) {
         LaunchFact fact;
-        if (!decodeLaunch(&cur, &fact)) {
+        if (!(decodeLaunch(&cur, &fact))) {
             return false;
         }
         bus.publish(fact);
@@ -284,7 +285,7 @@ bool publishPayload(simfw::EventBus &bus, const std::string &topic, const unsign
     }
     if (topic == HitFact::topic()) {
         HitFact fact;
-        if (!decodeHit(&cur, &fact)) {
+        if (!(decodeHit(&cur, &fact))) {
             return false;
         }
         bus.publish(fact);
@@ -293,16 +294,18 @@ bool publishPayload(simfw::EventBus &bus, const std::string &topic, const unsign
     if (topic == simapi::StateEvent::topic()) {
         simapi::StateEvent event;
         uint32_t state = 0;
-        if (!cur.u32(&state) || !cur.str(&event.message)) {
+        unsigned char reason = 0;
+        if ((!(cur.u32(&state))) || (!(cur.u8(&reason)))) {
             return false;
         }
         event.state = static_cast<simengine::SimulationState>(state);
+        event.message = static_cast<simengine::StateReason>(reason);
         bus.publish(event);
         return true;
     }
     if (topic == simapi::HeartbeatEvent::topic()) {
         simapi::HeartbeatEvent event;
-        if (!cur.f64(&event.simTimeSec) || !cur.u64(&event.tick)) {
+        if ((!(cur.f64(&event.simTimeSec))) || (!(cur.u64(&event.tick)))) {
             return false;
         }
         bus.publish(event);
@@ -310,7 +313,7 @@ bool publishPayload(simfw::EventBus &bus, const std::string &topic, const unsign
     }
     if (topic == simapi::HostQuitEvent::topic()) {
         simapi::HostQuitEvent event;
-        if (!cur.str(&event.reason)) {
+        if (!(cur.str(&event.reason))) {
             return false;
         }
         bus.publish(event);
@@ -319,7 +322,7 @@ bool publishPayload(simfw::EventBus &bus, const std::string &topic, const unsign
     if (topic == simapi::ClockModeEvent::topic()) {
         simapi::ClockModeEvent event;
         uint32_t mode = 0;
-        if (!cur.u32(&mode) || !cur.f64(&event.scale)) {
+        if ((!(cur.u32(&mode))) || (!(cur.f64(&event.scale)))) {
             return false;
         }
         event.mode = static_cast<simengine::ClockMode>(mode);
@@ -329,14 +332,13 @@ bool publishPayload(simfw::EventBus &bus, const std::string &topic, const unsign
     if (topic == simapi::CreateModuleEvent::topic()) {
         simapi::CreateModuleEvent event;
         uint32_t count = 0;
-        if (!cur.str(&event.parentPath) || !cur.str(&event.nedType) || !cur.str(&event.instanceName) ||
-            !cur.u32(&count)) {
+        if ((!(cur.str(&event.parentPath))) || (!(cur.str(&event.nedType))) || (!(cur.str(&event.instanceName))) || (!(cur.u32(&count)))) {
             return false;
         }
         for (uint32_t i = 0; i < count; ++i) {
             std::string key;
             std::string value;
-            if (!cur.str(&key) || !cur.str(&value)) {
+            if ((!(cur.str(&key))) || (!(cur.str(&value)))) {
                 return false;
             }
             event.params[key] = value;
@@ -346,7 +348,7 @@ bool publishPayload(simfw::EventBus &bus, const std::string &topic, const unsign
     }
     if (topic == simapi::DeleteModuleEvent::topic()) {
         simapi::DeleteModuleEvent event;
-        if (!cur.str(&event.modulePath)) {
+        if (!(cur.str(&event.modulePath))) {
             return false;
         }
         bus.publish(event);
@@ -355,11 +357,14 @@ bool publishPayload(simfw::EventBus &bus, const std::string &topic, const unsign
     if (topic == simapi::ModuleOpResultEvent::topic()) {
         simapi::ModuleOpResultEvent event;
         unsigned char ok = 0;
-        if (!cur.u8(&ok) || !cur.str(&event.op) || !cur.str(&event.modulePath) ||
-            !cur.str(&event.message)) {
+        unsigned char op = 0;
+        unsigned char errKind = 0;
+        if ((!(cur.u8(&ok))) || (!(cur.u8(&op))) || (!(cur.u8(&errKind))) || (!(cur.str(&event.modulePath))) || (!(cur.str(&event.detail)))) {
             return false;
         }
         event.ok = ok != 0;
+        event.op = static_cast<simapi::ModuleOp>(op);
+        event.error = static_cast<simapi::ModuleOpError>(errKind);
         bus.publish(event);
         return true;
     }
@@ -371,45 +376,44 @@ bool publishPayload(simfw::EventBus &bus, const std::string &topic, const unsign
         uint32_t tagCount = 0;
         uint32_t targetCount = 0;
         uint32_t metricCount = 0;
-        if (!cur.u8(&ok) || !cur.i32(&event.code) || !cur.u64(&seq) || !cur.f32(&event.score) ||
-            !cur.f64(&event.timestamp) || !cur.u32(&severity) || !cur.str(&event.text)) {
+        if ((!(cur.u8(&ok))) || (!(cur.i32(&event.code))) || (!(cur.u64(&seq))) || (!(cur.f32(&event.score))) || (!(cur.f64(&event.timestamp))) || (!(cur.u32(&severity))) || (!(cur.str(&event.text)))) {
             return false;
         }
         event.ok = ok != 0;
         event.seq = static_cast<int64_t>(seq);
         event.severity = static_cast<simapi::EchoSeverity>(severity);
-        if (!decodeTarget(&cur, &event.primary) || !cur.u32(&tagCount)) {
+        if ((!(decodeTarget(&cur, &event.primary))) || (!(cur.u32(&tagCount)))) {
             return false;
         }
         for (uint32_t i = 0; i < tagCount; ++i) {
             int32_t tag = 0;
-            if (!cur.i32(&tag)) {
+            if (!(cur.i32(&tag))) {
                 return false;
             }
             event.tags.push_back(tag);
         }
-        if (!cur.u32(&targetCount)) {
+        if (!(cur.u32(&targetCount))) {
             return false;
         }
         for (uint32_t i = 0; i < targetCount; ++i) {
             simapi::EchoTarget target;
-            if (!decodeTarget(&cur, &target)) {
+            if (!(decodeTarget(&cur, &target))) {
                 return false;
             }
             event.targets.push_back(target);
         }
-        if (!cur.u32(&metricCount)) {
+        if (!(cur.u32(&metricCount))) {
             return false;
         }
         for (uint32_t i = 0; i < metricCount; ++i) {
             std::string key;
             double value = 0.0;
-            if (!cur.str(&key) || !cur.f64(&value)) {
+            if ((!(cur.str(&key))) || (!(cur.f64(&value)))) {
                 return false;
             }
             event.metrics[key] = value;
         }
-        if (!cur.f64(&event.origin[0]) || !cur.f64(&event.origin[1]) || !cur.f64(&event.origin[2])) {
+        if ((!(cur.f64(&event.origin[0]))) || (!(cur.f64(&event.origin[1]))) || (!(cur.f64(&event.origin[2])))) {
             return false;
         }
         bus.publish(event);

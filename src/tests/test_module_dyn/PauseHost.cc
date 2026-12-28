@@ -16,7 +16,7 @@ DummyDynControl g_dummyDyn;
 Define_Module(PauseHost);
 Define_Module(DummySimple);
 
-void PauseHost::initialize() {
+void PauseHost::initialize(void) {
     g_dummyDyn = DummyDynControl();
     g_dummyDyn.hostPath = getFullPath();
     // 反复预约，避免 Logical 时钟瞬间把 FES 跑空（会 cTerminationException 结束）
@@ -27,7 +27,7 @@ void PauseHost::handleMessage(cMessage *msg) {
     scheduleAt(simTime() + SimTime(1, SIMTIME_S), msg);
 }
 
-void DummySimple::initialize() {
+void DummySimple::initialize(void) {
     ++g_dummyDyn.created;
     g_dummyDyn.lastPath = getFullPath();
     if (hasPar("tag")) {
@@ -36,10 +36,14 @@ void DummySimple::initialize() {
 }
 
 void DummySimple::handleMessage(cMessage *msg) {
-    delete msg;
+    {
+        cMessage *doomedMsg = msg;
+        delete doomedMsg;
+        doomedMsg = nullptr;
+    }
 }
 
-void DummySimple::finish() {
+void DummySimple::finish(void) {
     ++g_dummyDyn.finished;
 }
 

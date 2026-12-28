@@ -29,6 +29,8 @@ $guidFolderPlugins = "{6F2A1B10-8C3E-4D91-9A22-11AA00000002}"
 $guidFolderHost = "{6F2A1B10-8C3E-4D91-9A22-11AA00000003}"
 # 解决方案虚拟文件夹 Test：嵌套 src/tests 下自动发现的 exe（与 app 分开，避免当宿主启动）
 $guidFolderTest = "{6F2A1B10-8C3E-4D91-9A22-11AA00000004}"
+# Test 下面的 GTest：名字以 test_gtest_ 开头的工程都放这里
+$guidFolderGTest = "{6F2A1B10-8C3E-4D91-9A22-11AA00000005}"
 $guidSimfw = "{6F2A1B10-8C3E-4D91-9A22-22BB00000001}"
 $guidSimapi = "{6F2A1B10-8C3E-4D91-9A22-22BB00000006}"
 $guidSimengine = "{6F2A1B10-8C3E-4D91-9A22-22BB00000002}"
@@ -74,8 +76,11 @@ function Get-DiscoveredPlugins {
     if (-not (Test-Path $cmakeList)) { return $list }
 
     $text = Get-Content -LiteralPath $cmakeList -Raw
+    # if/else 里会对同一个插件写两次 simengine_add_plugin。解决方案里只能留一份。
+    $seenPlugin = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     foreach ($call in @(Get-CmakeCallBodies $text 'simengine_add_plugin')) {
         $name = $call.Name
+        if ($seenPlugin.Contains($name)) { continue }
         $body = $call.Body
         $dirName = $name
         if ($body -match 'DIR\s+([A-Za-z0-9_\\/\.\-]+)') {
@@ -110,6 +115,7 @@ function Get-DiscoveredPlugins {
             DefinesRelease = $defsR
             Guid           = (New-PluginGuid $name)
         }
+        [void]$seenPlugin.Add($name)
     }
 
     $usedDirs = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
@@ -165,46 +171,85 @@ function New-TestGuid([string]$name) {
     return "{6F2A1B10-8C3E-4D91-9A22-$node}"
 }
 
+# 从测试目录的 CMakeLists 取出可执行目标名。没有则返回空。
+function Get-TestTargetName([string]$text) {
+    if ([string]::IsNullOrWhiteSpace($text)) { return $null }
+    if ($text -match 'simengine_add_acceptance_engine\s*\(\s*([A-Za-z0-9_]+)') { return $Matches[1] }
+    if ($text -match 'simengine_add_gtest\s*\(\s*([A-Za-z0-9_]+)') { return $Matches[1] }
+    if ($text -match 'simengine_add_executable\s*\(\s*([A-Za-z0-9_]+)') { return $Matches[1] }
+    if ($text -match 'add_executable\s*\(\s*([A-Za-z0-9_]+)') { return $Matches[1] }
+    return $null
+}
+
+# 一个带 CMake 测试目标的目录对应一个可 F5 的 Makefile 工程。
+function New-DiscoveredTest([System.IO.DirectoryInfo]$d) {
+    $compile = @(Get-TreeFiles $d.FullName '^\.(cpp|cc|cxx|c)$' @())
+    $includes = @(Get-TreeFiles $d.FullName '^\.(h|hpp|hh)$' @())
+    $name = $d.Name
+    $defsD = '_DEBUG'
+    $defsR = 'NDEBUG'
+    $text = ''
+    $cm = Join-Path $d.FullName 'CMakeLists.txt'
+    if (Test-Path -LiteralPath $cm) {
+        $text = Get-Content -LiteralPath $cm -Raw
+        $found = Get-TestTargetName $text
+        if ($found) { $name = $found }
+        # 链了 OMNeT++ 头的测试必须 dllimport，并与 SDK 的 WITH_NETBUILDER 一致
+        if ($text -match 'OMNETPPLIBS_IMPORT' -or $text -match 'engine_test\.cmake') {
+            $defsD = 'OMNETPPLIBS_IMPORT;WITH_NETBUILDER;_DEBUG'
+            $defsR = 'OMNETPPLIBS_IMPORT;WITH_NETBUILDER;NDEBUG'
+        }
+    }
+    # 验收探针在上一级 engine/，三个内核测试共用。放进工程里才能对它下断点。
+    if ($text -match 'engine_test\.cmake' -and $d.Parent) {
+        $engine = Join-Path $d.Parent.FullName 'engine'
+        $support = Join-Path $d.Parent.FullName 'support'
+        if (Test-Path -LiteralPath $engine) {
+            $compile += @(Get-TreeFiles $engine '^\.(cpp|cc|cxx|c)$' @())
+            $includes += @(Get-TreeFiles $engine '^\.(h|hpp|hh)$' @())
+        }
+        if (Test-Path -LiteralPath $support) {
+            $includes += @(Get-TreeFiles $support '^\.(h|hpp|hh)$' @())
+        }
+    }
+    if ($compile.Count -eq 0) { return $null }
+    return [pscustomobject]@{
+        Name           = $name
+        Dir            = $d.FullName
+        CompileFiles   = $compile
+        IncludeFiles   = $includes
+        DefinesDebug   = $defsD
+        DefinesRelease = $defsR
+        Guid           = (New-TestGuid $name)
+    }
+}
+
 # 扫描 src/tests 下一层子目录，生成 VS「Test」文件夹里的 Makefile 工程。
-# 规则与 src/tests/CMakeLists.txt 对齐：有 C/C++ 源才建目标；可选 CMakeLists.txt
-# 里的 simengine_add_executable(<名字> ...) 覆盖目标名；出现 OMNETPPLIBS_IMPORT
-# 时给预处理器加上 WITH_NETBUILDER（与 test_cmessage_load 一致）。
+# 目录自己有测试目标时，一个目录一个工程。目录只做 add_subdirectory（验收的 gtest）
+# 时，每个子目录各成为一个工程，启动项是真正的 exe，而不是不存在的 gtest.exe。
 # GUID 由 "SimEngine.Test.<名字>" 的 MD5 稳定生成，增删其它测试不会改已有 GUID。
 function Get-DiscoveredTests {
     $list = @()
     $testsRoot = Join-Path $Root 'src\tests'
     if (-not (Test-Path -LiteralPath $testsRoot)) { return $list }
     foreach ($d in @(Get-ChildItem -LiteralPath $testsRoot -Directory | Sort-Object Name)) {
-        $compile = @(Get-TreeFiles $d.FullName '^\.(cpp|cc|cxx|c)$' @())
-        if ($compile.Count -eq 0) { continue }
-        $includes = @(Get-TreeFiles $d.FullName '^\.(h|hpp|hh)$' @())
-        $name = $d.Name
-        $defsD = '_DEBUG'
-        $defsR = 'NDEBUG'
         $cm = Join-Path $d.FullName 'CMakeLists.txt'
-        if (Test-Path -LiteralPath $cm) {
-            $text = Get-Content -LiteralPath $cm -Raw
-            # 目标名以 CMake 为准（目录名可以和 exe 名不同）
-            if ($text -match 'simengine_add_executable\s*\(\s*([A-Za-z0-9_]+)') {
-                $name = $Matches[1]
-            } elseif ($text -match 'add_executable\s*\(\s*([A-Za-z0-9_]+)') {
-                $name = $Matches[1]
+        $text = ''
+        if (Test-Path -LiteralPath $cm) { $text = Get-Content -LiteralPath $cm -Raw }
+        $ownTarget = Get-TestTargetName $text
+        if (-not $ownTarget -and $text -match 'add_subdirectory') {
+            foreach ($child in @(Get-ChildItem -LiteralPath $d.FullName -Directory | Sort-Object Name)) {
+                $childCm = Join-Path $child.FullName 'CMakeLists.txt'
+                if (-not (Test-Path -LiteralPath $childCm)) { continue }
+                $childText = Get-Content -LiteralPath $childCm -Raw
+                if (-not (Get-TestTargetName $childText)) { continue }
+                $item = New-DiscoveredTest $child
+                if ($null -ne $item) { $list += $item }
             }
-            # 链了 OMNeT++ 头的测试必须 dllimport，并与 SDK 的 WITH_NETBUILDER 一致
-            if ($text -match 'OMNETPPLIBS_IMPORT') {
-                $defsD = 'OMNETPPLIBS_IMPORT;WITH_NETBUILDER;_DEBUG'
-                $defsR = 'OMNETPPLIBS_IMPORT;WITH_NETBUILDER;NDEBUG'
-            }
+            continue
         }
-        $list += [pscustomobject]@{
-            Name           = $name
-            Dir            = $d.FullName
-            CompileFiles   = $compile
-            IncludeFiles   = $includes
-            DefinesDebug   = $defsD
-            DefinesRelease = $defsR
-            Guid           = (New-TestGuid $name)
-        }
+        $item = New-DiscoveredTest $d
+        if ($null -ne $item) { $list += $item }
     }
     return $list
 }
@@ -347,6 +392,10 @@ function Get-LibDefines([string]$name) {
         'simengine' = @{ D = 'SIMENGINE_BUILD;OMNETPPLIBS_IMPORT;WITH_NETBUILDER;_DEBUG'; R = 'SIMENGINE_BUILD;OMNETPPLIBS_IMPORT;WITH_NETBUILDER;NDEBUG' }
     }
     if ($known.ContainsKey($name)) { return $known[$name] }
+    # 主机登录库和显控库共用 SIMSESSION_BUILD，导出宏相同。
+    if ($name -eq 'simsession_host') {
+        return @{ D = 'SIMSESSION_BUILD;_DEBUG'; R = 'SIMSESSION_BUILD;NDEBUG' }
+    }
     $u = $name.ToUpperInvariant()
     return @{ D = "${u}_BUILD;_DEBUG"; R = "${u}_BUILD;NDEBUG" }
 }
@@ -391,6 +440,21 @@ function Get-DiscoveredLibs {
             DefinesDebug   = $defs.D
             DefinesRelease = $defs.R
             Guid           = (New-LibGuid $name)
+        }
+    }
+    # 主机登录库和显控库共用 src/libs/simsession 的源文件，目录扫描只会得到 simsession。
+    $session = $list | Where-Object { $_.Name -eq 'simsession' } | Select-Object -First 1
+    if ($null -ne $session) {
+        $hostDefs = Get-LibDefines 'simsession_host'
+        $list += [pscustomobject]@{
+            Name           = 'simsession_host'
+            Dir            = $session.Dir
+            CompileFiles   = $session.CompileFiles
+            IncludeFiles   = $session.IncludeFiles
+            NoneFiles      = $session.NoneFiles
+            DefinesDebug   = $hostDefs.D
+            DefinesRelease = $hostDefs.R
+            Guid           = (New-LibGuid 'simsession_host')
         }
     }
     return $list
@@ -486,12 +550,15 @@ $clInclude
     <LocalDebuggerWorkingDirectory>$BuildDirDebug\bin</LocalDebuggerWorkingDirectory>
     <LocalDebuggerDebuggerType>NativeOnly</LocalDebuggerDebuggerType>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
-    <LocalDebuggerEnvironment>PATH=$mingwBin;`$(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
+    <LocalDebuggerEnvironment>SIMENGINE_KEEP_CONSOLE=1
+PATH=$mingwBin;`$(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
 "@
         $releaseDebugger = @"
     <LocalDebuggerCommand>$relCmd</LocalDebuggerCommand>
     <LocalDebuggerWorkingDirectory>$BuildDirRelease\bin</LocalDebuggerWorkingDirectory>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+    <LocalDebuggerEnvironment>SIMENGINE_KEEP_CONSOLE=1
+PATH=$mingwBin;`$(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
 "@
     }
 
@@ -557,6 +624,9 @@ $clCompile
 $clInclude
   </ItemGroup>
 $projRefXml
+  <ItemGroup>
+    <Natvis Include="libstdcxx.natvis" />
+  </ItemGroup>
   <Import Project="`$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>
 "@
@@ -579,12 +649,15 @@ $projRefXml
     <LocalDebuggerWorkingDirectory>$BuildDirDebug\bin</LocalDebuggerWorkingDirectory>
     <LocalDebuggerDebuggerType>NativeOnly</LocalDebuggerDebuggerType>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
-    <LocalDebuggerEnvironment>PATH=$mingwBin;`$(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
+    <LocalDebuggerEnvironment>SIMENGINE_KEEP_CONSOLE=1
+PATH=$mingwBin;`$(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   </PropertyGroup>
   <PropertyGroup Condition="'`$(Configuration)|`$(Platform)'=='Release|x64'">
     <LocalDebuggerCommand>$userRel</LocalDebuggerCommand>
     <LocalDebuggerWorkingDirectory>$BuildDirRelease\bin</LocalDebuggerWorkingDirectory>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+    <LocalDebuggerEnvironment>SIMENGINE_KEEP_CONSOLE=1
+PATH=$mingwBin;`$(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   </PropertyGroup>
 </Project>
 "@
@@ -602,6 +675,7 @@ $incParts = New-Object System.Collections.Generic.List[string]
 [void]$incParts.Add("$Root\src\models")
 [void]$incParts.Add("$Root\third_party\eventpp\include")
 [void]$incParts.Add("$Root\third_party\omnetpp-6.0.3\include")
+[void]$incParts.Add("$Root\third_party\googletest\googletest\include")
 $libsRoot = Join-Path $Root 'src\libs'
 if (Test-Path -LiteralPath $libsRoot) {
     Get-ChildItem -LiteralPath $libsRoot -Directory | ForEach-Object {
@@ -833,7 +907,8 @@ foreach ($app in $discoveredApps) {
         -DefinesDebug $app.DefinesDebug -DefinesRelease $app.DefinesRelease `
         -CompileFiles $app.CompileFiles `
         -IncludeFiles $app.IncludeFiles `
-        -DependsOnFile $prevFile -DependsOnGuid $prevGuid
+        -DependsOnFile $prevFile -DependsOnGuid $prevGuid `
+        -WriteDebugger
     $prevFile = "$($app.Name).vcxproj"
     $prevGuid = $app.Guid
 }
@@ -934,8 +1009,13 @@ $testCfgBlocks = ($discoveredTests | ForEach-Object {
 }) -join "`r`n"
 
 $testNestBlocks = ($discoveredTests | ForEach-Object {
-    "		$($_.Guid) = $guidFolderTest"
+    $parent = $guidFolderTest
+    if ($_.Name -like 'test_gtest_*') { $parent = $guidFolderGTest }
+    "		$($_.Guid) = $parent"
 }) -join "`r`n"
+$gtestNames = @($discoveredTests | Where-Object { $_.Name -like 'test_gtest_*' } | ForEach-Object { $_.Name })
+$gtestNamesText = ($gtestNames -join ', ')
+if ([string]::IsNullOrWhiteSpace($gtestNamesText)) { $gtestNamesText = '(none)' }
 
 $libNames = @('simapi') + @($discoveredLibs | ForEach-Object { $_.Name })
 $pluginNames = ($discoveredPlugins | ForEach-Object { $_.Name }) -join ', '
@@ -957,6 +1037,8 @@ EndProject
 Project("$guidFolderType") = "app", "app", "$guidFolderHost"
 EndProject
 Project("$guidFolderType") = "Test", "Test", "$guidFolderTest"
+EndProject
+Project("$guidFolderType") = "GTest", "GTest", "$guidFolderGTest"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "simapi", "vs2022\simapi.vcxproj", "$guidSimapi"
 EndProject
@@ -997,6 +1079,7 @@ $libNestBlocks
 $pluginNestBlocks
 $extraAppNestBlocks
 		$guidSimHost = $guidFolderHost
+		$guidFolderGTest = $guidFolderTest
 $testNestBlocks
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
@@ -1028,3 +1111,4 @@ Write-Host "  01_Libraries   - $libNamesText"
 Write-Host "  02_Plugins     - $pluginNames"
 Write-Host "  app            - $appFolderText (SimHost startup, F5)"
 Write-Host "  Test           - $testNamesText"
+Write-Host "  Test\GTest     - $gtestNamesText"

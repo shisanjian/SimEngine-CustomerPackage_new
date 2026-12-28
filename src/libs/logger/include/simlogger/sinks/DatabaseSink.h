@@ -52,24 +52,57 @@ struct LogQuery {
  */
 class SIMLOGGER_API DatabaseSink : public ILogSink {
 public:
-    virtual ~DatabaseSink() {}  // 虚析构，允许通过基类指针释放
+    /**
+     * @brief 虚析构，允许通过基类指针释放
+     */
+    virtual ~DatabaseSink(void) {}
 
-    virtual bool writeIndex(const LogIndexRecord &index) = 0;                          // 写入一行索引
-    virtual std::vector<LogIndexRecord> query(const LogQuery &query) const = 0;        // 按条件检索
-    virtual bool readDetail(const LogIndexRecord &index, std::string *outLine) const = 0;  // 按路径+偏移回读文件一行
-    virtual bool isConnected() const = 0;                                              // 内存实现恒 true；达梦占位恒 false
+    /**
+     * @brief 写入一行索引
+     */
+    virtual bool writeIndex(const LogIndexRecord &index) = 0;
+    /**
+     * @brief 按条件检索
+     */
+    virtual std::vector<LogIndexRecord> query(const LogQuery &query) const = 0;
+    /**
+     * @brief 按路径+偏移回读文件一行
+     */
+    virtual bool readDetail(const LogIndexRecord &index, std::string *outLine) const = 0;
+    /**
+     * @brief 内存实现恒 true；达梦占位恒 false
+     */
+    virtual bool isConnected(void) const = 0;
 
-    void write(const LogRecord &record, const std::string &formatted) override;  // ILogSink：转索引后写入
-    void flush() override {}                                                     // 内存实现无需刷盘
-    const char *name() const override { return "database"; }                     // 后端标识
+    /**
+     * @brief ILogSink：转索引后写入
+     */
+    virtual void write(const LogRecord &record, const std::string &formatted) override;
+    /**
+     * @brief 内存实现无需刷盘
+     */
+    virtual void flush(void) override {}
+    /**
+     * @brief 后端标识
+     */
+    virtual const char *name(void) const override { return "database"; }
 
     /** @brief 最近一次文件写入位置，由 FileSink 在写盘后回填，索引才能指向正确字节。 */
     void setLastFileLocation(const std::string &filePath, uint64_t offset);
-    std::string lastFilePath() const { return lastFilePath_; }   // 供外部读取最近路径
-    uint64_t lastFileOffset() const { return lastFileOffset_; }  // 供外部读取最近偏移
+    /**
+     * @brief 供外部读取最近路径
+     */
+    std::string lastFilePath(void) const { return lastFilePath_; }
+    /**
+     * @brief 供外部读取最近偏移
+     */
+    uint64_t lastFileOffset(void) const { return lastFileOffset_; }
 
 protected:
-    LogIndexRecord makeIndex(const LogRecord &record, const std::string &formatted) const;  // 字段拷贝 + FNV 校验和
+    /**
+     * @brief 字段拷贝并计算 FNV 校验和
+     */
+    LogIndexRecord makeIndex(const LogRecord &record, const std::string &formatted) const;
 
     std::string lastFilePath_;       // FileSink 回填的当前 runtime.log 路径
     uint64_t lastFileOffset_ = 0;    // 写入本行之前的文件大小，即本行起始偏移
@@ -78,17 +111,41 @@ protected:
 /** @brief 进程内索引，便于当前联调；后续可替换为达梦。数据只在本进程内存，不落库。 */
 class SIMLOGGER_API MemoryDatabaseSink : public DatabaseSink {
 public:
-    MemoryDatabaseSink();   // 分配 Impl（互斥锁 + vector）
-    ~MemoryDatabaseSink();  // 释放 Impl
+    /**
+     * @brief 分配 Impl（互斥锁 + vector）
+     */
+    MemoryDatabaseSink(void);
+    /**
+     * @brief 释放 Impl
+     */
+    virtual ~MemoryDatabaseSink(void);
 
-    bool writeIndex(const LogIndexRecord &index) override;                     // 追加到内存 vector
-    std::vector<LogIndexRecord> query(const LogQuery &query) const override;   // 线性扫描过滤
-    bool readDetail(const LogIndexRecord &index, std::string *outLine) const override;  // ifstream + seekg
-    bool isConnected() const override { return true; }                         // 内存实现始终“已连接”
+    /**
+     * @brief 追加到内存 vector
+     */
+    virtual bool writeIndex(const LogIndexRecord &index) override;
+    /**
+     * @brief 线性扫描过滤
+     */
+    virtual std::vector<LogIndexRecord> query(const LogQuery &query) const override;
+    /**
+     * @brief ifstream + seekg
+     */
+    virtual bool readDetail(const LogIndexRecord &index, std::string *outLine) const override;
+    /**
+     * @brief 内存实现始终“已连接”
+     */
+    virtual bool isConnected(void) const override { return true; }
 
 private:
-    MemoryDatabaseSink(const MemoryDatabaseSink &);             // 禁止拷贝：Impl 指针不能共享
-    MemoryDatabaseSink &operator=(const MemoryDatabaseSink &);  // 禁止赋值
+    /**
+     * @brief 禁止拷贝：Impl 指针不能共享
+     */
+    MemoryDatabaseSink(const MemoryDatabaseSink &);
+    /**
+     * @brief 禁止赋值
+     */
+    MemoryDatabaseSink &operator=(const MemoryDatabaseSink &);
 
     class Impl;   // 锁和行数据藏在 cpp
     Impl *impl_;  // 堆上实现体
@@ -100,22 +157,46 @@ private:
  */
 class SIMLOGGER_API DamengDatabaseSink : public DatabaseSink {
 public:
-    DamengDatabaseSink();   // connected_=false
-    ~DamengDatabaseSink();  // 空析构，占位无需释放连接
+    /**
+     * @brief connected_ 初始为 false
+     */
+    DamengDatabaseSink(void);
+    /**
+     * @brief 空析构，占位无需释放连接
+     */
+    virtual ~DamengDatabaseSink(void);
 
     /** @brief 后续接入：host / user / password / schema。当前忽略参数并返回 false。 */
     bool connect(const std::string &host, int port,
                  const std::string &user, const std::string &password,
                  const std::string &schema);
 
-    bool writeIndex(const LogIndexRecord &index) override;                     // 占位：直接失败
-    std::vector<LogIndexRecord> query(const LogQuery &query) const override;   // 占位：返回空
-    bool readDetail(const LogIndexRecord &index, std::string *outLine) const override;  // 占位：失败
-    bool isConnected() const override;                                         // 返回 connected_（当前恒 false）
+    /**
+     * @brief 占位：直接失败
+     */
+    virtual bool writeIndex(const LogIndexRecord &index) override;
+    /**
+     * @brief 占位：返回空
+     */
+    virtual std::vector<LogIndexRecord> query(const LogQuery &query) const override;
+    /**
+     * @brief 占位：失败
+     */
+    virtual bool readDetail(const LogIndexRecord &index, std::string *outLine) const override;
+    /**
+     * @brief 返回 connected_（当前恒 false）
+     */
+    virtual bool isConnected(void) const override;
 
 private:
-    DamengDatabaseSink(const DamengDatabaseSink &);             // 禁止拷贝
-    DamengDatabaseSink &operator=(const DamengDatabaseSink &);  // 禁止赋值
+    /**
+     * @brief 禁止拷贝
+     */
+    DamengDatabaseSink(const DamengDatabaseSink &);
+    /**
+     * @brief 禁止赋值
+     */
+    DamengDatabaseSink &operator=(const DamengDatabaseSink &);
 
     bool connected_;          // 是否已连上达梦；占位实现永远是 false
     std::string lastError_;   // 最近一次失败原因，便于以后真正接入时排查

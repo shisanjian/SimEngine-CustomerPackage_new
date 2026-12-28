@@ -32,7 +32,7 @@ struct ManeuverFact {
     double speedMps = 0.0;       ///< 地速（米/秒）
     int alive = 1;               ///< 1 存活，0 已被摧毁
 
-    static const char *topic() { return "simrecord/maneuver"; }
+    static const char *topic(void) { return "simrecord/maneuver"; }
 };
 
 /** @brief 一次探测。同一目标每个扫描周期命中都会记一条，第一条就是发现时刻。 */
@@ -44,7 +44,7 @@ struct DetectionFact {
     double latitude = 0.0;       ///< 目标纬度
     double longitude = 0.0;      ///< 目标经度
 
-    static const char *topic() { return "simrecord/detection"; }
+    static const char *topic(void) { return "simrecord/detection"; }
 };
 
 /** @brief 一次发射成功。失败的发射不记。 */
@@ -57,7 +57,7 @@ struct LaunchFact {
     double longitude = 0.0;   ///< 出发经度
     double headingDeg = 0.0;  ///< 初始航向
 
-    static const char *topic() { return "simrecord/launch"; }
+    static const char *topic(void) { return "simrecord/launch"; }
 };
 
 /** @brief 一次命中。位置是命中瞬间导弹的经纬度。 */
@@ -70,7 +70,7 @@ struct HitFact {
     double latitude = 0.0;    ///< 命中点纬度
     double longitude = 0.0;   ///< 命中点经度
 
-    static const char *topic() { return "simrecord/hit"; }
+    static const char *topic(void) { return "simrecord/hit"; }
 };
 
 }  // namespace simrecord

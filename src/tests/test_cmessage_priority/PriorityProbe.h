@@ -22,7 +22,7 @@ struct PriorityProbeControl {
     std::vector<std::string> order;  ///< handleMessage 见到的消息名，按实际处理顺序
     bool finished;                   ///< finish() 已跑过
 
-    PriorityProbeControl() : finished(false) {}
+    PriorityProbeControl(void) : finished(false) {}
 };
 
 extern PriorityProbeControl g_priorityProbe;
@@ -31,10 +31,12 @@ extern PriorityProbeControl g_priorityProbe;
  * @brief 探针模块：initialize 投下 6 条消息，handleMessage 只记录名字。
  */
 class PriorityProbe : public omnetpp::cSimpleModule {
+public:
+    virtual ~PriorityProbe(void) {}
 protected:
-    void initialize() override;
-    void handleMessage(omnetpp::cMessage *msg) override;
-    void finish() override;
+    virtual void initialize(void) override;
+    virtual void handleMessage(omnetpp::cMessage *msg) override;
+    virtual void finish(void) override;
 
     /** @brief 设优先级后预约到指定仿真时刻（消息尚未入 FES 时才能改优先级）。 */
     void scheduleNamed(omnetpp::simtime_t when, const char *name, int priority);

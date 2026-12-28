@@ -20,12 +20,16 @@ using namespace omnetpp;  // 引入 OMNeT++ 命名空间，使 cMessage、simTim
 
 namespace models {  // 进入 models 命名空间，与头文件中的 FireControl 定义对应
 
-Define_Module(FireControl);  // OMNeT++ 模块注册宏：把 C++ 类 FireControl 注册到仿真内核，使 NED 中的 FireControl 能实例化
+/**
+ * @brief OMNeT++ 模块注册宏：把 C++ 类 FireControl 注册到仿真内核，使 NED 中的 FireControl 能实例化
+ */
+Define_Module(FireControl);
 
 /**
  * @brief 取消自动发射/命令延迟发射的定时消息。
+ * 对象销毁时由 C++ 运行时调用
  */
-FireControl::~FireControl() {  // 对象销毁时由 C++ 运行时调用
+FireControl::~FireControl(void) {
     cancelAndDelete(autoLaunchEvent_);  // 取消并释放 NED autoLaunchTime 闹钟
     autoLaunchEvent_ = nullptr;         // 成员指针置空
     cancelAndDelete(orderLaunchEvent_);  // 取消并释放收到命令后 launchDelay 闹钟
@@ -34,8 +38,9 @@ FireControl::~FireControl() {  // 对象销毁时由 C++ 运行时调用
 
 /**
  * @brief 读弹舱与导弹规格；autoLaunchTime>=0 时不靠 C2 也会到点发射。
+ * 由 ComponentBase::initialize 按阶段调用
  */
-void FireControl::initializeComponent(int stage) {  // 由 ComponentBase::initialize 按阶段调用
+void FireControl::initializeComponent(int stage) {
     if (stage == 0) {  // 第一阶段：读参并可能预约自动发射
         magazine_ = par("magazine").intValue();                      // 读取剩余弹数
         assignedTarget_ = par("assignedTarget").stdstringValue();    // 读取预分配目标 ID，可空
@@ -64,15 +69,20 @@ void FireControl::initializeComponent(int stage) {  // 由 ComponentBase::initia
 
 /**
  * @brief 自动发射或命令延迟到期后调用 tryLaunch。
+ * 每当有消息送达本模块时调用
  */
-void FireControl::handleMessage(cMessage *msg) {  // 每当有消息送达本模块时调用
-    if (msg == autoLaunchEvent_ || msg == orderLaunchEvent_) {  // 两种闹钟都是“该发射了”
+void FireControl::handleMessage(cMessage *msg) {
+    if ((msg == autoLaunchEvent_) || (msg == orderLaunchEvent_)) {  // 两种闹钟都是“该发射了”
         if (msg == autoLaunchEvent_) {  // 若是自动发射闹钟
             autoLaunchEvent_ = nullptr;  // 一次性闹钟，成员先摘掉
         } else {  // 若是命令延迟发射闹钟
             orderLaunchEvent_ = nullptr;  // 一次性闹钟，成员先摘掉
         }  // 闹钟类型分支结束
-        delete msg;     // 释放闹钟消息
+        {
+            cMessage *doomedMsg = msg;
+            delete doomedMsg;     // 释放闹钟消息
+            doomedMsg = nullptr;
+        }
         tryLaunch();    // 校验弹舱/目标后 spawn 导弹
         return;         // 发射处理完毕，提前返回
     }  // 发射闹钟分支结束
@@ -81,13 +91,14 @@ void FireControl::handleMessage(cMessage *msg) {  // 每当有消息送达本模
 
 /**
  * @brief 航迹可补目标；交战命令则预约 launchDelay 后发射。
+ * 基类收到作战报文后调用
  */
-void FireControl::onCombatMessage(CombatMessage *msg) {  // 基类收到作战报文后调用
-    if (!msg) {  // 空指针防御
+void FireControl::onCombatMessage(CombatMessage *msg) {
+    if (!(msg)) {  // 空指针防御
         return;  // 无报文可处理，直接返回
     }  // 报文有效才继续
     PlatformCore *host = hostPlatform();  // 取得本机平台身体
-    if (!host || !host->isAlive()) {  // 本机不存在或已死
+    if ((!(host)) || (!(host->isAlive()))) {  // 本机不存在或已死
         return;  // 本机已死不再接弹，直接返回
     }  // 本机存活才继续
 
@@ -102,14 +113,14 @@ void FireControl::onCombatMessage(CombatMessage *msg) {  // 基类收到作战�
     }  // CK_TRACK_REPORT 分支结束
 
     if (msg->getKind() == CK_ENGAGE_ORDER) {  // 若是 C2 发来的交战命令
-        if (!msg->targetId().empty()) {  // 命令里指定了目标
+        if (!(msg->targetId().empty())) {  // 命令里指定了目标
             assignedTarget_ = msg->targetId();  // 命令指定的目标覆盖原值
         }  // 目标覆盖结束
         SIM_INFO(simlogger::LogCategory::Model) << "[火控] " << host->platformId() << " 收到交战命令 来自="  // 打印收到交战命令日志
                   << msg->sourcePlatform() << " 目标=" << assignedTarget_  // 续写来源平台与目标
                   << " 时刻=" << simTime() << "\n"  // 续写仿真时刻
                   << std::flush;  // 刷新输出
-        if (orderLaunchEvent_ && orderLaunchEvent_->isScheduled()) {  // 已经约了发射
+        if ((orderLaunchEvent_) && (orderLaunchEvent_->isScheduled())) {  // 已经约了发射
             return;  // 不重复 schedule，直接返回
         }  // 重复预约判断结束
         orderLaunchEvent_ = new cMessage("orderLaunchEvent");  // 创建命令延迟发射闹钟
@@ -120,10 +131,11 @@ void FireControl::onCombatMessage(CombatMessage *msg) {  // 基类收到作战�
 
 /**
  * @brief 弹舱、目标存活校验后组发射规格并 spawn；成功则减弹并通知 C2。
+ * 自动或命令延迟到期时调用
  */
-void FireControl::tryLaunch() {  // 自动或命令延迟到期时调用
+void FireControl::tryLaunch(void) {
     PlatformCore *host = hostPlatform();  // 取得本机平台身体
-    if (!host || !host->isAlive()) {  // 射手不存在或已死
+    if ((!(host)) || (!(host->isAlive()))) {  // 射手不存在或已死
         return;  // 无法发射，直接返回
     }  // 射手存活才继续
     if (magazine_ <= 0) {  // 弹舱已空
@@ -137,7 +149,7 @@ void FireControl::tryLaunch() {  // 自动或命令延迟到期时调用
         return;  // 无法发射，直接返回
     }  // 目标 ID 检查结束
     PlatformCore *tgt = PlatformRegistry::instance().find(assignedTarget_);  // 在名册里查目标平台
-    if (!tgt || !tgt->isAlive()) {  // 目标不存在或已摧毁
+    if ((!(tgt)) || (!(tgt->isAlive()))) {  // 目标不存在或已摧毁
         SIM_INFO(simlogger::LogCategory::Model) << "[火控] " << host->platformId() << " 目标 " << assignedTarget_  // 打印目标无效日志
                   << " 不存在或已摧毁\n"  // 续写原因
                   << std::flush;  // 刷新输出
@@ -149,7 +161,7 @@ void FireControl::tryLaunch() {  // 自动或命令延迟到期时调用
 
     ++launched_;  // 本机已发射枚数加一（用于 ID 后缀）
     std::ostringstream id;  // 声明字符串流，拼导弹 platformId
-    if (!missileIdPrefix_.empty()) {  // 若场景指定了 ID 前缀
+    if (!(missileIdPrefix_.empty())) {  // 若场景指定了 ID 前缀
         id << missileIdPrefix_;  // 写入前缀，如 MSL-STK-
     } else {  // 未指定前缀
         id << "MSL-" << host->platformId() << "-";  // 默认带射手 ID 的前缀
@@ -196,8 +208,11 @@ void FireControl::tryLaunch() {  // 自动或命令延迟到期时调用
     }  // 发射成功分支结束
 }  // tryLaunch 结束
 
-/** 仿真结束打印已发射数与余弹。 */
-void FireControl::finish() {  // 仿真结束时由内核调用
+/**
+ * @brief 仿真结束打印已发射数与余弹。
+ * 仿真结束时由内核调用
+ */
+void FireControl::finish(void) {
     PlatformCore *host = hostPlatform();  // 取得本机平台身体
     SIM_INFO(simlogger::LogCategory::Model) << "[火控] " << (host ? host->platformId() : componentId_)  // 打印结束统计
               << " 结束 已发射=" << launched_ << " 余弹=" << magazine_ << "\n"  // 续写已发射数与余弹

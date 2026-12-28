@@ -2,5 +2,5 @@
 simengine_add_executable(test_record_replay
     DIR "${CMAKE_CURRENT_SOURCE_DIR}"
     KIND TEST
-    LINK_LIBS simrecord simfw simauth logger
+    LINK_LIBS simrecord simfw logger
 )

@@ -29,10 +29,10 @@ constexpr unsigned kSleepSliceMs = 50;
 }  // namespace
 
 /** @brief 构造：初始为 Discovered，停止标志置位。 */
-TestHeartbeatB::TestHeartbeatB() {}
+TestHeartbeatB::TestHeartbeatB(void) {}
 
 /** @brief 虚析构（兜底停线程）。 */
-TestHeartbeatB::~TestHeartbeatB() {
+TestHeartbeatB::~TestHeartbeatB(void) {
     stopHeartbeatLoop();  // 兜底：即使宿主漏调 onStop/onUnload 也不会留下野线程
 }
 
@@ -46,8 +46,8 @@ simfw::Result TestHeartbeatB::onLoad(simfw::IPluginContext &ctx) {
 }
 
 /** @brief 初始化：不发首帧（首帧在 onStart，避免宽限期内被误判）。 */
-simfw::Result TestHeartbeatB::onInit() {
-    if (!ctx_) {
+simfw::Result TestHeartbeatB::onInit(void) {
+    if (!(ctx_)) {
         return simfw::Result::error(simfw::Status::BadState,
                                     "test.heartbeat.b：onInit 之前没有 onLoad");
     }
@@ -59,8 +59,8 @@ simfw::Result TestHeartbeatB::onInit() {
 }
 
 /** @brief 启动：发首帧 + 提交心跳循环任务。 */
-simfw::Result TestHeartbeatB::onStart() {
-    if (!ctx_) {
+simfw::Result TestHeartbeatB::onStart(void) {
+    if (!(ctx_)) {
         return simfw::Result::error(simfw::Status::BadState,
                                     "test.heartbeat.b：onStart 之前没有 onLoad");
     }
@@ -70,7 +70,7 @@ simfw::Result TestHeartbeatB::onStart() {
 
     stop_.store(false);
     try {
-        worker_ = ctx_->threadPool().submit([this]() { heartbeatLoop(); });
+        worker_ = ctx_->threadPool().submit([this](void) { heartbeatLoop(); });
     } catch (const std::exception &ex) {
         stop_.store(true);
         ctx_->logError(std::string("test.heartbeat.b：提交心跳任务失败: ") + ex.what());
@@ -85,7 +85,7 @@ simfw::Result TestHeartbeatB::onStart() {
 }
 
 /** @brief 停止：先停心跳线程，再补发终态帧。 */
-simfw::Result TestHeartbeatB::onStop() {
+simfw::Result TestHeartbeatB::onStop(void) {
     stopHeartbeatLoop();                      // 先停线程：之后不会再有自动帧
     hb_.beat(simfw::PluginState::Stopped);    // 终态帧：监控立即判 NormalStop
     state_ = simfw::PluginState::Stopped;
@@ -96,7 +96,7 @@ simfw::Result TestHeartbeatB::onStop() {
 }
 
 /** @brief 卸载：兜底停线程并清空上下文。 */
-simfw::Result TestHeartbeatB::onUnload() {
+simfw::Result TestHeartbeatB::onUnload(void) {
     stopHeartbeatLoop();
     state_ = simfw::PluginState::Stopped;
     ctx_ = nullptr;
@@ -104,25 +104,27 @@ simfw::Result TestHeartbeatB::onUnload() {
 }
 
 /** @brief 心跳循环（跑在宿主线程池）：正常段 beat()，静默段什么都不发。 */
-void TestHeartbeatB::heartbeatLoop() {
+void TestHeartbeatB::heartbeatLoop(void) {
     unsigned beatIndex = 0;
-    while (!stop_.load()) {
+    while (!(stop_.load())) {
         simfw::IPluginContext *ctx = ctx_;
         const unsigned phase = beatIndex % kCycleSec;
         const bool silent = phase >= (kCycleSec - kSilentSec);
 
-        if (!silent) {
-            if (phase == 0 && beatIndex != 0 && ctx) {
+        if (!(silent)) {
+            if ((phase == 0) && (beatIndex != 0) && (ctx)) {
                 ctx->logInfo("test.heartbeat.b：恢复心跳上报（模拟故障恢复）");
             }
             hb_.beat();  // 正常段：每秒一条（tickSeq 保持 0 —— 本插件不响应节拍）
-        } else if (phase == (kCycleSec - kSilentSec) && ctx) {
+        } else if ((phase == (kCycleSec - kSilentSec)) && (ctx)) {
             ctx->logWarn("test.heartbeat.b：进入静默窗口 " + std::to_string(kSilentSec) +
                          "s（模拟断联，暂停心跳）");
+        } else {
+            /* 其余情况保持原处理 */
         }
 
         ++beatIndex;
-        for (unsigned slept = 0; slept < kBeatIntervalMs && !stop_.load();
+        for (unsigned slept = 0; (slept < kBeatIntervalMs) && (!(stop_.load()));
              slept += kSleepSliceMs) {
             std::this_thread::sleep_for(std::chrono::milliseconds(kSleepSliceMs));
         }
@@ -130,7 +132,7 @@ void TestHeartbeatB::heartbeatLoop() {
 }
 
 /** @brief 通知心跳循环退出并等它真正结束（幂等）。 */
-void TestHeartbeatB::stopHeartbeatLoop() {
+void TestHeartbeatB::stopHeartbeatLoop(void) {
     stop_.store(true);
     if (worker_.valid()) {
         worker_.wait();  // 等线程真正结束：避免它在插件析构后还访问成员
@@ -140,8 +142,8 @@ void TestHeartbeatB::stopHeartbeatLoop() {
 
 namespace {
 
-/** 构造并返回本插件的静态清单信息。 */
-const simfw::PluginManifest *makeManifest() {
+/** @brief 构造并返回本插件的静态清单信息。 */
+const simfw::PluginManifest *makeManifest(void) {
     static simfw::PluginManifest m;
     m.id = "test.heartbeat.b";
     m.name = "状态监控自测插件 B（周期断联）";
@@ -153,7 +155,7 @@ const simfw::PluginManifest *makeManifest() {
 #else
     m.os = "linux";
 #endif
-    m.arch = "x86_64";
+    m.arch = simfw::hostArch();
 #if defined(__clang__)
     m.compiler = "mingw-clang";
 #elif defined(__GNUC__)
@@ -171,14 +173,16 @@ const simfw::PluginManifest *makeManifest() {
     return &m;
 }
 
-/** 工厂：创建 TestHeartbeatB 实例。 */
-simfw::IPlugin *createPlugin() {
+/** @brief 工厂：创建 TestHeartbeatB 实例。 */
+simfw::IPlugin *createPlugin(void) {
     return new TestHeartbeatB();
 }
 
-/** 工厂：销毁插件实例。 */
+/** @brief 工厂：销毁插件实例。 */
 void destroyPlugin(simfw::IPlugin *p) {
-    delete p;
+    simfw::IPlugin *doomed = p;
+    delete doomed;
+    doomed = nullptr;
 }
 
 }  // namespace

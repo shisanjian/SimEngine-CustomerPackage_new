@@ -50,10 +50,10 @@ enum CombatKind {
 
 /** @brief 将阵营字符串（NED 参数 side）解析为枚举。 */
 inline ForceSide parseForceSide(const std::string &s) {
-    if (s == "blue" || s == "Blue" || s == "BLUE") {
+    if ((s == "blue") || (s == "Blue") || (s == "BLUE")) {
         return ForceSide::Blue;
     }
-    if (s == "neutral" || s == "Neutral") {
+    if ((s == "neutral") || (s == "Neutral")) {
         return ForceSide::Neutral;
     }
     return ForceSide::Red;
@@ -61,10 +61,10 @@ inline ForceSide parseForceSide(const std::string &s) {
 
 /** @brief 将平台类别字符串解析为枚举。 */
 inline PlatformKind parsePlatformKind(const std::string &s) {
-    if (s == "missile" || s == "Missile") {
+    if ((s == "missile") || (s == "Missile")) {
         return PlatformKind::Missile;
     }
-    if (s == "aircraft" || s == "Aircraft") {
+    if ((s == "aircraft") || (s == "Aircraft")) {
         return PlatformKind::Aircraft;
     }
     return PlatformKind::Unknown;

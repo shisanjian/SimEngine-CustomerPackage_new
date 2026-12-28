@@ -34,8 +34,8 @@ namespace simrecord {
 /** @brief 一次回放。不占用仿真线程，也不写入录制文件，除非调用方把回放绑到了录制器正在订阅的那条总线上。 */
 class SIMRECORD_API ReplaySession {
 public:
-    ReplaySession();
-    ~ReplaySession();
+    ReplaySession(void);
+    ~ReplaySession(void);
 
     /** @brief 读文件头、索引和每帧校验。版本不对或校验失败则拒绝，不发布任何帧。 */
     bool open(const std::string &path);
@@ -44,16 +44,16 @@ public:
     void setScale(double scale);              ///< <=0 尽快；>0 时墙钟秒 = 仿真秒 / scale
     void setAllowCommands(bool allow);        ///< true 时连退出、改时钟、建删模块也重发
     bool seek(double simTimeSec);             ///< 跳到第一个不早于该仿真时刻的帧。播放中不能跳
-    bool play();                              ///< 启动回放线程
-    void pause();                             ///< 帧与帧之间停住
-    void resume();                            ///< 继续
-    void stop();                              ///< 请求结束并等待线程退出
-    void wait();                              ///< 等到这一场放完
+    bool play(void);                              ///< 启动回放线程
+    void pause(void);                             ///< 帧与帧之间停住
+    void resume(void);                            ///< 继续
+    void stop(void);                              ///< 请求结束并等待线程退出
+    void wait(void);                              ///< 等到这一场放完
 
-    bool playing() const;
-    int published() const;                    ///< 实际 publish 出去的帧数（不含被跳过的命令）
-    int skippedCommands() const;              ///< 因默认策略跳过的命令帧数
-    std::string lastError() const;
+    bool playing(void) const;
+    int published(void) const;                    ///< 实际 publish 出去的帧数（不含被跳过的命令）
+    int skippedCommands(void) const;              ///< 因默认策略跳过的命令帧数
+    std::string lastError(void) const;
 
     /**
      * @brief 在 open 成功之后，按主题和仿真时刻把帧拷出来。不重发到总线。

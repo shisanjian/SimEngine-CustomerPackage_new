@@ -22,8 +22,6 @@
 #include "simrecord/RecordQuery.h"
 #include "simrecord/Recorder.h"
 
-#include <cstring>
-
 namespace sample {
 namespace {
 
@@ -32,7 +30,7 @@ bool inTimeRange(double simTimeSec, double tBeginSec, double tEndSec) {
     if (simTimeSec < tBeginSec) {
         return false;
     }
-    if (tEndSec >= 0.0 && simTimeSec > tEndSec) {
+    if ((tEndSec >= 0.0) && (simTimeSec > tEndSec)) {
         return false;
     }
     return true;
@@ -57,7 +55,7 @@ bool acceptManeuver(const simrecord::ManeuverFact &fact, const char **reason) {
 
 /** @brief 探测要不要留下。雷达或目标对不上就不记。 */
 bool acceptDetection(const simrecord::DetectionFact &fact, const char **reason) {
-    if (fact.radarPlatformId.empty() || fact.targetId.empty()) {
+    if ((fact.radarPlatformId.empty()) || (fact.targetId.empty())) {
         *reason = "雷达或目标 ID 为空";
         return false;
     }
@@ -75,7 +73,7 @@ bool acceptLaunch(const simrecord::LaunchFact &fact, const char **reason) {
 
 /** @brief 命中必须能对上导弹和目标。 */
 bool acceptHit(const simrecord::HitFact &fact, const char **reason) {
-    if (fact.missileId.empty() || fact.targetId.empty()) {
+    if ((fact.missileId.empty()) || (fact.targetId.empty())) {
         *reason = "导弹或目标 ID 为空";
         return false;
     }
@@ -87,19 +85,19 @@ struct CurrentUser {
 };
 
 /**
- * 记录插件使用数据库的例子。池子是宿主建的，本插件不调用 initialize 或 shutdown。
+ * @brief 记录插件使用数据库的例子。池子是宿主建的，本插件不调用 initialize 或 shutdown。
  * 字段登记在结构体上，这里不写 SQL。查询失败不阻止记录文件继续工作。
  */
 void logDatabaseUsage(simfw::IPluginContext &ctx, const char *pluginId) {
     simdb::Database &db = simdb::Database::instance();
-    if (!db.isAvailable()) {
+    if (!(db.isAvailable())) {
         ctx.logInfo(std::string(pluginId) + " 数据库未就绪，跳过示例: " + db.lastError());
         return;
     }
     simdb::Table<CurrentUser> login = simdb::table<CurrentUser>("DUAL");
     login.column("USER", &CurrentUser::name);
     const simdb::Rows<CurrentUser> found = simdb::selectRows(db, login);
-    if (!found.ok() || found.records.empty()) {
+    if ((!(found.ok())) || (found.records.empty())) {
         ctx.logInfo(std::string(pluginId) + " 数据库示例查询失败: " + found.error);
         return;
     }
@@ -119,8 +117,8 @@ std::vector<T> copyInRange(const std::vector<T> &src, double tBeginSec, double t
 
 }  // namespace
 
-RecordPlugin::RecordPlugin()
-    : ctx_(0),
+RecordPlugin::RecordPlugin(void)
+    : ctx_(nullptr),
       state_(simfw::PluginState::Discovered),
       ownsFile_(false),
       recordFile_(),
@@ -130,7 +128,7 @@ RecordPlugin::RecordPlugin()
       subHit_(),
       subState_() {}
 
-RecordPlugin::~RecordPlugin() {
+RecordPlugin::~RecordPlugin(void) {
     seal();
 }
 
@@ -140,7 +138,7 @@ simfw::Result RecordPlugin::onLoad(simfw::IPluginContext &ctx) {
     state_ = simfw::PluginState::Loaded;
     ctx_->logInfo("SampleRecordPlugin 已装载。模型事实经总线进来，本插件过滤后写入记录");
     const std::string recordConfig = ctx_->hostDirectory() + "/config/record.json";
-    if (!simrecord::Recorder::instance().loadTopicConfig(recordConfig)) {
+    if (!(simrecord::Recorder::instance().loadTopicConfig(recordConfig))) {
         ctx_->logInfo("记录主题配置未加载，默认不记录: " +
                       simrecord::Recorder::instance().lastError());
     } else {
@@ -150,8 +148,8 @@ simfw::Result RecordPlugin::onLoad(simfw::IPluginContext &ctx) {
     return simfw::Result::success();
 }
 
-simfw::Result RecordPlugin::onInit() {
-    if (!ctx_) {
+simfw::Result RecordPlugin::onInit(void) {
+    if (!(ctx_)) {
         return simfw::Result::error(simfw::Status::BadState, "no context");
     }
 
@@ -176,8 +174,8 @@ simfw::Result RecordPlugin::onInit() {
     return simfw::Result::success();
 }
 
-simfw::Result RecordPlugin::onStart() {
-    if (!ctx_) {
+simfw::Result RecordPlugin::onStart(void) {
+    if (!(ctx_)) {
         return simfw::Result::error(simfw::Status::BadState, "no context");
     }
 
@@ -199,7 +197,7 @@ simfw::Result RecordPlugin::onStart() {
     const std::string dir = ctx_->hostDirectory() + "/records";
     opt.runStorePath = dir + "/runs.txt";
     const std::string path = simrecord::makeRecordFileName(dir, opt.topic, 0);
-    if (!rec.start(path, opt)) {
+    if (!(rec.start(path, opt))) {
         ctx_->logError("打开记录文件失败: " + rec.lastError());
         return simfw::Result::error(simfw::Status::Failed, rec.lastError());
     }
@@ -211,14 +209,14 @@ simfw::Result RecordPlugin::onStart() {
     return simfw::Result::success();
 }
 
-simfw::Result RecordPlugin::onStop() {
+simfw::Result RecordPlugin::onStop(void) {
     seal();
     healthBeat_.beat(simfw::PluginState::Stopped);
     state_ = simfw::PluginState::Stopped;
     return simfw::Result::success();
 }
 
-simfw::Result RecordPlugin::onUnload() {
+simfw::Result RecordPlugin::onUnload(void) {
     if (ctx_) {
         if (subManeuver_.id != 0) {
             ctx_->eventBus().unsubscribe(simrecord::ManeuverFact::topic(), subManeuver_);
@@ -242,15 +240,15 @@ simfw::Result RecordPlugin::onUnload() {
         }
     }
     healthBeat_.detachFromTick();
-    ctx_ = 0;
+    ctx_ = nullptr;
     return simfw::Result::success();
 }
 
 void *RecordPlugin::queryInterface(const char *iid) {
-    if (iid && std::string(iid) == simrecord::kRecordQueryIid) {
+    if ((iid) && (std::string(iid) == simrecord::kRecordQueryIid)) {
         return static_cast<simrecord::IRecordQuery *>(this);
     }
-    return 0;
+    return nullptr;
 }
 
 std::vector<simrecord::ManeuverFact> RecordPlugin::maneuvers(double tBeginSec, double tEndSec) const {
@@ -273,12 +271,12 @@ std::vector<simrecord::HitFact> RecordPlugin::hits(double tBeginSec, double tEnd
     return copyInRange(hits_, tBeginSec, tEndSec);
 }
 
-std::string RecordPlugin::recordFile() const {
+std::string RecordPlugin::recordFile(void) const {
     std::lock_guard<std::mutex> lock(mu_);
     return recordFile_;
 }
 
-void RecordPlugin::seal() {
+void RecordPlugin::seal(void) {
     bool own = false;
     std::string path;
     {
@@ -287,7 +285,7 @@ void RecordPlugin::seal() {
         ownsFile_ = false;                                 // 先占住，避免结束回调和 onStop 各关一次
         path = recordFile_;
     }
-    if (!own) {
+    if (!(own)) {
         return;
     }
     simrecord::Recorder::instance().stop();                // 写完索引和文件尾，之后可以用 queryEngineFile
@@ -296,10 +294,10 @@ void RecordPlugin::seal() {
     }
 }
 
-void RecordPlugin::logQueryExample() {
+void RecordPlugin::logQueryExample(void) {
     // 只使用进入函数时的那份指针。卸载线程会把 ctx_ 清成空，中途再读成员指针就会访问冲突。
     simfw::IPluginContext *ctx = ctx_;
-    if (!ctx) {
+    if (!(ctx)) {
         return;
     }
     // 查询接口返回的就是发布时的结构体。0 到不设上限 = 这场全部。
@@ -314,13 +312,13 @@ void RecordPlugin::logQueryExample() {
                  " 文件=" + recordFile());
 
     // 文件封口之后，也可以按同一套结构体从 .srec 解出来。插件日志不在这个文件里。
-    if (recordFile_.empty() || ownsFile_) {
+    if ((recordFile_.empty()) || (ownsFile_)) {
         return;
     }
     std::vector<simrecord::StoredFrame> frames;
     std::string error;
-    if (!simrecord::queryEngineFile(recordFile_, simrecord::ManeuverFact::topic(), 0.0, -1.0, &frames,
-                                    &error)) {
+    if (!(simrecord::queryEngineFile(recordFile_, simrecord::ManeuverFact::topic(), 0.0, -1.0, &frames,
+                                    &error))) {
         ctx->logError("按文件查询机动失败: " + error);
         return;
     }
@@ -335,11 +333,11 @@ void RecordPlugin::logQueryExample() {
 }
 
 void RecordPlugin::onManeuver(const simrecord::ManeuverFact &fact) {
-    if (!simrecord::Recorder::instance().topicEnabled(simrecord::ManeuverFact::topic())) {
+    if (!(simrecord::Recorder::instance().topicEnabled(simrecord::ManeuverFact::topic()))) {
         return;
     }
     const char *reason = "";
-    if (!acceptManeuver(fact, &reason)) {
+    if (!(acceptManeuver(fact, &reason))) {
         if (ctx_) {
             ctx_->logInfo(std::string("过滤机动 ") + fact.platformId + " t=" +
                           std::to_string(fact.simTimeSec) + " 原因=" + reason);
@@ -354,11 +352,11 @@ void RecordPlugin::onManeuver(const simrecord::ManeuverFact &fact) {
 }
 
 void RecordPlugin::onDetection(const simrecord::DetectionFact &fact) {
-    if (!simrecord::Recorder::instance().topicEnabled(simrecord::DetectionFact::topic())) {
+    if (!(simrecord::Recorder::instance().topicEnabled(simrecord::DetectionFact::topic()))) {
         return;
     }
     const char *reason = "";
-    if (!acceptDetection(fact, &reason)) {
+    if (!(acceptDetection(fact, &reason))) {
         if (ctx_) {
             ctx_->logInfo(std::string("过滤探测 ") + fact.targetId + " 原因=" + reason);
         }
@@ -376,11 +374,11 @@ void RecordPlugin::onDetection(const simrecord::DetectionFact &fact) {
 }
 
 void RecordPlugin::onLaunch(const simrecord::LaunchFact &fact) {
-    if (!simrecord::Recorder::instance().topicEnabled(simrecord::LaunchFact::topic())) {
+    if (!(simrecord::Recorder::instance().topicEnabled(simrecord::LaunchFact::topic()))) {
         return;
     }
     const char *reason = "";
-    if (!acceptLaunch(fact, &reason)) {
+    if (!(acceptLaunch(fact, &reason))) {
         if (ctx_) {
             ctx_->logInfo(std::string("过滤发射 原因=") + reason);
         }
@@ -398,11 +396,11 @@ void RecordPlugin::onLaunch(const simrecord::LaunchFact &fact) {
 }
 
 void RecordPlugin::onHit(const simrecord::HitFact &fact) {
-    if (!simrecord::Recorder::instance().topicEnabled(simrecord::HitFact::topic())) {
+    if (!(simrecord::Recorder::instance().topicEnabled(simrecord::HitFact::topic()))) {
         return;
     }
     const char *reason = "";
-    if (!acceptHit(fact, &reason)) {
+    if (!(acceptHit(fact, &reason))) {
         if (ctx_) {
             ctx_->logInfo(std::string("过滤命中 原因=") + reason);
         }
@@ -420,13 +418,12 @@ void RecordPlugin::onHit(const simrecord::HitFact &fact) {
 }
 
 void RecordPlugin::onEngineState(const simapi::StateEvent &ev) {
-    if (!ctx_) {
+    if (!(ctx_)) {
         return;
     }
     // 插件侧看到引擎状态只写日志，不把 StateEvent 放进记录文件。
-    ctx_->logInfo(std::string("记录插件看到状态 ") + ev.message);
-    if (std::strcmp(ev.message.c_str(), "sim_end_ok") != 0 &&
-        std::strcmp(ev.message.c_str(), "sim_end_fail") != 0) {
+    ctx_->logInfo(std::string("记录插件看到状态 ") + simapi::stateReasonName(ev.message));
+    if ((ev.message != simengine::StateReason::SimEndOk) && (ev.message != simengine::StateReason::SimEndFail)) {
         return;
     }
     seal();
@@ -435,11 +432,11 @@ void RecordPlugin::onEngineState(const simapi::StateEvent &ev) {
 
 namespace {
 
-const simfw::PluginDependency kDeps[] = {
+const simfw::PluginDependency kDeps[1] = {
     {"simengine.core", "0.1.0", false}
 };
 
-const simfw::PluginManifest *makeManifest() {
+const simfw::PluginManifest *makeManifest(void) {
     static simfw::PluginManifest m;
     m.id = "sample.record";
     m.name = "示例记录插件";
@@ -451,7 +448,7 @@ const simfw::PluginManifest *makeManifest() {
 #else
     m.os = "linux";
 #endif
-    m.arch = "x86_64";
+    m.arch = simfw::hostArch();
 #if defined(__clang__)
     m.compiler = "mingw-clang";
 #elif defined(__GNUC__)
@@ -469,12 +466,14 @@ const simfw::PluginManifest *makeManifest() {
     return &m;
 }
 
-simfw::IPlugin *createPlugin() {
+simfw::IPlugin *createPlugin(void) {
     return new RecordPlugin();
 }
 
 void destroyPlugin(simfw::IPlugin *p) {
-    delete p;
+    simfw::IPlugin *doomed = p;
+    delete doomed;
+    doomed = nullptr;
 }
 
 }  // namespace

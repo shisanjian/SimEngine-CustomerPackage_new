@@ -19,6 +19,7 @@
 #include "simrecord/RunStore.h"
 
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <fstream>
 #include <iostream>
@@ -29,6 +30,7 @@
 
 #if defined(_WIN32)
 #include <direct.h>
+#include <cmath>
 #endif
 
 namespace {
@@ -36,7 +38,7 @@ namespace {
 int g_failed = 0;
 
 void expect(bool cond, const char *what) {
-    if (!cond) {
+    if (!(cond)) {
         std::cout << "失败: " << what << std::endl;
         ++g_failed;
     } else {
@@ -46,10 +48,10 @@ void expect(bool cond, const char *what) {
 
 void wipe(const std::string &path) {
 #if defined(_WIN32)
-    std::system(("rmdir /s /q \"" + path + "\"").c_str());
+    (void)std::system(("rmdir /s /q \"" + path + "\"").c_str());
     _mkdir(path.c_str());
 #else
-    std::system(("rm -rf \"" + path + "\"").c_str());
+    (void)std::system(("rm -rf \"" + path + "\"").c_str());
 #endif
 }
 
@@ -100,7 +102,7 @@ void waitAccepted(simrecord::Recorder &rec, uint64_t before) {
 void teachTopicRecording(simrecord::Recorder &rec) {
     // 1. 进程刚起来时名单是空的。打开文件也不会把没点名的主题写进去。
     expect(rec.queryTopics().empty(), "教学：默认名单为空");
-    expect(!rec.topicEnabled(simrecord::ManeuverFact::topic()), "教学：没配置的机动不记录");
+    expect(!(rec.topicEnabled(simrecord::ManeuverFact::topic())), "教学：没配置的机动不记录");
     simrecord::RecordOptions opt;
     expect(rec.start("test_records/teach-none.srec", opt), "教学：空名单也能开始录制");
     const uint64_t droppedBefore = rec.dropped();
@@ -110,22 +112,22 @@ void teachTopicRecording(simrecord::Recorder &rec) {
     expect(rec.stop(), "教学：空记录收尾");
 
     // 2. 单个增删改查。增加时开关是开的；改只改开关，不删除这一项。
-    expect(!rec.addTopic(""), "教学：空主题名不能增加");
+    expect(!(rec.addTopic("")), "教学：空主题名不能增加");
     expect(rec.lastError() == "主题名为空", "教学：空主题名有明确原因");
     expect(rec.addTopic(simrecord::ManeuverFact::topic()), "教学：增加一个主题");
-    expect(!rec.addTopic(simrecord::ManeuverFact::topic()), "教学：重复增加失败");
+    expect(!(rec.addTopic(simrecord::ManeuverFact::topic())), "教学：重复增加失败");
     expect(rec.lastError() == "主题已存在", "教学：重复增加不覆盖原开关");
     bool topicOn = false;
-    expect(rec.queryTopic(simrecord::ManeuverFact::topic(), &topicOn) && topicOn, "教学：查到刚增加的主题");
+    expect((rec.queryTopic(simrecord::ManeuverFact::topic(), &topicOn)) && (topicOn), "教学：查到刚增加的主题");
     expect(rec.queryTopic(simrecord::ManeuverFact::topic(), 0), "教学：不需要开关值时指针可以为空");
     expect(rec.updateTopic(simrecord::ManeuverFact::topic(), false), "教学：把这一个改成不记录");
-    expect(rec.queryTopic(simrecord::ManeuverFact::topic(), &topicOn) && !topicOn, "教学：改完后项还在，开关是关");
-    expect(!rec.topicEnabled(simrecord::ManeuverFact::topic()), "教学：关掉后 topicEnabled 为假");
-    expect(!rec.updateTopic("no-such", true), "教学：不能改一个名单里没有的主题");
+    expect((rec.queryTopic(simrecord::ManeuverFact::topic(), &topicOn)) && (!(topicOn)), "教学：改完后项还在，开关是关");
+    expect(!(rec.topicEnabled(simrecord::ManeuverFact::topic())), "教学：关掉后 topicEnabled 为假");
+    expect(!(rec.updateTopic("no-such", true)), "教学：不能改一个名单里没有的主题");
     expect(rec.lastError() == "主题不存在", "教学：修改不存在的主题有明确原因");
     expect(rec.removeTopic(simrecord::ManeuverFact::topic()), "教学：删除一个主题");
-    expect(!rec.queryTopic(simrecord::ManeuverFact::topic(), &topicOn), "教学：删除后查不到");
-    expect(!rec.removeTopic(simrecord::ManeuverFact::topic()), "教学：再删一次失败");
+    expect(!(rec.queryTopic(simrecord::ManeuverFact::topic(), &topicOn)), "教学：删除后查不到");
+    expect(!(rec.removeTopic(simrecord::ManeuverFact::topic())), "教学：再删一次失败");
 
     // 3. 一次提交多个。空名和已存在的跳过，返回值只数真正生效的。
     std::vector<std::string> batch;
@@ -150,7 +152,7 @@ void teachTopicRecording(simrecord::Recorder &rec) {
     updates[1].topic = "no-such";
     updates[1].record = true;
     expect(rec.updateTopics(updates) == 1, "教学：一次修改多个，不存在的不新增");
-    expect(rec.queryTopic(simrecord::DetectionFact::topic(), &topicOn) && !topicOn, "教学：多个修改里关掉了探测");
+    expect((rec.queryTopic(simrecord::DetectionFact::topic(), &topicOn)) && (!(topicOn)), "教学：多个修改里关掉了探测");
     std::vector<std::string> removeBatch;
     removeBatch.push_back(simrecord::ManeuverFact::topic());
     removeBatch.push_back("no-such");
@@ -160,22 +162,22 @@ void teachTopicRecording(simrecord::Recorder &rec) {
 
     // 4. 配置文件替换整份名单。失败时必须还是上一份，不能清成空的再报错。
     expect(rec.addTopic(simrecord::HitFact::topic()), "教学：先放一条，用来观察失败加载");
-    expect(!rec.loadTopicConfig("test_records/missing-record.json"), "教学：没有这个配置文件");
+    expect(!(rec.loadTopicConfig("test_records/missing-record.json")), "教学：没有这个配置文件");
     expect(rec.topicEnabled(simrecord::HitFact::topic()), "教学：文件打不开时原名单还在");
     expect(writeText("test_records/bad-record.json", "{"), "教学：写下格式错误的配置");
-    expect(!rec.loadTopicConfig("test_records/bad-record.json"), "教学：格式错误被拒绝");
+    expect(!(rec.loadTopicConfig("test_records/bad-record.json")), "教学：格式错误被拒绝");
     expect(rec.topicEnabled(simrecord::HitFact::topic()), "教学：格式错误不改原名单");
     expect(writeText("test_records/bad-record.json",
                      "{ \"topics\": [ { \"name\": \"simrecord/maneuver\", \"record\": 1 } ] }"),
            "教学：写下 record 不是布尔的配置");
-    expect(!rec.loadTopicConfig("test_records/bad-record.json"), "教学：record 必须是 true 或 false");
+    expect(!(rec.loadTopicConfig("test_records/bad-record.json")), "教学：record 必须是 true 或 false");
     expect(rec.queryTopics().size() == 1, "教学：非法 record 不改原名单");
     expect(writeText("test_records/teach-record.json",
                      "{\n  // 字符串表示这个主题要记录\n  \"topics\": [\"simrecord/launch\", \"simrecord/hit\"]\n}\n"),
            "教学：写下带注释的字符串名单");
     expect(rec.loadTopicConfig("test_records/teach-record.json"), "教学：字符串名单加载成功");
     expect(rec.topicEnabled(simrecord::LaunchFact::topic()) && rec.topicEnabled(simrecord::HitFact::topic()) &&
-               !rec.topicEnabled(simrecord::ManeuverFact::topic()),
+               !(rec.topicEnabled(simrecord::ManeuverFact::topic())),
            "教学：字符串项默认打开，旧名单被整份换掉");
     expect(writeText("test_records/teach-record.json",
                      "{ \"topics\": ["
@@ -193,7 +195,7 @@ void teachTopicRecording(simrecord::Recorder &rec) {
     // 5. 文件已经打开之后再改名单，下一拍就按新名单决定进不进文件。
     expect(rec.start("test_records/teach-switch.srec", opt), "教学：开始一场用来开关主题");
     rec.noteManeuver(maneuver(1.0, "BEFORE"));
-    expect(rec.accepted() == 0 && rec.dropped() == 0, "教学：录制中未打开的主题仍不入队");
+    expect((rec.accepted() == 0) && (rec.dropped() == 0), "教学：录制中未打开的主题仍不入队");
     expect(rec.addTopic(simrecord::ManeuverFact::topic()), "教学：录制中增加机动");
     rec.noteManeuver(maneuver(1.0, "MOVE"));
     expect(rec.addTopic(simrecord::DetectionFact::topic()), "教学：录制中增加探测");
@@ -207,7 +209,7 @@ void teachTopicRecording(simrecord::Recorder &rec) {
     rec.noteDetection(seen);
     expect(rec.removeTopic(simrecord::ManeuverFact::topic()), "教学：录制中删掉机动");
     rec.noteManeuver(maneuver(3.0, "AFTER"));
-    expect(rec.accepted() == 2 && rec.dropped() == 0, "教学：关掉和删掉之后不再入队");
+    expect((rec.accepted() == 2) && (rec.dropped() == 0), "教学：关掉和删掉之后不再入队");
     expect(rec.stop(), "教学：开关那场收尾");
     std::vector<simrecord::StoredFrame> switched;
     std::string error;
@@ -220,24 +222,25 @@ void teachTopicRecording(simrecord::Recorder &rec) {
     expect(rec.addTopics(std::vector<std::string>(1, simrecord::ManeuverFact::topic())) == 1, "教学：为盖戳打开机动");
     expect(rec.addTopic(simapi::StateEvent::topic()), "教学：为盖戳打开状态");
     rec.setSimTimeSec(1.5);
-    expect(rec.simTimeSec() == 1.5, "教学：读回刚写下的仿真秒");
+    expect(std::fabs(rec.simTimeSec() - 1.5) <= 1e-12, "教学：读回刚写下的仿真秒");
     expect(rec.start("test_records/teach-stamp.srec", opt), "教学：开始一场用来看时间戳");
     rec.noteManeuver(maneuver(4.0, "OWN-TIME"));
     simfw::EventBus stampBus;
     rec.attach(stampBus);
     const uint64_t beforeState = rec.accepted();
-    stampBus.publish(simapi::StateEvent(simengine::SimulationState::Running, "stamped"));
+    stampBus.publish(simapi::StateEvent(simengine::SimulationState::Running,
+                                        simengine::StateReason::Running));
     waitAccepted(rec, beforeState);
     rec.detach();
     expect(rec.stop(), "教学：盖戳那场收尾");
     std::vector<simrecord::StoredFrame> stamped;
     expect(simrecord::queryBySimTime("test_records/teach-stamp.srec", simrecord::ManeuverFact::topic(), 0.0, -1.0,
                                     simrecord::TimeOrder::Ascending, &stamped, &error) &&
-               stamped.size() == 1 && stamped[0].simTimeSec == 4.0,
+               (stamped.size() == 1) && (std::fabs(stamped[0].simTimeSec - 4.0) <= 1e-12),
            "教学：机动用自己的仿真秒，不用录制器里的 1.5");
     expect(simrecord::queryBySimTime("test_records/teach-stamp.srec", simapi::StateEvent::topic(), 0.0, -1.0,
                                     simrecord::TimeOrder::Ascending, &stamped, &error) &&
-               stamped.size() == 1 && stamped[0].simTimeSec == 1.5,
+               (stamped.size() == 1) && (std::fabs(stamped[0].simTimeSec - 1.5) <= 1e-12),
            "教学：状态帧盖上 setSimTimeSec 的仿真秒");
     rec.setSimTimeSec(0.0);
 
@@ -275,17 +278,17 @@ void teachTopicRecording(simrecord::Recorder &rec) {
            "教学：多个主题按仿真秒正序查出 5 帧");
     simrecord::ManeuverFact decoded;
     expect(ordered.size() == 5 && simrecord::decodeStoredManeuver(ordered[0], &decoded) && decoded.platformId == "A" &&
-               simrecord::decodeStoredManeuver(ordered[1], &decoded) && decoded.platformId == "B" &&
-               simrecord::decodeStoredManeuver(ordered[2], &decoded) && decoded.platformId == "C" &&
-               ordered[3].topic == simrecord::DetectionFact::topic() && ordered[3].simTimeSec == 4.0 &&
-               simrecord::decodeStoredManeuver(ordered[4], &decoded) && decoded.platformId == "D",
+               (simrecord::decodeStoredManeuver(ordered[1], &decoded)) && (decoded.platformId == "B") && 
+               (simrecord::decodeStoredManeuver(ordered[2], &decoded)) && (decoded.platformId == "C") && 
+               (ordered[3].topic == simrecord::DetectionFact::topic()) && (std::fabs(ordered[3].simTimeSec - 4.0) <= 1e-12) && 
+               (simrecord::decodeStoredManeuver(ordered[4], &decoded)) && (decoded.platformId == "D"),
            "教学：同一仿真秒按记录序号，B 在 C 前面");
     expect(simrecord::queryBySimTime("test_records/teach-order.srec", both, 0.0, -1.0,
                                     simrecord::TimeOrder::Descending, &ordered, &error) &&
-               ordered.size() == 5 && ordered[0].simTimeSec == 5.0 && ordered[4].simTimeSec == 1.0,
+               (ordered.size() == 5) && (std::fabs(ordered[0].simTimeSec - 5.0) <= 1e-12) && (std::fabs(ordered[4].simTimeSec - 1.0) <= 1e-12),
            "教学：倒序从最晚的仿真秒开始");
     expect(ordered.size() == 5 && simrecord::decodeStoredManeuver(ordered[2], &decoded) && decoded.platformId == "C" &&
-               simrecord::decodeStoredManeuver(ordered[3], &decoded) && decoded.platformId == "B",
+               (simrecord::decodeStoredManeuver(ordered[3], &decoded)) && (decoded.platformId == "B"),
            "教学：倒序里同一仿真秒也反过来，C 在 B 前面");
     expect(simrecord::queryBySimTime("test_records/teach-order.srec", simrecord::ManeuverFact::topic(), 2.0, 4.0,
                                     simrecord::TimeOrder::Ascending, &ordered, &error) &&
@@ -298,29 +301,29 @@ void teachTopicRecording(simrecord::Recorder &rec) {
            "教学：多个主题正序序列化");
     std::vector<simrecord::StoredFrame> fromBytes;
     expect(simrecord::decodeSerializedFrames(serial, &fromBytes) && fromBytes.size() == 5 &&
-               fromBytes[0].simTimeSec == 1.0 && fromBytes[4].simTimeSec == 5.0,
+               (std::fabs(fromBytes[0].simTimeSec - 1.0) <= 1e-12) && (std::fabs(fromBytes[4].simTimeSec - 5.0) <= 1e-12),
            "教学：序列化字节能按原顺序解回");
     expect(simrecord::decodeStoredManeuver(fromBytes[0], &decoded) && decoded.platformId == "A",
            "教学：解回来的载荷仍是原来的机动");
     simrecord::ReplaySession opened;
     std::vector<unsigned char> fromSession;
     expect(opened.open("test_records/teach-order.srec") &&
-               opened.collectSerialized(both, 0.0, -1.0, simrecord::TimeOrder::Ascending, &fromSession) &&
+               (opened.collectSerialized(both, 0.0, -1.0, simrecord::TimeOrder::Ascending, &fromSession)) && 
                fromSession == serial,
            "教学：已打开的回放会话查出的字节与文件查询相同");
     std::vector<unsigned char> broken = serial;
-    if (!broken.empty()) {
+    if (!(broken.empty())) {
         broken.pop_back();
     }
     std::vector<simrecord::StoredFrame> leftover(1);
-    expect(!simrecord::decodeSerializedFrames(broken, &leftover) && leftover.empty(), "教学：缺一字节不能解");
+    expect((!(simrecord::decodeSerializedFrames(broken, &leftover))) && (leftover.empty()), "教学：缺一字节不能解");
     broken = serial;
     broken.push_back(0);
     leftover.push_back(simrecord::StoredFrame());
-    expect(!simrecord::decodeSerializedFrames(broken, &leftover) && leftover.empty(), "教学：多一字节不能解");
-    expect(!simrecord::queryBySimTime("test_records/no-such.srec", "", 0.0, -1.0, simrecord::TimeOrder::Ascending,
-                                     &ordered, &error) &&
-               !error.empty(),
+    expect((!(simrecord::decodeSerializedFrames(broken, &leftover))) && (leftover.empty()), "教学：多一字节不能解");
+    expect(!(simrecord::queryBySimTime("test_records/no-such.srec", "", 0.0, -1.0, simrecord::TimeOrder::Ascending,
+                                     &ordered, &error)) &&
+               !(error.empty()),
            "教学：文件不存在时查询失败并给出原因");
 
     // 后面的旧示例仍要自己的主题名单，这里先清空，并让仿真秒回到 0。
@@ -331,12 +334,12 @@ void teachTopicRecording(simrecord::Recorder &rec) {
     }
     rec.removeTopics(leftNames);
     rec.setSimTimeSec(0.0);
-    expect(!rec.recording() && rec.queryTopics().empty(), "教学：示例结束时没有在录，名单也是空的");
+    expect((!(rec.recording())) && (rec.queryTopics().empty()), "教学：示例结束时没有在录，名单也是空的");
 }
 
 }  // namespace
 
-int main() {
+int main(void) {
     wipe("test_records");
     simlogger::PerfStats::reset();
 
@@ -391,7 +394,7 @@ int main() {
     simfw::EventBus recordBus;
     rec.attach(recordBus);                                 // 同时录总线状态
     const uint64_t before = rec.accepted();
-    simapi::StateEvent state(simengine::SimulationState::Running, "running-marker");
+    simapi::StateEvent state(simengine::SimulationState::Running, simengine::StateReason::Running);
     recordBus.publish(state);
     bool sawState = false;
     for (int i = 0; i < 50; ++i) {
@@ -431,26 +434,26 @@ int main() {
     std::vector<simrecord::StoredFrame> twoFrames;
     expect(simrecord::queryBySimTime("test_records/run.srec", twoTopics, 0.0, -1.0,
                                     simrecord::TimeOrder::Ascending, &twoFrames, &serialError) &&
-               twoFrames.size() == 2 && twoFrames[0].simTimeSec == 1.0 && twoFrames[1].simTimeSec == 4.0,
+               (twoFrames.size() == 2) && (std::fabs(twoFrames[0].simTimeSec - 1.0) <= 1e-12) && (std::fabs(twoFrames[1].simTimeSec - 4.0) <= 1e-12),
            "多个主题按仿真时刻顺序查出机动和命中");
     expect(simrecord::querySerializedBySimTime("test_records/run.srec", simrecord::ManeuverFact::topic(),
                                               0.0, -1.0, simrecord::TimeOrder::Descending, &serial,
                                               &serialError) &&
-               simrecord::decodeSerializedFrames(serial, &serialFrames) && serialFrames.size() == 1 &&
-               serialFrames[0].simTimeSec == 1.0,
+               (simrecord::decodeSerializedFrames(serial, &serialFrames)) && (serialFrames.size() == 1) && 
+               std::fabs(serialFrames[0].simTimeSec - 1.0) <= 1e-12,
            "单个主题的倒序序列化只有那一拍机动");
 
     simrecord::FileRunStore runs("test_records/runs.txt");
     const std::vector<simrecord::RunRecord> runRows = runs.load();
-    expect(!runRows.empty() && runRows[0].scenario == "demo-scenario", "运行记录里有场景名");
-    expect(!runRows.empty() && runRows[0].topic == "红方交战", "运行记录里有录制主题");
+    expect((!(runRows.empty())) && (runRows[0].scenario == "demo-scenario"), "运行记录里有场景名");
+    expect((!(runRows.empty())) && (runRows[0].topic == "红方交战"), "运行记录里有录制主题");
     expect(simrecord::DatabaseRunStore().append(simrecord::RunRecord()) == false, "数据库运行记录占位拒绝写入");
     expect(simlogger::PerfStats::snapshot().recordBytes > 0, "性能快照里有录制字节");
 
     std::vector<std::string> order;
     simfw::EventBus playBus;
     playBus.subscribe<simapi::StateEvent>([&order](const simapi::StateEvent &event) {
-        order.push_back(std::string("state:") + event.message);
+        order.push_back(std::string("state:") + simapi::stateReasonName(event.message));
     });
     playBus.subscribe<simrecord::ManeuverFact>([&order](const simrecord::ManeuverFact &fact) {
         order.push_back(std::string("move:") + fact.platformId);
@@ -473,14 +476,14 @@ int main() {
     replay.setScale(0);                                    // 尽快重发，测试不跟墙钟睡
     expect(replay.play(), "开始回放");
     replay.wait();
-    for (int i = 0; i < 50 && order.size() < 5; ++i) {     // 发布在总线线程，等它派发完
+    for (int i = 0; (i < 50) && (order.size() < 5); ++i) {     // 发布在总线线程，等它派发完
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     expect(quitCount == 0, "默认不重发退出命令");
     expect(replay.skippedCommands() >= 1, "退出命令被计为跳过");
     expect(order.size() >= 5, "重发了状态、机动、探测、发射、命中");
     if (order.size() >= 5) {
-        expect(order[0] == "state:running-marker", "仿真时刻 0 的状态在最前");
+        expect(order[0] == "state:running", "仿真时刻 0 的状态在最前");
         expect(order[1] == "move:RED-1", "t=1 是机动");
         expect(order[2] == "detect:RED-1", "t=2 是探测");
         expect(order[3] == "launch:M-1", "t=3 是发射");
@@ -493,13 +496,13 @@ int main() {
         bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
     }
     if (bytes.size() > 32) {
-        bytes[bytes.size() - 8] ^= 0xff;                   // 改坏文件尾里的索引校验
+        bytes[bytes.size() - 8] ^= (0xFF);                   // 改坏文件尾里的索引校验
         std::ofstream out("test_records/bad.srec", std::ios::binary);
         out.write(reinterpret_cast<char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-        bytes[bytes.size() - 8] ^= 0xff;                   // 内存里改回去，后面还要做版本测试
+        bytes[bytes.size() - 8] ^= (0xFF);                   // 内存里改回去，后面还要做版本测试
     }
     simrecord::ReplaySession bad;
-    expect(!bad.open("test_records/bad.srec"), "校验失败的文件被拒绝");
+    expect(!(bad.open("test_records/bad.srec")), "校验失败的文件被拒绝");
 
     if (bytes.size() > 8) {
         bytes[8] = 99;                                     // 版本号改成不认识的
@@ -507,7 +510,7 @@ int main() {
         out.write(reinterpret_cast<char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
     }
     simrecord::ReplaySession ver;
-    expect(!ver.open("test_records/ver.srec"), "版本不对的文件被拒绝");
+    expect(!(ver.open("test_records/ver.srec")), "版本不对的文件被拒绝");
 
     simrecord::RecordOptions dropOpt;
     dropOpt.queueCapacity = 2;
@@ -528,14 +531,14 @@ int main() {
     dropReplay.setScale(0);
     expect(dropReplay.play(), "回放丢帧后剩下的帧");
     dropReplay.wait();
-    for (int i = 0; i < 50 && dropMoves < 2; ++i) {
+    for (int i = 0; (i < 50) && (dropMoves < 2); ++i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     expect(dropMoves == 2, "回放只看到没被丢掉的 2 帧");
 
     const std::string named = simrecord::makeRecordFileName("test_records", "红方交战", 0);
     expect(named.find("红方交战") != std::string::npos, "记录文件名带主题");
-    expect(named.size() > 8 && named.compare(named.size() - 5, 5, ".srec") == 0, "记录文件名以 .srec 结尾");
+    expect((named.size() > 8) && (named.compare(named.size() - 5, 5, ".srec") == 0), "记录文件名以 .srec 结尾");
     {
         std::ofstream touch(named.c_str(), std::ios::binary);
         touch << "x";
@@ -564,7 +567,7 @@ int main() {
     expect(simrecord::ReplayService::instance().request("test_records/run.srec", 0.0, -1.0),
            "录制进行中可以请求回放");
     simrecord::ReplayService::instance().wait();
-    for (int i = 0; i < 50 && replayMoves < 1; ++i) {
+    for (int i = 0; (i < 50) && (replayMoves < 1); ++i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     expect(replayMoves >= 1, "回放总线收到上一场的机动");
@@ -578,7 +581,7 @@ int main() {
     int oldCount = 0;
     simfw::EventBus livePlay;
     livePlay.subscribe<simrecord::ManeuverFact>([&liveCount, &oldCount](const simrecord::ManeuverFact &fact) {
-        if (fact.platformId == "LIVE" || fact.platformId == "LIVE-ONLY") {
+        if ((fact.platformId == "LIVE") || (fact.platformId == "LIVE-ONLY")) {
             ++liveCount;
         }
         if (fact.platformId == "RED-1") {
@@ -591,7 +594,7 @@ int main() {
     liveReplay.setScale(0);
     expect(liveReplay.play(), "回放本场记录");
     liveReplay.wait();
-    for (int i = 0; i < 50 && liveCount < 2; ++i) {
+    for (int i = 0; (i < 50) && (liveCount < 2); ++i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     expect(liveCount == 2, "本场文件只有本场的两帧机动");
@@ -607,7 +610,7 @@ int main() {
     rec.noteManeuver(maneuver(2.0, "SKIP"));
     expect(rec.accepted() == pausedAt, "暂停期间的机动不入队");
     expect(rec.resumeRecording(), "继续录制到同一个文件");
-    expect(!rec.recordingPaused(), "继续之后不再暂停");
+    expect(!(rec.recordingPaused()), "继续之后不再暂停");
     rec.noteManeuver(maneuver(3.0, "KEEP-2"));
     expect(rec.stop(), "暂停测试收尾");
 
@@ -618,7 +621,7 @@ int main() {
            "查询引擎记录");
     expect(stored.size() == 2, "查询只看到暂停前后的两帧");
     simrecord::ManeuverFact decoded;
-    expect(!stored.empty() && simrecord::decodeStoredManeuver(stored[0], &decoded) &&
+    expect(!(stored.empty()) && simrecord::decodeStoredManeuver(stored[0], &decoded) &&
                decoded.platformId == "KEEP-1",
            "反序列化出暂停前的机动");
     if (stored.size() >= 2) {
@@ -632,12 +635,12 @@ int main() {
     expect(simrecord::serializePluginPayload("EchoNote", "插件自己的内容", &pluginBytes), "序列化插件对象");
     expect(pluginStore.append("EchoNote", 2.5, pluginBytes), "插件追加一条");
     std::vector<simrecord::PluginObject> pluginRows;
-    expect(pluginStore.query("EchoNote", 0.0, -1.0, &pluginRows) && pluginRows.size() == 1, "打开期间能查到插件数据");
+    expect((pluginStore.query("EchoNote", 0.0, -1.0, &pluginRows)) && (pluginRows.size() == 1), "打开期间能查到插件数据");
     std::string pluginType;
     std::string pluginText;
-    expect(!pluginRows.empty() &&
-               simrecord::deserializePluginPayload(pluginRows[0].payload, &pluginType, &pluginText) &&
-               pluginType == "EchoNote" && pluginText == "插件自己的内容",
+    expect(!(pluginRows.empty()) &&
+               (simrecord::deserializePluginPayload(pluginRows[0].payload, &pluginType, &pluginText)) && 
+               (pluginType == "EchoNote") && (pluginText == "插件自己的内容"),
            "反序列化插件对象");
     const std::string pluginPath = pluginStore.path();
     expect(pluginStore.close(), "插件记录封口");
@@ -645,22 +648,22 @@ int main() {
     expect(simrecord::queryPluginFile(pluginPath, "EchoNote", 0.0, -1.0, &pluginRows, &queryError) &&
                pluginRows.size() == 1,
            "从插件文件再查一次");
-    expect(!simrecord::queryEngineFile(pluginPath, "", 0.0, -1.0, &stored, &queryError), "引擎查询拒绝插件文件");
-    expect(!simrecord::queryPluginFile("test_records/pause.srec", "", 0.0, -1.0, &pluginRows, &queryError),
+    expect(!(simrecord::queryEngineFile(pluginPath, "", 0.0, -1.0, &stored, &queryError)), "引擎查询拒绝插件文件");
+    expect(!(simrecord::queryPluginFile("test_records/pause.srec", "", 0.0, -1.0, &pluginRows, &queryError)),
            "插件查询拒绝引擎记录");
     expect(pluginPath.find("pause.srec") == std::string::npos, "插件文件不是这场仿真的 srec");
-    expect(!rec.recording() && !rec.pauseRecording(), "没在录制时不能暂停");
+    expect((!(rec.recording())) && (!(rec.pauseRecording())), "没在录制时不能暂停");
 
     std::vector<simrecord::StoredFrame> window;
     expect(simrecord::queryEngineFile("test_records/pause.srec", simrecord::ManeuverFact::topic(), 2.5, 4.0,
                                       &window, &queryError) &&
                window.size() == 1,
            "按仿真时刻过滤只留下继续之后的那一帧");
-    expect(!window.empty() && simrecord::decodeStoredManeuver(window[0], &decoded) &&
+    expect(!(window.empty()) && simrecord::decodeStoredManeuver(window[0], &decoded) &&
                decoded.platformId == "KEEP-2",
            "过滤结果反序列化是 KEEP-2");
     simrecord::DetectionFact notDetect;
-    expect(!window.empty() && !simrecord::decodeStoredDetection(window[0], &notDetect), "机动帧不能按探测去解");
+    expect((!(window.empty())) && (!(simrecord::decodeStoredDetection(window[0], &notDetect))), "机动帧不能按探测去解");
 
     std::vector<simrecord::StoredFrame> firstRun;
     expect(simrecord::queryEngineFile("test_records/run.srec", "", 0.0, -1.0, &firstRun, &queryError) &&
@@ -673,13 +676,13 @@ int main() {
         simrecord::DetectionFact detection;
         simrecord::LaunchFact launch;
         simrecord::HitFact hitFact;
-        if (simrecord::decodeStoredDetection(firstRun[i], &detection) && detection.targetId == "RED-1") {
+        if ((simrecord::decodeStoredDetection(firstRun[i], &detection)) && (detection.targetId == "RED-1")) {
             sawDetect = true;
         }
-        if (simrecord::decodeStoredLaunch(firstRun[i], &launch) && launch.missileId == "M-1") {
+        if ((simrecord::decodeStoredLaunch(firstRun[i], &launch)) && (launch.missileId == "M-1")) {
             sawLaunch = true;
         }
-        if (simrecord::decodeStoredHit(firstRun[i], &hitFact) && hitFact.targetId == "RED-1") {
+        if ((simrecord::decodeStoredHit(firstRun[i], &hitFact)) && (hitFact.targetId == "RED-1")) {
             sawHit = true;
         }
     }
@@ -695,13 +698,13 @@ int main() {
     std::vector<simrecord::PluginObject> filtered;
     expect(duringPause.query("EchoNote", 0.0, 2.0, &filtered) && filtered.size() == 1,
            "按类型和时刻过滤只剩 t=1 的 EchoNote");
-    expect(duringPause.query("Missing", 0.0, -1.0, &filtered) && filtered.empty(), "没有的类型查出来是空的");
+    expect((duringPause.query("Missing", 0.0, -1.0, &filtered)) && (filtered.empty()), "没有的类型查出来是空的");
     const std::string secondPluginPath = duringPause.path();
     expect(duringPause.close(), "第二份插件记录封口");
     std::string badType;
     std::string badText;
     std::vector<unsigned char> garbage(3, 0);
-    expect(!simrecord::deserializePluginPayload(garbage, &badType, &badText), "残缺字节不能反序列化");
+    expect(!(simrecord::deserializePluginPayload(garbage, &badType, &badText)), "残缺字节不能反序列化");
     std::ifstream catalog("test_records/plugins/plugin-catalog.txt");
     std::string catalogText((std::istreambuf_iterator<char>(catalog)), std::istreambuf_iterator<char>());
     expect(catalogText.find("sample.echo") != std::string::npos, "插件清单里有插件 ID");
@@ -716,10 +719,10 @@ int main() {
     expect(simrecord::ReplayService::instance().request("test_records/run.srec", 0.0, -1.0),
            "记录进行中选择开启回放");
     simrecord::ReplayService::instance().stop();             // 对应 ReplayChoice.enabled = false
-    expect(!simrecord::ReplayService::instance().playing(), "关掉回放后回放线程停了");
+    expect(!(simrecord::ReplayService::instance().playing()), "关掉回放后回放线程停了");
     rec.noteManeuver(maneuver(2.0, "AFTER"));
     expect(rec.accepted() == beforeReplay + 1, "关掉回放后这场仿真记录还在收");
-    expect(!simrecord::ReplayService::instance().request("", 0.0, -1.0), "没给记录文件时不能开回放");
+    expect(!(simrecord::ReplayService::instance().request("", 0.0, -1.0)), "没给记录文件时不能开回放");
     expect(rec.stop(), "中途开关回放没有弄丢这场记录");
 
     simlogger::SimLogger::instance().shutdown();

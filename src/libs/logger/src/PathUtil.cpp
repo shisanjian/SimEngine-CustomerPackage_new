@@ -48,16 +48,16 @@ bool createOneDir(const std::string &path) {
 #if defined(_WIN32)
     const int rc = _mkdir(path.c_str());          // Windows：无权限位参数
 #else
-    const int rc = mkdir(path.c_str(), 0755);     // POSIX：rwxr-xr-x
+    const int rc = mkdir(path.c_str(), 0755);     // POSIX：rwxr-xr-x /* octal */
 #endif
-    return rc == 0 || errno == EEXIST;            // 新建成功，或本来就在，都算成功
+    return (rc == 0) || (errno == EEXIST);            // 新建成功，或本来就在，都算成功
 }
 
 /** 毫秒时间戳 → 本地时区 std::tm。Windows 用 localtime_s，POSIX 用可重入的 localtime_r。 */
 std::tm toLocalTm(uint64_t timestampMs) {
-    const std::time_t sec = static_cast<std::time_t>(timestampMs / 1000ull);  // 毫秒转秒
+    const std::time_t sec = static_cast<std::time_t>(timestampMs / 1000ULL);  // 毫秒转秒
     std::tm out;                                                              // 输出日历时间
-    std::memset(&out, 0, sizeof(out));                                        // 未填字段清零，避免垃圾进 strftime
+    (void)std::memset(&out, 0, sizeof(out));                                        // 未填字段清零，避免垃圾进 strftime
 #if defined(_WIN32)
     localtime_s(&out, &sec);        // MSVCRT / MinGW 安全版本，结果写到 out
 #else
@@ -68,13 +68,13 @@ std::tm toLocalTm(uint64_t timestampMs) {
 
 /** 解析 YYYY-MM-DD。成功返回 0 并写出年/月/日；格式或范围非法返回 -1。 */
 int parseYmd(const std::string &ymd, int *year, int *month, int *day) {
-    if (ymd.size() != 10 || ymd[4] != '-' || ymd[7] != '-') {  // 必须刚好 10 字符且第 5、8 位是 '-'
+    if ((ymd.size() != 10) || (ymd[4] != '-') || (ymd[7] != '-')) {  // 必须刚好 10 字符且第 5、8 位是 '-'
         return -1;
     }
     *year = std::atoi(ymd.substr(0, 4).c_str());   // 前 4 位年
     *month = std::atoi(ymd.substr(5, 2).c_str());  // 中间 2 位月
     *day = std::atoi(ymd.substr(8, 2).c_str());    // 后 2 位日
-    if (*year < 1970 || *month < 1 || *month > 12 || *day < 1 || *day > 31) {  // 粗范围检查，不验每月天数
+    if ((*year < 1970) || (*month < 1) || (*month > 12) || (*day < 1) || (*day > 31)) {  // 粗范围检查，不验每月天数
         return -1;
     }
     return 0;  // 解析成功
@@ -90,7 +90,7 @@ std::string normalize(const std::string &path) {
             out[i] = '/';
         }
     }
-    while (out.size() > 1 && out[out.size() - 1] == '/') {  // 去掉尾部 '/'，但保留单独的 "/"
+    while ((out.size() > 1) && (out[out.size() - 1] == '/')) {  // 去掉尾部 '/'，但保留单独的 "/"
         out.erase(out.size() - 1);
     }
     return out;
@@ -106,7 +106,7 @@ std::string join(const std::string &a, const std::string &b) {
     }
     const std::string left = normalize(a);  // 左段先规范化
     std::string right = b;                  // 右段要剥开头分隔符，暂不整体 normalize（避免丢掉相对段）
-    while (!right.empty() && (right[0] == '/' || right[0] == '\\')) {  // 去掉右段开头的斜杠或反斜杠
+    while ((!(right.empty())) && ((right[0] == '/') || (right[0] == '\\'))) {  // 去掉右段开头的斜杠或反斜杠
         right.erase(0, 1);
     }
     return left + "/" + right;       // 中间只插一个 '/'
@@ -121,21 +121,21 @@ bool mkdirRecursive(const std::string &path) {
     std::string current;                    // 从左到右累积的前缀路径
     for (std::size_t i = 0; i < n.size(); ++i) {
         current.push_back(n[i]);            // 先把当前字符收进去
-        if (n[i] == '/' || i + 1 == n.size()) {  // 碰到分隔符，或已经是最后一个字符：可以创建这一层
+        if ((n[i] == '/') || (i + 1 == n.size())) {  // 碰到分隔符，或已经是最后一个字符：可以创建这一层
             std::string toCreate = current;
-            if (toCreate.size() > 1 && toCreate[toCreate.size() - 1] == '/') {  // 去掉层末尾的 '/'
+            if ((toCreate.size() > 1) && (toCreate[toCreate.size() - 1] == '/')) {  // 去掉层末尾的 '/'
                 toCreate.erase(toCreate.size() - 1);
             }
-            if (toCreate.empty() || toCreate == "/") {  // POSIX 根目录无需创建
+            if ((toCreate.empty()) || (toCreate == "/")) {  // POSIX 根目录无需创建
                 continue;
             }
-            if (toCreate.size() == 2 && toCreate[1] == ':') {  // Windows 盘符 "C:" 不是可创建目录
+            if ((toCreate.size() == 2) && (toCreate[1] == ':')) {  // Windows 盘符 "C:" 不是可创建目录
                 continue;
             }
             createOneDir(toCreate);         // 单层创建；失败不立刻返回，最后用 exists 判断整体结果
         }
     }
-    return isDirectory(n) || exists(n);     // 最终路径是目录，或至少存在（极端情况下可能是文件）
+    return (isDirectory(n)) || (exists(n));     // 最终路径是目录，或至少存在（极端情况下可能是文件）
 }
 
 /** stat 成功即认为路径存在（文件或目录）。 */
@@ -150,7 +150,7 @@ bool isDirectory(const std::string &path) {
     if (stat(path.c_str(), &st) != 0) {     // 不存在或无权访问
         return false;
     }
-    return (st.st_mode & S_IFDIR) != 0;     // 目录位
+    return ((st.st_mode) & (S_IFDIR)) != 0;     // 目录位
 }
 
 /** 把 from 重命名/移动到 to。归档日期目录时使用。 */
@@ -181,23 +181,26 @@ std::vector<std::string> listSubdirectories(const std::string &path) {
         return out;
     }
     do {
-        if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {  // 只要目录
+        if ((data.dwFileAttributes) & (FILE_ATTRIBUTE_DIRECTORY)) {  // 只要目录
             const std::string name = data.cFileName;
-            if (name != "." && name != "..") {  // 跳过当前/上级
+            if ((name != ".") && (name != "..")) {  // 跳过当前/上级
                 out.push_back(name);
             }
         }
     } while (FindNextFileA(h, &data));      // 继续枚举
-    FindClose(h);                           // 释放查找句柄
+    (void)FindClose(h);                           // 释放查找句柄
 #else                                       // MinGW 与 POSIX：dirent
     DIR *dir = opendir(path.c_str());
-    if (!dir) {                             // 打不开则返回空列表
+    if (!(dir)) {                             // 打不开则返回空列表
         return out;
     }
-    while (const dirent *entry = readdir(dir)) {  // 逐项读取
-        if (entry->d_name[0] == '.' &&      // 跳过 "." 和 ".."
-            (entry->d_name[1] == '\0' ||
-             (entry->d_name[1] == '.' && entry->d_name[2] == '\0'))) {
+    while (1) {
+        const dirent *entry = readdir(dir);
+        if (entry == nullptr) {
+            break;
+        }  // 逐项读取
+        // 跳过 "." 和 ".."
+        if ((entry->d_name[0] == '.') && ((entry->d_name[1] == '\0') || ((entry->d_name[1] == '.') && (entry->d_name[2] == '\0')))) {
             continue;
         }
         const std::string full = join(path, entry->d_name);  // 拼成完整路径再 stat
@@ -222,20 +225,22 @@ std::vector<std::string> listEntries(const std::string &path) {
     }
     do {
         const std::string name = data.cFileName;
-        if (name != "." && name != "..") {  // 跳过当前目录和上级目录
+        if ((name != ".") && (name != "..")) {  // 跳过当前目录和上级目录
             out.push_back(name);
         }
     } while (FindNextFileA(h, &data));
-    FindClose(h);
+    (void)FindClose(h);
 #else
     DIR *dir = opendir(path.c_str());       // MinGW / POSIX 用目录流
-    if (!dir) {
+    if (!(dir)) {
         return out;
     }
-    while (const dirent *entry = readdir(dir)) {
-        if (entry->d_name[0] == '.' &&
-            (entry->d_name[1] == '\0' ||
-             (entry->d_name[1] == '.' && entry->d_name[2] == '\0'))) {
+    while (1) {
+        const dirent *entry = readdir(dir);
+        if (entry == nullptr) {
+            break;
+        }
+        if ((entry->d_name[0] == '.') && ((entry->d_name[1] == '\0') || ((entry->d_name[1] == '.') && (entry->d_name[2] == '\0')))) {
             continue;                       // 跳过 "." 和 ".."
         }
         out.push_back(entry->d_name);       // 文件和目录都要，递归删除时再区分
@@ -256,15 +261,15 @@ bool removeEmptyDir(const std::string &path) {
 
 /** 递归删除。先删子项，再删自己；文件直接 unlink。 */
 bool removeTree(const std::string &path) {
-    if (!exists(path)) {                    // 已经不在，清理目标达到了
+    if (!(exists(path))) {                    // 已经不在，清理目标达到了
         return true;
     }
-    if (!isDirectory(path)) {               // 普通文件或滚动日志
+    if (!(isDirectory(path))) {               // 普通文件或滚动日志
         return std::remove(path.c_str()) == 0;
     }
     const std::vector<std::string> children = listEntries(path);
     for (std::size_t i = 0; i < children.size(); ++i) {
-        if (!removeTree(join(path, children[i]))) {  // 任一子项失败则整棵失败
+        if (!(removeTree(join(path, children[i])))) {  // 任一子项失败则整棵失败
             return false;
         }
     }
@@ -288,22 +293,22 @@ std::string formatDateTime(uint64_t timestampMs) {
 }
 
 /** 当前墙钟 Unix 毫秒。Windows 从 FILETIME（1601 纪元）换算；POSIX 用 CLOCK_REALTIME。 */
-uint64_t nowMilliseconds() {
+uint64_t nowMilliseconds(void) {
 #if defined(_WIN32)
     FILETIME ft;                            // 100 纳秒间隔，从 1601-01-01 起算
     GetSystemTimeAsFileTime(&ft);
     ULARGE_INTEGER uli;                     // 把高低 32 位拼成 64 位
     uli.LowPart = ft.dwLowDateTime;
     uli.HighPart = ft.dwHighDateTime;
-    const uint64_t epochDiff = 116444736000000000ull;  // 1601 到 1970 的 100ns 间隔数
+    const uint64_t epochDiff = 116444736000000000ULL;  // 1601 到 1970 的 100ns 间隔数
     if (uli.QuadPart < epochDiff) {         // 防御：时间早于 Unix 纪元
         return 0;
     }
-    return (uli.QuadPart - epochDiff) / 10000ull;  // 100ns → 毫秒
+    return (uli.QuadPart - epochDiff) / 10000ULL;  // 100ns → 毫秒
 #else
     struct timespec ts;                     // 秒 + 纳秒
     clock_gettime(CLOCK_REALTIME, &ts);     // 墙钟，不是单调钟（日志要的是可读时间）
-    return static_cast<uint64_t>(ts.tv_sec) * 1000ull +
+    return static_cast<uint64_t>(ts.tv_sec) * 1000ULL +
            static_cast<uint64_t>(ts.tv_nsec / 1000000L);  // 纳秒截成毫秒
 #endif
 }
@@ -319,13 +324,13 @@ bool isDateDirectoryName(const std::string &name) {
 /** 两个 YYYY-MM-DD 之间的整天数（四舍五入）。非法日期返回 0，避免把整个 logs 都归档掉。 */
 int daysBetweenDates(const std::string &fromYmd, const std::string &toYmd) {
     int y1 = 0, m1 = 0, d1 = 0, y2 = 0, m2 = 0, d2 = 0;  // 起止年月日
-    if (parseYmd(fromYmd, &y1, &m1, &d1) != 0 || parseYmd(toYmd, &y2, &m2, &d2) != 0) {
+    if ((parseYmd(fromYmd, &y1, &m1, &d1) != 0) || (parseYmd(toYmd, &y2, &m2, &d2) != 0)) {
         return 0;                           // 任一侧非法则不当成“很旧”
     }
     std::tm a;                              // 起始日历
     std::tm b;                              // 结束日历
-    std::memset(&a, 0, sizeof(a));          // 清零，避免 tm_isdst 等垃圾影响 mktime
-    std::memset(&b, 0, sizeof(b));
+    (void)std::memset(&a, 0, sizeof(a));          // 清零，避免 tm_isdst 等垃圾影响 mktime
+    (void)std::memset(&b, 0, sizeof(b));
     a.tm_year = y1 - 1900;                  // tm_year 从 1900 起算
     a.tm_mon = m1 - 1;                      // tm_mon 从 0 起算
     a.tm_mday = d1;
@@ -334,7 +339,7 @@ int daysBetweenDates(const std::string &fromYmd, const std::string &toYmd) {
     b.tm_mday = d2;
     const std::time_t ta = std::mktime(&a); // 转成本地 time_t
     const std::time_t tb = std::mktime(&b);
-    if (ta == static_cast<std::time_t>(-1) || tb == static_cast<std::time_t>(-1)) {  // mktime 失败
+    if ((ta == static_cast<std::time_t>(-1)) || (tb == static_cast<std::time_t>(-1))) {  // mktime 失败
         return 0;
     }
     const double diff = std::difftime(tb, ta) / 86400.0;  // 秒差换成天

@@ -20,16 +20,31 @@ namespace simlogger {
 
 class ConsoleSink : public ILogSink {
 public:
-    ConsoleSink();   // 创建带颜色的 stdout logger，pattern 为 %v
-    ~ConsoleSink();  // 析构时 flush
+    /**
+     * @brief 创建带颜色的 stdout logger，pattern 为 %v
+     */
+    ConsoleSink(void);
+    /**
+     * @brief 析构时 flush
+     */
+    virtual ~ConsoleSink(void);
 
-    void write(const LogRecord &record, const std::string &formatted) override;  // 按等级着色输出
-    void flush() override;
-    const char *name() const override { return "console"; }
+    /**
+     * @brief 按等级着色输出
+     */
+    virtual void write(const LogRecord &record, const std::string &formatted) override;
+    virtual void flush(void) override;
+    virtual const char *name(void) const override { return "console"; }
 
 private:
-    ConsoleSink(const ConsoleSink &);             // 禁止拷贝
-    ConsoleSink &operator=(const ConsoleSink &);  // 禁止赋值
+    /**
+     * @brief 禁止拷贝
+     */
+    ConsoleSink(const ConsoleSink &);
+    /**
+     * @brief 禁止赋值
+     */
+    ConsoleSink &operator=(const ConsoleSink &);
 
     std::shared_ptr<spdlog::logger> logger_;  // 内部 spdlog 对象，业务看不到
 };

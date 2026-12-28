@@ -23,7 +23,7 @@ class PlatformCore;
 class PlatformRegistry {
 public:
     /** @brief 进程内单例。 */
-    static PlatformRegistry &instance();
+    static PlatformRegistry &instance(void);
 
     /**
      * @brief 按 platformId 登记。空 ID 忽略。同 ID 后登记覆盖前者。
@@ -45,7 +45,7 @@ public:
     PlatformCore *find(const std::string &platformId) const;
 
     /** @brief 当前表中全部平台（含导弹）。 */
-    std::vector<PlatformCore *> all() const;
+    std::vector<PlatformCore *> all(void) const;
 
     /**
      * @brief 指挥链下属：commandSuperior() == commanderId 的平台。
@@ -54,12 +54,12 @@ public:
     std::vector<PlatformCore *> subordinatesOf(const std::string &commanderId) const;
 
     /** @brief 清空表（一般靠 add 时自动换网清理）。 */
-    void clear();
+    void clear(void);
 
 private:
     PlatformRegistry() = default;
     /** @brief 若当前 system module 与绑定的不一致，清空并重置导弹序号。 */
-    void ensureBoundToCurrentNetwork();
+    void ensureBoundToCurrentNetwork(void);
 
     omnetpp::cModule *boundNetwork_ = nullptr;           ///< 绑定的网络根
     std::map<std::string, PlatformCore *> byId_;         ///< ID → core

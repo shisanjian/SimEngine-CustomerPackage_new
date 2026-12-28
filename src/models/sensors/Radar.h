@@ -15,6 +15,8 @@ namespace models {  // 进入本工程模型命名空间，避免与其它模块
  * 属于“计算阻塞仿真主线程”的实现。
  */
 class Radar : public omnetpp::cSimpleModule {  // 声明阻塞式雷达模块，继承 OMNeT++ 简单模块以便收发自调度消息
+public:
+    virtual ~Radar(void) {}
 protected:  // 保护段：仅本类及派生类可访问成员，符合 OMNeT++ 模块封装习惯
     std::string radarId_;                      // 雷达唯一标识字符串，来自 NED/ini 参数 radarId，用于日志区分多部雷达
     double latitude_ = 0.0;                    // 雷达纬度（度），默认 0；initialize() 中从参数 latitude 读取
@@ -25,10 +27,22 @@ protected:  // 保护段：仅本类及派生类可访问成员，符合 OMNeT++
     int scanCount_ = 0;                        // 已执行扫描次数计数器，每次 performScan 入口自增，finish 时打印
     int detectCount_ = 0;                      // 累计探测命中次数（半径内目标），由 applyScanResult 递增
 
-    void initialize() override;                        // 覆盖基类初始化：读参数、打日志、创建并首次调度 scanEvent_
-    void handleMessage(omnetpp::cMessage *msg) override;  // 覆盖消息处理：仅响应 scanEvent_，其它消息删除丢弃
-    void finish() override;                            // 覆盖仿真结束回调：向标准输出打印扫描与命中统计
-    void performScan();                                // 执行一次完整扫描：收集快照、提交线程池、阻塞 get 结果并打印
+    /**
+     * @brief 覆盖基类初始化：读参数、打日志、创建并首次调度 scanEvent_
+     */
+    virtual void initialize(void) override;
+    /**
+     * @brief 覆盖消息处理：仅响应 scanEvent_，其它消息删除丢弃
+     */
+    virtual void handleMessage(omnetpp::cMessage *msg) override;
+    /**
+     * @brief 覆盖仿真结束回调：向标准输出打印扫描与命中统计
+     */
+    virtual void finish(void) override;
+    /**
+     * @brief 执行一次完整扫描：收集快照、提交线程池、阻塞 get 结果并打印
+     */
+    void performScan(void);
 };
 
 }  // namespace models  // 结束 models 命名空间

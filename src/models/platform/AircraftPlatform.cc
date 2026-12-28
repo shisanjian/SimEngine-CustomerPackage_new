@@ -15,12 +15,16 @@ using namespace omnetpp;  // 引入 OMNeT++ 命名空间，使 cMessage、simTim
 
 namespace models {  // 进入 models 命名空间，与 NED @namespace(models) 对应
 
-Define_Module(AircraftPlatform);  // OMNeT++ 模块注册宏：把 C++ 类 AircraftPlatform 注册到仿真内核，使 NED 能实例化
+/**
+ * @brief OMNeT++ 模块注册宏：把 C++ 类 AircraftPlatform 注册到仿真内核，使 NED 能实例化
+ */
+Define_Module(AircraftPlatform);
 
 /**
  * @brief 读取 NED 参数并调度首次移动事件。
+ * 仿真开始时由内核调用一次，完成参数读取与首次移动调度
  */
-void AircraftPlatform::initialize() {  // 仿真开始时由内核调用一次，完成参数读取与首次移动调度
+void AircraftPlatform::initialize(void) {
     // 写法：SIM_LOG_SCOPE 绑定 OMNeT 全路径（如 RadarScenario.acNear），后续 SIM_* 自动带 module=
     SIM_LOG_SCOPE(getFullPath());
     platformId_ = par("platformId").stdstringValue();  // 从 NED 参数表读取平台标识（string）
@@ -42,11 +46,16 @@ void AircraftPlatform::initialize() {  // 仿真开始时由内核调用一次�
 
 /**
  * @brief 响应移动定时消息并按航向速度更新位置。
+ * 每当有消息送达本模块时由内核调用
  */
-void AircraftPlatform::handleMessage(cMessage *msg) {  // 每当有消息送达本模块时由内核调用
+void AircraftPlatform::handleMessage(cMessage *msg) {
     SIM_LOG_SCOPE(getFullPath());
     if (msg != moveEvent_) {  // 若不是本模块自己的移动定时消息（例如误投递的其它消息）
-        delete msg;  // 释放该未知消息，防止内存泄漏
+        {
+            cMessage *doomedMsg = msg;
+            delete doomedMsg;  // 释放该未知消息，防止内存泄漏
+            doomedMsg = nullptr;
+        }
         return;      // 提前返回，不执行位置更新
     }  // 确认是 moveEvent_ 后继续
 
@@ -74,8 +83,9 @@ void AircraftPlatform::handleMessage(cMessage *msg) {  // 每当有消息送达�
 
 /**
  * @brief 仿真结束时输出飞机最终位置。
+ * 仿真结束时由内核调用，用于输出本模块最终状态
  */
-void AircraftPlatform::finish() {  // 仿真结束时由内核调用，用于输出本模块最终状态
+void AircraftPlatform::finish(void) {
     SIM_INFO(simlogger::LogCategory::Model) << "[飞机] " << platformId_ << " 仿真结束，最终位置=("  // 打印最终位置
               << latitude_ << ", " << longitude_ << ")\n" << std::flush;  // 续写经纬度并刷新
 }  // finish 结束

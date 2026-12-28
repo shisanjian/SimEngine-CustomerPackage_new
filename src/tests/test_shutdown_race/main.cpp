@@ -27,43 +27,44 @@ void expect(bool cond, const char *text) {
 }
 
 struct LifeEvent {
-    static const char *topic() { return "test/shutdown_life"; }
+    static const char *topic(void) { return "test/shutdown_life"; }
 };
 
-/** 析构时第二个任务还排在队列里，不能被拿去执行，析构本身要很快返回。 */
-void testThreadPoolDropsQueuedWork() {
+/** @brief 析构时第二个任务还排在队列里，不能被拿去执行，析构本身要很快返回。 */
+void testThreadPoolDropsQueuedWork(void) {
     std::atomic<bool> inFirst(false);
     std::atomic<bool> releaseFirst(false);
     std::atomic<bool> ranSecond(false);
     simfw::ThreadPool *pool = new simfw::ThreadPool(1);
-    pool->submit([&]() {
+    pool->submit([&](void) {
         inFirst.store(true);
-        while (!releaseFirst.load()) {
+        while (!(releaseFirst.load())) {
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
     });
-    while (!inFirst.load()) {
+    while (!(inFirst.load())) {
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
-    std::future<void> second = pool->submit([&]() {
+    std::future<void> second = pool->submit([&](void) {
         ranSecond.store(true);
         std::this_thread::sleep_for(std::chrono::seconds(30));
     });
 
     std::atomic<bool> dtorDone(false);
-    std::thread killer([&]() {
+    std::thread killer([&](void) {
         delete pool;
+        pool = nullptr;
         dtorDone.store(true);
     });
     // stopped() 在清队列之后才为真，此时析构正卡在第一个任务上。之后不要再碰 pool。
-    for (int i = 0; i < 50 && !pool->stopped(); ++i) {
+    for (int i = 0; (i < 50) && (!(pool->stopped())); ++i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     releaseFirst.store(true);
     killer.join();
 
     expect(dtorDone.load(), "线程池析构返回");
-    expect(!ranSecond.load(), "还没开始的任务不会在析构时执行");
+    expect(!(ranSecond.load()), "还没开始的任务不会在析构时执行");
     bool broken = false;
     try {
         second.get();
@@ -73,8 +74,8 @@ void testThreadPoolDropsQueuedWork() {
     expect(broken, "被丢掉的任务让 future::get 得到 future_error");
 }
 
-/** waitIdle 必须等正在执行的回调返回，之后 flush 仍能在本线程把新事件处理完。 */
-void testBusWaitIdle() {
+/** @brief waitIdle 必须等正在执行的回调返回，之后 flush 仍能在本线程把新事件处理完。 */
+void testBusWaitIdle(void) {
     simfw::EventBus bus;
     std::atomic<int> mode(1);
     std::atomic<int> stage(0);
@@ -91,18 +92,18 @@ void testBusWaitIdle() {
         hits.fetch_add(1);
     });
     bus.publish(LifeEvent());
-    for (int i = 0; i < 200 && stage.load() != 1; ++i) {
+    for (int i = 0; (i < 200) && (stage.load() != 1); ++i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
     expect(stage.load() == 1, "回调已经进入");
 
     std::atomic<bool> idleReturned(false);
-    std::thread waiter([&]() {
+    std::thread waiter([&](void) {
         bus.waitIdle();
         idleReturned.store(true);
     });
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    expect(!idleReturned.load(), "回调还没结束时 waitIdle 不返回");
+    expect(!(idleReturned.load()), "回调还没结束时 waitIdle 不返回");
 
     mode.store(0);
     waiter.join();
@@ -117,7 +118,7 @@ void testBusWaitIdle() {
 
 }  // namespace
 
-int main() {
+int main(void) {
     std::cout << std::unitbuf;
     testThreadPoolDropsQueuedWork();
     testBusWaitIdle();

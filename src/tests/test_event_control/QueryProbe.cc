@@ -14,7 +14,7 @@ namespace models {
 QueryProbeControl g_queryProbe;
 Define_Module(QueryProbe);
 
-void QueryProbe::initialize() {
+void QueryProbe::initialize(void) {
     g_queryProbe.order.clear();
     g_queryProbe.finished = false;
     g_queryProbe.modulePath = getFullPath();
@@ -32,7 +32,11 @@ void QueryProbe::handleMessage(cMessage *msg) {
     const std::string name = msg->getName() ? msg->getName() : "";
     if (name == "pauseNow") {
         simengine::requestEnginePause();
-        delete msg;
+        {
+            cMessage *doomedMsg = msg;
+            delete doomedMsg;
+            doomedMsg = nullptr;
+        }
         return;
     }
     if (msg == dropMe_) {
@@ -41,36 +45,48 @@ void QueryProbe::handleMessage(cMessage *msg) {
         keepA_ = nullptr;
     } else if (msg == keepB_) {
         keepB_ = nullptr;
+    } else {
+        /* 其余情况保持原处理 */
     }
     g_queryProbe.order.push_back(name);
-    delete msg;
+    {
+        cMessage *doomedMsg = msg;
+        delete doomedMsg;
+        doomedMsg = nullptr;
+    }
     if (g_queryProbe.order.size() >= 2) {
         endSimulation();
     }
 }
 
-void QueryProbe::finish() {
+void QueryProbe::finish(void) {
     g_queryProbe.finished = true;
-    if (dropMe_ && dropMe_->isScheduled()) {
+    if ((dropMe_) && (dropMe_->isScheduled())) {
         cancelAndDelete(dropMe_);
         dropMe_ = nullptr;
     } else if (dropMe_) {
         delete dropMe_;
         dropMe_ = nullptr;
+    } else {
+        /* 其余情况保持原处理 */
     }
-    if (keepA_ && keepA_->isScheduled()) {
+    if ((keepA_) && (keepA_->isScheduled())) {
         cancelAndDelete(keepA_);
         keepA_ = nullptr;
     } else if (keepA_) {
         delete keepA_;
         keepA_ = nullptr;
+    } else {
+        /* 其余情况保持原处理 */
     }
-    if (keepB_ && keepB_->isScheduled()) {
+    if ((keepB_) && (keepB_->isScheduled())) {
         cancelAndDelete(keepB_);
         keepB_ = nullptr;
     } else if (keepB_) {
         delete keepB_;
         keepB_ = nullptr;
+    } else {
+        /* 其余情况保持原处理 */
     }
 }
 

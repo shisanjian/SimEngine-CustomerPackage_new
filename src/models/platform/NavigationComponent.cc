@@ -15,12 +15,16 @@ using namespace omnetpp;  // simTime()
 
 namespace models {  // 进入 models 命名空间，与头文件中的 NavigationComponent 定义对应
 
-Define_Module(NavigationComponent);  // OMNeT++ 模块注册宏：把 C++ 类 NavigationComponent 注册到仿真内核，使 NED 能实例化
+/**
+ * @brief OMNeT++ 模块注册宏：把 C++ 类 NavigationComponent 注册到仿真内核，使 NED 能实例化
+ */
+Define_Module(NavigationComponent);
 
 /**
  * @brief stage1：确认能找到本机 core。
+ * 多阶段初始化回调，stage1 时确认宿主平台就绪
  */
-void NavigationComponent::initializeComponent(int stage) {  // 多阶段初始化回调，stage1 时确认宿主平台就绪
+void NavigationComponent::initializeComponent(int stage) {
     if (stage == 1) {  // 仅在第二阶段（stage 1）执行，此时兄弟模块已创建完毕
         PlatformCore *host = hostPlatform();  // 取得本机 PlatformCore 兄弟模块指针
         SIM_INFO(simlogger::LogCategory::Model) << "[导航] " << (host ? host->platformId() : "?") << " 组件就绪\n"  // 打印导航就绪
@@ -31,13 +35,14 @@ void NavigationComponent::initializeComponent(int stage) {  // 多阶段初始�
 /**
  * @brief 把报文中的航向写进 core，导弹靠这个转弯。
  * @param msg 非制导报文直接忽略
+ * 收到作战报文时的回调，仅处理制导类报文
  */
-void NavigationComponent::onCombatMessage(CombatMessage *msg) {  // 收到作战报文时的回调，仅处理制导类报文
-    if (!msg || msg->getKind() != CK_GUIDANCE) {  // 若报文为空或不是制导类型
+void NavigationComponent::onCombatMessage(CombatMessage *msg) {
+    if ((!(msg)) || (msg->getKind() != CK_GUIDANCE)) {  // 若报文为空或不是制导类型
         return;  // 只处理导引头发来的 CK_GUIDANCE，其它报文直接忽略
     }  // 确认为制导报文，继续处理
     PlatformCore *host = hostPlatform();  // 取得本机 PlatformCore 指针
-    if (!host || !host->isAlive()) {  // 若找不到宿主或平台已死亡（弹已引爆或拆除）
+    if ((!(host)) || (!(host->isAlive()))) {  // 若找不到宿主或平台已死亡（弹已引爆或拆除）
         return;  // 无法写入航向，提前返回
     }  // 宿主存活，可写入航向
     host->setHeadingDeg(msg->headingDeg());  // 把报文航向写入 core，归一化后下一拍 advanceMotion 用新航向

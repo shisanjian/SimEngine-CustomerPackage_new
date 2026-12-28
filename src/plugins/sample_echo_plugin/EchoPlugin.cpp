@@ -56,7 +56,7 @@ bool pathExists(const std::string &path) {
 /** 在请求路径与产物根 config/ned 等常见位置间解析可用 NED 目录。 */
 std::string resolveNedFolder(const std::string &requested, const std::string &hostDir) {
     std::string req = requested;
-    if (req.empty() || req == "models" || req == "bin/models") {
+    if ((req.empty()) || (req == "models") || (req == "bin/models")) {
         req = "config/ned";
     }
     const std::string fromHost = hostDir + "/" + req;
@@ -91,14 +91,14 @@ struct CurrentUser {
  */
 void logDatabaseUsage(simfw::IPluginContext &ctx, const char *pluginId) {
     simdb::Database &db = simdb::Database::instance();
-    if (!db.isAvailable()) {
+    if (!(db.isAvailable())) {
         ctx.logInfo(std::string(pluginId) + " 数据库未就绪，跳过示例: " + db.lastError());
         return;
     }
     simdb::Table<CurrentUser> login = simdb::table<CurrentUser>("DUAL");
     login.column("USER", &CurrentUser::name);
     const simdb::Rows<CurrentUser> found = simdb::selectRows(db, login);
-    if (!found.ok() || found.records.empty()) {
+    if ((!(found.ok())) || (found.records.empty())) {
         ctx.logInfo(std::string(pluginId) + " 数据库示例查询失败: " + found.error);
         return;
     }
@@ -106,13 +106,10 @@ void logDatabaseUsage(simfw::IPluginContext &ctx, const char *pluginId) {
 }
 
 /** 判断状态文案是否表示仿真已结束或异步启动失败。 */
-bool isTerminalStateMessage(const char *msg) {
-    if (!msg) {
-        return false;
-    }
-    return std::strcmp(msg, "sim_end_ok") == 0 ||
-           std::strcmp(msg, "sim_end_fail") == 0 ||
-           std::strcmp(msg, "sim_start_async_fail") == 0;
+bool isTerminalStateMessage(simengine::StateReason reason) {
+    return (reason == simengine::StateReason::SimEndOk) || 
+           (reason == simengine::StateReason::SimEndFail) || 
+           reason == simengine::StateReason::SimStartAsyncFail;
 }
 
 /**
@@ -120,17 +117,17 @@ bool isTerminalStateMessage(const char *msg) {
  * 查到的是 ManeuverFact 等发布结构体。本插件不写记录文件。
  */
 void logRecordQuery(simfw::IPluginContext *ctx) {
-    if (!ctx) {
+    if (!(ctx)) {
         return;
     }
     simfw::IPlugin *plugin = ctx->findPlugin("sample.record");
-    if (!plugin) {
+    if (!(plugin)) {
         ctx->logInfo("未装载 sample.record，跳过记录查询");
         return;
     }
     void *raw = plugin->queryInterface(simrecord::kRecordQueryIid);
     simrecord::IRecordQuery *query = static_cast<simrecord::IRecordQuery *>(raw);
-    if (!query) {
+    if (!(query)) {
         ctx->logInfo("sample.record 没有查询接口");
         return;
     }
@@ -148,21 +145,23 @@ void logRecordQuery(simfw::IPluginContext *ctx) {
 
 /** 从 argv 解析 --clock=；未写该开关则不改 inOut。 */
 bool parseClockModeArg(int argc, char **argv, simengine::ClockMode *inOut) {
-    if (!argv || !inOut) {
+    if ((!(argv)) || (!(inOut))) {
         return false;
     }
     bool found = false;
     for (int i = 1; i < argc; ++i) {
-        if (!argv[i] || std::strncmp(argv[i], "--clock=", 8) != 0) {
+        if ((!(argv[i])) || (std::strncmp(argv[i], "--clock=", 8) != 0)) {
             continue;
         }
         const char *v = argv[i] + 8;
-        if (std::strcmp(v, "logical") == 0 || std::strcmp(v, "0") == 0) {
+        if ((std::strcmp(v, "logical") == 0) || (std::strcmp(v, "0") == 0)) {
             *inOut = simengine::ClockMode::Logical;
             found = true;
-        } else if (std::strcmp(v, "wall") == 0 || std::strcmp(v, "1") == 0) {
+        } else if ((std::strcmp(v, "wall") == 0) || (std::strcmp(v, "1") == 0)) {
             *inOut = simengine::ClockMode::Wall;
             found = true;
+        } else {
+            /* 其余情况保持原处理 */
         }
     }
     return found;
@@ -171,10 +170,10 @@ bool parseClockModeArg(int argc, char **argv, simengine::ClockMode *inOut) {
 }  // namespace
 
 /** 构造插件并初始化上下文与引擎指针。 */
-EchoPlugin::EchoPlugin()
-    : ctx_(0),
+EchoPlugin::EchoPlugin(void)
+    : ctx_(nullptr),
       state_(simfw::PluginState::Discovered),
-      engine_(0),
+      engine_(nullptr),
       subState_(),
       subHeartbeat_(),
       scaleDemoStop_(false),
@@ -182,7 +181,7 @@ EchoPlugin::EchoPlugin()
       dynDemoStep_(0) {}
 
 /** 虚析构：停掉倍率演示任务。 */
-EchoPlugin::~EchoPlugin() {
+EchoPlugin::~EchoPlugin(void) {
     stopWallScaleDemo();
 }
 
@@ -200,13 +199,14 @@ simfw::Result EchoPlugin::onLoad(simfw::IPluginContext &ctx) {
 void EchoPlugin::onEngineState(const simapi::StateEvent &ev) {
     if (ctx_) {
         ctx_->logInfo(std::string("EchoPlugin 收到 StateEvent: state=") +
-                      simapi::simulationStateName(ev.state) + " msg=" + ev.message);
+                      simapi::simulationStateName(ev.state) + " msg=" +
+                      simapi::stateReasonName(ev.message));
         // 发布回执：填充嵌套结构与常用容器示例
         simapi::EchoAckEvent ack;
         ack.ok = true;
         ack.code = 0;
         ack.seq = static_cast<int64_t>(ev.state);
-        ack.score = 1.0f;
+        ack.score = 1.0F;
         ack.timestamp = 0.0;
         ack.severity = simapi::EchoSeverity::Info;
         ack.text = "ack-from-sample.echo";
@@ -226,17 +226,17 @@ void EchoPlugin::onEngineState(const simapi::StateEvent &ev) {
         ctx_->eventBus().publish(ack);
     }
 
-    if (isTerminalStateMessage(ev.message.c_str()) && ctx_) {
+    if ((isTerminalStateMessage(ev.message)) && (ctx_)) {
         ctx_->logInfo(
             std::string("EchoPlugin 观测到仿真终态（宿主继续运行，可再次 start/restart）: ") +
-            ev.message);
+            simapi::stateReasonName(ev.message));
         logRecordQuery(ctx_);                              // 只打日志，不把插件数据写入记录
     }
 }
 
 /** 初始化时订阅 StateEvent 与 HeartbeatEvent。 */
-simfw::Result EchoPlugin::onInit() {
-    if (!ctx_) {
+simfw::Result EchoPlugin::onInit(void) {
+    if (!(ctx_)) {
         return simfw::Result::error(simfw::Status::BadState, "no context");
     }
 
@@ -275,10 +275,10 @@ void EchoPlugin::resolveScenario(std::string *nedFolder, std::string *networkNam
     char **argv = ctx_->hostArgv();
     int positional = 0;
     for (int i = 1; i < argc; ++i) {
-        if (!argv || !argv[i] || argv[i][0] == '\0') {
+        if ((!(argv)) || (!(argv[i])) || (argv[i][0] == '\0')) {
             continue;
         }
-        if (argv[i][0] == '-' && argv[i][1] == '-') {
+        if ((argv[i][0] == '-') && (argv[i][1] == '-')) {
             continue;
         }
         ++positional;
@@ -288,6 +288,8 @@ void EchoPlugin::resolveScenario(std::string *nedFolder, std::string *networkNam
             *networkName = argv[i];
         } else if (positional == 3) {
             *timeLimitSec = std::stod(argv[i]);
+        } else {
+            /* 其余情况保持原处理 */
         }
     }
 
@@ -295,10 +297,10 @@ void EchoPlugin::resolveScenario(std::string *nedFolder, std::string *networkNam
 }
 
 /** 通过 findPlugin + queryInterface 取得仿真控制接口。 */
-simengine::ISimulationControl *EchoPlugin::acquireEngine() const {
+simengine::ISimulationControl *EchoPlugin::acquireEngine(void) const {
     simfw::IPlugin *enginePlugin = ctx_->findPlugin("simengine.core");
-    if (!enginePlugin) {
-        return 0;
+    if (!(enginePlugin)) {
+        return nullptr;
     }
     return static_cast<simengine::ISimulationControl *>(
         enginePlugin->queryInterface(simengine::kSimulationControlIid));
@@ -311,11 +313,11 @@ simengine::ISimulationControl *EchoPlugin::acquireEngine() const {
  * 3) startPaused：网络已搭好，仿真时间是 0，事件循环空转
  * 4) loadModelsThenRun：createModule 入队，等全部建完，再 resume
  */
-simfw::Result EchoPlugin::runSimulation() {
+simfw::Result EchoPlugin::runSimulation(void) {
     try {
     // ---- 1. 拿到仿真控制接口（依赖 config/plugins.json 已加载 simengine.core）----
     engine_ = acquireEngine();
-    if (!engine_) {
+    if (!(engine_)) {
         return simfw::Result::error(
             simfw::Status::NotFound,
             "找不到 simengine.core 或未导出 ISimulationControl（请检查 config/plugins.json）");
@@ -343,43 +345,45 @@ simfw::Result EchoPlugin::runSimulation() {
 
     // ---- 3. 把宿主 argv 交给引擎 initialize ----
     const int argc = ctx_->hostArgc() > 0 ? ctx_->hostArgc() : 1;
-    char *fallbackArgv0 = const_cast<char *>("SimHost");
-    char **argv = ctx_->hostArgv() ? ctx_->hostArgv() : &fallbackArgv0;
+    char fallbackArgv0[] = "SimHost";
+    char *fallbackArgv0Ptr = fallbackArgv0;
+    char **argv = ctx_->hostArgv() ? ctx_->hostArgv() : &fallbackArgv0Ptr;
 
-    if (!engine_->initialize(argc, argv)) {
+    if (!(engine_->initialize(argc, argv))) {
         const std::string err = engine_->lastError();
-        engine_ = 0;
+        engine_ = nullptr;
         return simfw::Result::error(simfw::Status::Failed, "initialize 失败: " + err);
     }
-    if (!engine_->loadModels(nedFolder)) {
+    if (!(engine_->loadModels(nedFolder))) {
         const std::string err = engine_->lastError();
         engine_->stop();
-        engine_ = 0;
+        engine_ = nullptr;
         return simfw::Result::error(simfw::Status::Failed, "loadModels 失败: " + err);
     }
-    if (!engine_->setClockMode(clockMode)) {
+    if (!(engine_->setClockMode(clockMode))) {
         const std::string err = engine_->lastError();
         engine_->stop();
-        engine_ = 0;
+        engine_ = nullptr;
         return simfw::Result::error(simfw::Status::Failed, "setClockMode 失败: " + err);
     }
     if (clockMode == simengine::ClockMode::Wall) {
-        if (!engine_->setRealtimeScale(2.0)) {
+        if (!(engine_->setRealtimeScale(2.0))) {
             const std::string err = engine_->lastError();
             engine_->stop();
-            engine_ = 0;
+            engine_ = nullptr;
             return simfw::Result::error(simfw::Status::Failed, "setRealtimeScale(2) 失败: " + err);
         }
         ctx_->logInfo("  实时倍率 : 2 （启动 2 倍速；随后示例：直接 setRealtimeScale 与总线 ClockModeEvent）");
     }
 
     // ---- 4. 启动后立刻暂停。返回时仿真时间是 0，还没有执行任何事件 ----
-    if (!engine_->startPaused(networkName, timeLimit)) {
+    if (!(engine_->startPaused(networkName, timeLimit))) {
         const std::string err = engine_->lastError();
         ctx_->eventBus().publish(
-            simapi::StateEvent(simengine::SimulationState::Error, "sim_start_paused_fail"));
+            simapi::StateEvent(simengine::SimulationState::Error,
+                               simengine::StateReason::SimStartPausedFail));
         engine_->stop();
-        engine_ = 0;
+        engine_ = nullptr;
         return simfw::Result::error(simfw::Status::Failed, "startPaused 失败: " + err);
     }
     ctx_->logInfo("已停在仿真时间 " + std::to_string(engine_->simTimeSec()) +
@@ -387,16 +391,16 @@ simfw::Result EchoPlugin::runSimulation() {
 
     // ---- 5. 在时间 0 动态加载模型，全部完成后再让事件循环跑起来 ----
     simfw::Result loaded = loadModelsThenRun();
-    if (!loaded.ok()) {
+    if (!(loaded.ok())) {
         engine_->stop();
-        engine_ = 0;
+        engine_ = nullptr;
         return loaded;
     }
 
     ctx_->logInfo("已 resume；EchoPlugin 继续接收 StateEvent，宿主保持运行");
     return simfw::Result::success();
     } catch (const std::exception &ex) {
-        engine_ = 0;
+        engine_ = nullptr;
         return simfw::Result::error(simfw::Status::Failed,
                                    std::string("启动仿真异常: ") + ex.what());
     }
@@ -413,11 +417,11 @@ simfw::Result EchoPlugin::runSimulation() {
  *
  * 顺序：三架都入队 → waitUntilModulesLoaded 等到仿真线程建完 → 核对路径 → resume。
  */
-simfw::Result EchoPlugin::loadModelsThenRun() {
-    if (!engine_ || !ctx_) {
+simfw::Result EchoPlugin::loadModelsThenRun(void) {
+    if ((!(engine_)) || (!(ctx_))) {
         return simfw::Result::error(simfw::Status::BadState, "没有仿真控制接口");
     }
-    if (!engine_->isPaused() || engine_->simTimeSec() > 1e-9) {
+    if ((!(engine_->isPaused())) || (engine_->simTimeSec() > 1e-9)) {
         return simfw::Result::error(simfw::Status::BadState, "加载前仿真必须停在时间 0");
     }
 
@@ -443,7 +447,7 @@ simfw::Result EchoPlugin::loadModelsThenRun() {
     commander["issueOrderTime"] = "3s";      // t=3 下令
     commander["orderSubordinate"] = "RED-STK";
     commander["orderTarget"] = "BLUE-TGT";
-    if (!engine_->createModule("", nedType, "commander", commander)) {
+    if (!(engine_->createModule("", nedType, "commander", commander))) {
         return simfw::Result::error(simfw::Status::Failed,
                                    "指挥机入队失败: " + engine_->lastError());
     }
@@ -467,7 +471,7 @@ simfw::Result EchoPlugin::loadModelsThenRun() {
     striker["autoLaunchTime"] = "-1s";       // 不自动打，等交战命令
     striker["launchDelay"] = "2s";           // 接到命令后再等 2 秒，t=5 发射
     striker["issueOrderTime"] = "-1s";       // 自己不向下级下令
-    if (!engine_->createModule("", nedType, "striker", striker)) {
+    if (!(engine_->createModule("", nedType, "striker", striker))) {
         return simfw::Result::error(simfw::Status::Failed,
                                    "攻击机入队失败: " + engine_->lastError());
     }
@@ -487,21 +491,21 @@ simfw::Result EchoPlugin::loadModelsThenRun() {
     target["radarRangeKm"] = "60";
     target["magazine"] = "0";
     target["issueOrderTime"] = "-1s";
-    if (!engine_->createModule("", nedType, "target", target)) {
+    if (!(engine_->createModule("", nedType, "target", target))) {
         return simfw::Result::error(simfw::Status::Failed,
                                    "目标机入队失败: " + engine_->lastError());
     }
 
     // 暂停期间仿真时间保持 0。三架都在仿真线程里 buildInside + initialize 之后才返回。
-    if (!engine_->waitUntilModulesLoaded(10000)) {
+    if (!(engine_->waitUntilModulesLoaded(10000))) {
         return simfw::Result::error(simfw::Status::Failed,
                                    "等待作战飞机加载失败: " + engine_->lastError());
     }
 
-    const char *instances[] = {"commander", "striker", "target"};
+    const char *instances[3] = {"commander", "striker", "target"};
     for (int i = 0; i < 3; ++i) {
         const std::string path = std::string("EmptyNetwork.") + instances[i];
-        if (!engine_->moduleExists(path)) {
+        if (!(engine_->moduleExists(path))) {
             return simfw::Result::error(simfw::Status::Failed,
                                        "网络上找不到 " + path + " ：" + engine_->lastError());
         }
@@ -510,7 +514,7 @@ simfw::Result EchoPlugin::loadModelsThenRun() {
     ctx_->logInfo("三架飞机已与 CombatScenario 一致，仿真时间=" +
                   std::to_string(engine_->simTimeSec()));
 
-    if (!engine_->resume()) {
+    if (!(engine_->resume())) {
         return simfw::Result::error(simfw::Status::Failed, "resume 失败: " + engine_->lastError());
     }
     ctx_->logInfo("resume 完成，仿真从时间 0 开始运行");
@@ -523,8 +527,8 @@ simfw::Result EchoPlugin::loadModelsThenRun() {
         std::map<std::string, std::string> fields;
         fields["headingDegDelta"] = "30";  // 相对当前航向再转 30°；绝对航向用 headingDeg
         fields["speedMps"] = "180";        // 数字也写成字符串
-        if (!engine_->injectData("EmptyNetwork.commander", "pluginSteer", fields,
-                                 engine_->simTimeSec())) {
+        if (!(engine_->injectData("EmptyNetwork.commander", "pluginSteer", fields,
+                                 engine_->simTimeSec()))) {
             ctx_->logError(std::string("injectData 失败: ") + engine_->lastError());
         } else {
             ctx_->logInfo("injectData 示例：commander headingDegDelta=30 speedMps=180");
@@ -547,9 +551,9 @@ simfw::Result EchoPlugin::loadModelsThenRun() {
         cmd.samples[2] = 0.0;
         cmd.samples[3] = 0.0;
         cmd.sampleCount = 2;
-        if (!engine_->injectData("EmptyNetwork.commander", "pluginSteerBlob",
+        if (!(engine_->injectData("EmptyNetwork.commander", "pluginSteerBlob",
                                  simapi::kSteerBlobTypeId, &cmd, sizeof(cmd),
-                                 engine_->simTimeSec())) {
+                                 engine_->simTimeSec()))) {
             ctx_->logError(std::string("injectData 二进制失败: ") + engine_->lastError());
         } else {
             ctx_->logInfo("injectData 二进制已入队 typeId=" +
@@ -574,33 +578,34 @@ simfw::Result EchoPlugin::loadModelsThenRun() {
 }
 
 bool EchoPlugin::pathEndsWith(const std::string &path, const char *name) const {
-    if (!name || name[0] == '\0') {
+    if ((!(name)) || (name[0] == '\0')) {
         return false;
     }
     if (path == name) {
         return true;
     }
     const std::string suffix = std::string(".") + name;
-    return path.size() >= suffix.size() &&
+    return (path.size() >= suffix.size()) && 
            path.compare(path.size() - suffix.size(), suffix.size(), suffix) == 0;
 }
 
 void EchoPlugin::onModuleOpResult(const simapi::ModuleOpResultEvent &ev) {
     if (ctx_) {
-        ctx_->logInfo(std::string("示例[回执 ModuleOpResultEvent] op=") + ev.op +
+        ctx_->logInfo(std::string("示例[回执 ModuleOpResultEvent] op=") +
+                      (ev.op == simapi::ModuleOp::Delete ? "delete" : "create") +
                       " ok=" + (ev.ok ? "1" : "0") + " path=" + ev.modulePath +
-                      " msg=" + ev.message);
+                      " detail=" + ev.detail);
     }
     const int step = dynDemoStep_.load();
-    if (step <= 0 || !ctx_) {
+    if ((step <= 0) || (!(ctx_))) {
         return;
     }
 
-    if (step == 1 && ev.op == "create") {
-        if (!ev.modulePath.empty() && !pathEndsWith(ev.modulePath, "echoDynA")) {
+    if ((step == 1) && (ev.op == simapi::ModuleOp::Create)) {
+        if ((!(ev.modulePath.empty())) && (!(pathEndsWith(ev.modulePath, "echoDynA")))) {
             return;
         }
-        if (ev.ok && engine_ && !ev.modulePath.empty()) {
+        if ((ev.ok) && (engine_) && (!(ev.modulePath.empty()))) {
             const std::vector<simengine::ModuleInfo> listed = engine_->listModules("", true);
             ctx_->logInfo("示例[接口 listModules] 子树模块数=" + std::to_string(listed.size()));
             dynDemoStep_.store(2);
@@ -611,18 +616,18 @@ void EchoPlugin::onModuleOpResult(const simapi::ModuleOpResultEvent &ev) {
         }
         return;
     }
-    if (step == 2 && ev.op == "delete") {
-        if (!ev.modulePath.empty() && !pathEndsWith(ev.modulePath, "echoDynA")) {
+    if ((step == 2) && (ev.op == simapi::ModuleOp::Delete)) {
+        if ((!(ev.modulePath.empty())) && (!(pathEndsWith(ev.modulePath, "echoDynA")))) {
             return;
         }
         publishBusCreateB();
         return;
     }
-    if (step == 3 && ev.op == "create") {
-        if (!ev.modulePath.empty() && !pathEndsWith(ev.modulePath, "echoDynB")) {
+    if ((step == 3) && (ev.op == simapi::ModuleOp::Create)) {
+        if ((!(ev.modulePath.empty())) && (!(pathEndsWith(ev.modulePath, "echoDynB")))) {
             return;
         }
-        if (ev.ok && !ev.modulePath.empty()) {
+        if ((ev.ok) && (!(ev.modulePath.empty()))) {
             dynDemoStep_.store(4);
             ctx_->eventBus().publish(simapi::DeleteModuleEvent(ev.modulePath));
             ctx_->logInfo("示例[总线 DeleteModuleEvent] 已 publish path=" + ev.modulePath);
@@ -632,8 +637,8 @@ void EchoPlugin::onModuleOpResult(const simapi::ModuleOpResultEvent &ev) {
         }
         return;
     }
-    if (step == 4 && ev.op == "delete") {
-        if (!ev.modulePath.empty() && !pathEndsWith(ev.modulePath, "echoDynB")) {
+    if ((step == 4) && (ev.op == simapi::ModuleOp::Delete)) {
+        if ((!(ev.modulePath.empty())) && (!(pathEndsWith(ev.modulePath, "echoDynB")))) {
             return;
         }
         dynDemoStep_.store(0);
@@ -641,9 +646,9 @@ void EchoPlugin::onModuleOpResult(const simapi::ModuleOpResultEvent &ev) {
     }
 }
 
-void EchoPlugin::publishBusCreateB() {
+void EchoPlugin::publishBusCreateB(void) {
     dynDemoStep_.store(3);
-    if (!ctx_) {
+    if (!(ctx_)) {
         return;
     }
     simapi::CreateModuleEvent createEv;
@@ -664,9 +669,9 @@ void EchoPlugin::publishBusCreateB() {
  * [A] ISimulationControl::createModule / deleteModule
  * [B] 总线 CreateModuleEvent / DeleteModuleEvent，回执 ModuleOpResultEvent
  */
-void EchoPlugin::startDynModuleDemo() {
+void EchoPlugin::startDynModuleDemo(void) {
     dynDemoStep_.store(0);
-    if (!engine_ || !ctx_) {
+    if ((!(engine_)) || (!(ctx_))) {
         return;
     }
     ctx_->logInfo("======== 动态模块示例：只调接口入队；回执回调串后续步骤 ========");
@@ -680,27 +685,27 @@ void EchoPlugin::startDynModuleDemo() {
 }
 
 /** Wall 示例：按仿真时刻切倍率。偶数步直接调接口，奇数步发总线消息。任务跑在宿主线程池。 */
-void EchoPlugin::startWallScaleDemo() {
+void EchoPlugin::startWallScaleDemo(void) {
     stopWallScaleDemo();
     scaleDemoStop_.store(false);
-    if (!ctx_) {
+    if (!(ctx_)) {
         return;
     }
     try {
-        scaleDemoFut_ = ctx_->threadPool().submit([this]() {
+        scaleDemoFut_ = ctx_->threadPool().submit([this](void) {
             // 两种写法交错：direct = ISimulationControl::setRealtimeScale
             //               bus    = publish ClockModeEvent，simengine.core 订阅后同样调 setRealtimeScale
-            const double atSim[] = {4.0, 8.0, 12.0, 16.0};
-            const double scales[] = {4.0, 8.0, 16.0, 1.0};
-            const bool useBus[] = {false, true, false, true};
+            const double atSim[4] = {4.0, 8.0, 12.0, 16.0};
+            const double scales[4] = {4.0, 8.0, 16.0, 1.0};
+            const bool useBus[4] = {false, true, false, true};
             const int n = 4;
             int i = 0;
-            while (!scaleDemoStop_.load() && i < n) {
+            while ((!(scaleDemoStop_.load())) && (i < n)) {
                 simengine::ISimulationControl *eng = engine_;
-                if (!eng) {
+                if (!(eng)) {
                     break;
                 }
-                if (eng->isBusy() && eng->simTimeSec() + 1e-9 >= atSim[i]) {
+                if ((eng->isBusy()) && (eng->simTimeSec() + 1e-9 >= atSim[i])) {
                     const double s = scales[i];
                     if (useBus[i]) {
                         if (ctx_) {
@@ -729,7 +734,7 @@ void EchoPlugin::startWallScaleDemo() {
     }
 }
 
-void EchoPlugin::stopWallScaleDemo() {
+void EchoPlugin::stopWallScaleDemo(void) {
     scaleDemoStop_.store(true);
     if (scaleDemoFut_.valid()) {
         scaleDemoFut_.wait();
@@ -738,15 +743,15 @@ void EchoPlugin::stopWallScaleDemo() {
 }
 
 /** 插件启动：标记 Running，异步拉起仿真后立即返回。 */
-simfw::Result EchoPlugin::onStart() {
+simfw::Result EchoPlugin::onStart(void) {
     healthBeat_.setState(simfw::PluginState::Running);
     state_ = simfw::PluginState::Running;
-    if (!ctx_) {
+    if (!(ctx_)) {
         return simfw::Result::error(simfw::Status::BadState, "no context");
     }
     ctx_->logInfo("SampleEchoPlugin onStart：启动仿真并订阅状态（宿主常驻）");
     simfw::Result r = runSimulation();
-    if (!r.ok()) {
+    if (!(r.ok())) {
         ctx_->logError(r.message);
         return r;
     }
@@ -754,14 +759,14 @@ simfw::Result EchoPlugin::onStart() {
 }
 
 /** 宿主卸载本插件时停引擎；正常仿真结束不必走这里。 */
-simfw::Result EchoPlugin::onStop() {
+simfw::Result EchoPlugin::onStop(void) {
     dynDemoStep_.store(0);
     stopWallScaleDemo();
     if (engine_) {
         engine_->requestStop();
         engine_->waitUntilIdle();
         engine_->stop();
-        engine_ = 0;
+        engine_ = nullptr;
     }
     healthBeat_.beat(simfw::PluginState::Stopped);
     state_ = simfw::PluginState::Stopped;
@@ -769,7 +774,7 @@ simfw::Result EchoPlugin::onStop() {
 }
 
 /** 卸载时取消 State / Heartbeat 订阅并清空上下文。 */
-simfw::Result EchoPlugin::onUnload() {
+simfw::Result EchoPlugin::onUnload(void) {
     if (ctx_) {
         if (subState_.id != 0) {
             ctx_->eventBus().unsubscribe(simapi::StateEvent::topic(), subState_);
@@ -785,19 +790,19 @@ simfw::Result EchoPlugin::onUnload() {
         }
     }
     healthBeat_.detachFromTick();
-    ctx_ = 0;
+    ctx_ = nullptr;
     return simfw::Result::success();
 }
 
 namespace {
 
 /** 本插件声明的依赖列表（需要 simengine.core）。 */
-const simfw::PluginDependency kDeps[] = {
+const simfw::PluginDependency kDeps[1] = {
     {"simengine.core", "0.1.0", false}
 };
 
 /** 构造并返回本插件的静态清单信息。 */
-const simfw::PluginManifest *makeManifest() {
+const simfw::PluginManifest *makeManifest(void) {
     static simfw::PluginManifest m;
     m.id = "sample.echo";
     m.name = "示例回声 / 场景控制插件";
@@ -809,7 +814,7 @@ const simfw::PluginManifest *makeManifest() {
 #else
     m.os = "linux";
 #endif
-    m.arch = "x86_64";
+    m.arch = simfw::hostArch();
 #if defined(__clang__)
     m.compiler = "mingw-clang";
 #elif defined(__GNUC__)
@@ -828,13 +833,15 @@ const simfw::PluginManifest *makeManifest() {
 }
 
 /** 工厂：创建 EchoPlugin 实例。 */
-simfw::IPlugin *createPlugin() {
+simfw::IPlugin *createPlugin(void) {
     return new EchoPlugin();
 }
 
 /** 工厂：销毁插件实例。 */
 void destroyPlugin(simfw::IPlugin *p) {
-    delete p;
+    simfw::IPlugin *doomed = p;
+    delete doomed;
+    doomed = nullptr;
 }
 
 }  // namespace

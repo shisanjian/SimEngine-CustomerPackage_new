@@ -18,12 +18,16 @@ using namespace omnetpp;  // 引入 OMNeT++ 命名空间，使 cMessage、simTim
 
 namespace models {  // 进入 models 命名空间，与头文件中的 RadarSensor 定义对应
 
-Define_Module(RadarSensor);  // OMNeT++ 模块注册宏：把 C++ 类 RadarSensor 注册到仿真内核，使 NED 中的 RadarSensor 能实例化
+/**
+ * @brief OMNeT++ 模块注册宏：把 C++ 类 RadarSensor 注册到仿真内核，使 NED 中的 RadarSensor 能实例化
+ */
+Define_Module(RadarSensor);
 
 /**
  * @brief 取消尚未触发的扫描定时，避免析构后仍投递。
+ * 对象销毁时由 C++ 运行时调用
  */
-RadarSensor::~RadarSensor() {  // 对象销毁时由 C++ 运行时调用
+RadarSensor::~RadarSensor(void) {
     cancelAndDelete(scanEvent_);  // 取消并释放扫描定时消息，可能仍在 FES
     scanEvent_ = nullptr;         // 成员指针置空
 }  // ~RadarSensor 结束
@@ -31,8 +35,9 @@ RadarSensor::~RadarSensor() {  // 对象销毁时由 C++ 运行时调用
 /**
  * @brief 读探测参数并预约第一次扫描。
  * @param stage 0=读参调度；1=打印就绪
+ * 由 ComponentBase::initialize 按阶段调用
  */
-void RadarSensor::initializeComponent(int stage) {  // 由 ComponentBase::initialize 按阶段调用
+void RadarSensor::initializeComponent(int stage) {
     // ComponentBase 已 SIM_LOG_SCOPE(getFullPath())，本函数日志会带上模块全路径
     if (stage == 0) {  // 第一阶段：读参并预约扫描
         rangeKm_ = par("rangeKm");                          // 读取探测半径（公里）
@@ -47,7 +52,7 @@ void RadarSensor::initializeComponent(int stage) {  // 由 ComponentBase::initia
     }  // stage == 0 分支结束
     if (stage == 1) {  // 第二阶段：打印就绪信息
         PlatformCore *host = hostPlatform();  // 取得兄弟 core 平台身体
-        if (!host) {
+        if (!(host)) {
             // 场景：组件找不到本机 core，属于真实故障，写 ERROR（同时进 error.log）。
             SIM_ERROR(simlogger::LogCategory::Model)
                 << "[雷达组件] " << componentId_ << " 初始化失败：找不到兄弟模块 core";
@@ -63,12 +68,13 @@ void RadarSensor::initializeComponent(int stage) {  // 由 ComponentBase::initia
 /**
  * @brief 到点扫描；本机仍存活才预约下一拍。
  * @param msg 扫描闹钟走本逻辑；其它交给 ComponentBase
+ * 每当有消息送达本模块时由内核或基类调用
  */
-void RadarSensor::handleMessage(cMessage *msg) {  // 每当有消息送达本模块时由内核或基类调用
+void RadarSensor::handleMessage(cMessage *msg) {
     if (msg == scanEvent_) {  // 若是扫描闹钟（复用同一消息，不要 delete）
         performScan();        // 扫名册、发航迹给火控和上级 C2
         PlatformCore *host = hostPlatform();  // 取得本机平台身体
-        if (host && host->isAlive()) {  // 本机仍存活
+        if ((host) && (host->isAlive())) {  // 本机仍存活
             scheduleAt(simTime() + scanInterval_, scanEvent_);  // 安排下一周期扫描；飞机被摧毁后停扫
         }  // 续订扫描判断结束
         return;  // 扫描消息处理完毕，提前返回
@@ -78,10 +84,11 @@ void RadarSensor::handleMessage(cMessage *msg) {  // 每当有消息送达本模
 
 /**
  * @brief 扫注册表：跳过自己/已死/友军，进半径则通知火控和上级 C2。
+ * 每个扫描周期执行一次完整探测流程
  */
-void RadarSensor::performScan() {  // 每个扫描周期执行一次完整探测流程
+void RadarSensor::performScan(void) {
     PlatformCore *host = hostPlatform();  // 取得本机平台身体
-    if (!host || !host->isAlive()) {  // 没有身体或已死
+    if ((!(host)) || (!(host->isAlive()))) {  // 没有身体或已死
         return;  // 无法扫描，直接返回
     }  // 本机有效才继续
     ++scanCount_;  // 扫描次数加一，统计用
@@ -94,10 +101,10 @@ void RadarSensor::performScan() {  // 每个扫描周期执行一次完整探测
 
     for (size_t i = 0; i < platforms.size(); ++i) {  // 遍历名册中每一个平台
         PlatformCore *tgt = platforms[i];  // 取第 i 个平台指针
-        if (!tgt || tgt == host || !tgt->isAlive()) {  // 空指针、自己、或已摧毁
+        if ((!(tgt)) || (tgt == host) || (!(tgt->isAlive()))) {  // 空指针、自己、或已摧毁
             continue;  // 跳过，检查下一个
         }  // 有效敌方目标才继续
-        if (!detectFriendly_ && tgt->side() == host->side()) {  // 默认不探测同阵营
+        if ((!(detectFriendly_)) && (tgt->side() == host->side())) {  // 默认不探测同阵营
             continue;  // 跳过友军
         }  // 阵营过滤结束
         const double d = GeoUtils::distanceKm(host->latitude(), host->longitude(),  // 本机到目标的大圆距离
@@ -128,7 +135,7 @@ void RadarSensor::performScan() {  // 每个扫描周期执行一次完整探测
             seen.longitude = tgt->longitude();
             simrecord::publishFact(seen);             // 主题 simrecord/detection。回放时第一条就是发现时刻
 
-            if (!host->commandSuperior().empty()) {  // 若配置了上级指挥平台
+            if (!(host->commandSuperior().empty())) {  // 若配置了上级指挥平台
                 CombatMessage *toC2 = new CombatMessage("trackToC2");  // 创建给上级 C2 的航迹报文副本
                 toC2->setKind(CK_TRACK_REPORT);           // 设置报文种类为航迹报告
                 toC2->setTargetId(tgt->platformId());      // 设置目标平台 ID
@@ -150,8 +157,11 @@ void RadarSensor::performScan() {  // 每个扫描周期执行一次完整探测
     SIM_INFO(simlogger::LogCategory::Model) << std::flush;  // 一整块扫描日志一起刷出
 }  // performScan 结束
 
-/** 打印本机雷达扫描次数与半径内累计探测数。 */
-void RadarSensor::finish() {  // 仿真结束时由内核调用
+/**
+ * @brief 打印本机雷达扫描次数与半径内累计探测数。
+ * 仿真结束时由内核调用
+ */
+void RadarSensor::finish(void) {
     PlatformCore *host = hostPlatform();  // 取得本机平台身体
     SIM_INFO(simlogger::LogCategory::Model) << "[雷达组件] " << (host ? host->platformId() : componentId_)  // 打印结束统计
               << " 结束 扫描=" << scanCount_ << " 累计命中=" << detectCount_  // 续写扫描次数与累计命中

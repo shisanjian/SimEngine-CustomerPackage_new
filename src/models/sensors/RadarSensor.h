@@ -15,21 +15,18 @@ protected:
      * @brief stage0 读半径/周期并调度 scanEvent；stage1 打印就绪。
      * @param stage 初始化阶段
      */
-    void initializeComponent(int stage) override;
-
+    virtual void initializeComponent(int stage) override;
     /**
      * @brief scanEvent 则 performScan 并再预约；其它走基类。
      * @param msg 定时或作战报文
      */
-    void handleMessage(omnetpp::cMessage *msg) override;
-
+    virtual void handleMessage(omnetpp::cMessage *msg) override;
     /** @brief 打印扫描次数与累计探测数。 */
-    void finish() override;
-
-    virtual ~RadarSensor();
+    virtual void finish(void) override;
+    virtual ~RadarSensor(void);
 
     /** @brief 遍历注册表，敌方进半径则 sendLocal 火控，有上级再 sendToPlatform C2。 */
-    void performScan();
+    void performScan(void);
 
 private:
     double rangeKm_ = 80.0;                    ///< 探测半径（公里）

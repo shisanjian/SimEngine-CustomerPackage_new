@@ -31,7 +31,7 @@ namespace simlogger {
 /** 真正的运行时状态。头文件只持 Impl*，所以业务编译单元看不到队列和 spdlog。 */
 class SimLogger::Impl {
 public:
-    Impl()
+    Impl(void)
         : started(false),          // 尚未 initialize
           stopping(false),         // 写线程未要求退出
           writerPaused(false),     // 生产路径不暂停写线程
@@ -45,11 +45,11 @@ public:
         }
     }
 
-    ~Impl() {
+    ~Impl(void) {
         stopWriter();  // 析构兜底：即使忘记 shutdown 也要停写线程，避免 std::thread 析构 terminate
     }
 
-    /** 把配置里的全局/分类阈值刷进原子变量，可在已启动后再次调用（插件误 initialize 时只更新等级）。 */
+    /** @brief 把配置里的全局/分类阈值刷进原子变量，可在已启动后再次调用（插件误 initialize 时只更新等级）。 */
     void applyLevels(const LoggerConfig &config) {
         globalLevel.store(static_cast<int>(config.globalLevel));
         for (int i = 0; i < kLogCategoryCount; ++i) {
@@ -62,24 +62,24 @@ public:
         }
     }
 
-    /** level 数值 >= 阈值才输出；阈值若是 Off(6) 则全部丢弃。 */
+    /** @brief level 数值 >= 阈值才输出；阈值若是 Off(6) 则全部丢弃。 */
     bool shouldLog(LogLevel level, LogCategory category) const {
         const int lv = static_cast<int>(level);
         int threshold = categoryLevel[categoryIndex(category)].load();
         if (threshold < 0) {                                 // 该类别未单独设置
             threshold = globalLevel.load();
         }
-        return lv >= threshold && threshold < static_cast<int>(LogLevel::Off);
+        return (lv >= threshold) && (threshold < static_cast<int>(LogLevel::Off));
     }
 
-    /** 启动唯一写线程。调用前须已创建 queue。 */
-    void startWriter() {
+    /** @brief 启动唯一写线程。调用前须已创建 queue。 */
+    void startWriter(void) {
         stopping.store(false);
         writer = std::thread(&Impl::writerLoop, this);  // 成员函数作为线程入口
     }
 
-    /** 通知停止、等写线程把队列抽空、再 flush 所有 sink。 */
-    void stopWriter() {
+    /** @brief 通知停止、等写线程把队列抽空、再 flush 所有 sink。 */
+    void stopWriter(void) {
         stopping.store(true);
         if (queue) {
             queue->stop();              // 唤醒 pop，让循环能看到 stopping
@@ -90,12 +90,12 @@ public:
         flushSinks();                   // 最后再刷一次，防止尾巴在缓冲里
     }
 
-    /** 写线程主循环：50ms 超时 pop，有数据就 dispatch；停止且队列空则退出。 */
-    void writerLoop() {
+    /** @brief 写线程主循环：50ms 超时 pop，有数据就 dispatch；停止且队列空则退出。 */
+    void writerLoop(void) {
         while (true) {
             if (writerPaused.load()) {   // 测试把写线程按住，队列才会在调用线程上被撑满
                 std::this_thread::sleep_for(std::chrono::milliseconds(10));
-                if (stopping.load() && (!queue || queue->empty())) {
+                if ((stopping.load()) && ((!(queue)) || (queue->empty()))) {
                     break;               // 暂停中收到停止，且队列已空，仍然退出
                 }
                 if (stopping.load()) {
@@ -110,7 +110,7 @@ public:
                 dispatch(record);       // 真正写文件/控制台/索引
                 continue;
             }
-            if (stopping.load() && (!queue || queue->empty())) {
+            if ((stopping.load()) && ((!(queue)) || (queue->empty()))) {
                 break;                  // 没有残留了，安全退出
             }
         }
@@ -118,7 +118,7 @@ public:
     }
 
     /**
-     * 把一条记录送到所有后端。顺序：文件 → 控制台 → 自定义 sink → 数据库索引。
+     * @brief 把一条记录送到所有后端。顺序：文件 → 控制台 → 自定义 sink → 数据库索引。
      * 数据库在文件之后，才能拿到 FileSink 回填的 path/offset。
      */
     void dispatch(const LogRecord &record) {
@@ -147,8 +147,8 @@ public:
         }
     }
 
-    /** 刷所有已知 sink。Fatal 和 shutdown 时调用。 */
-    void flushSinks() {
+    /** @brief 刷所有已知 sink。Fatal 和 shutdown 时调用。 */
+    void flushSinks(void) {
         if (fileSink) {
             fileSink->flush();
         }
@@ -171,15 +171,15 @@ public:
     }
 
     /**
-     * 提交一条已编号的记录。
+     * @brief 提交一条已编号的记录。
      * Fatal、关闭异步、或没有队列：调用线程同步 dispatch。
      * 普通异步：入队；ERROR 入队失败则降级同步写，避免错误日志被静默丢掉。
      */
     void submit(LogRecord record) {
-        if (!started.load()) {          // 尚未 initialize，直接丢弃（log() 会先懒初始化）
+        if (!(started.load())) {          // 尚未 initialize，直接丢弃（log() 会先懒初始化）
             return;
         }
-        if (record.level >= LogLevel::Fatal || !config.asyncEnabled || !queue) {
+        if ((record.level >= LogLevel::Fatal) || (!(config.asyncEnabled)) || (!(queue))) {
             dispatch(record);           // 同步写：Fatal 必须尽快落盘
             if (record.level >= LogLevel::Fatal) {
                 flushSinks();           // Fatal 立刻刷，防止随后 abort 丢缓冲
@@ -187,7 +187,7 @@ public:
             return;
         }
         const bool mustKeep = record.level >= LogLevel::Error;
-        if (!queue->push(std::move(record), mustKeep)) {
+        if (!(queue->push(std::move(record), mustKeep))) {
             PerfStats::noteLogDropped();  // 没进队列：普通日志被丢，ERROR 下面还会同步写
             if (mustKeep) {
                 dispatch(record);       // 队列拒收 ERROR：降级同步写出
@@ -214,16 +214,19 @@ public:
     std::vector<std::shared_ptr<ILogSink> > extraSinks;  // addSink 注册的扩展后端
 };
 
-SimLogger::SimLogger() : impl_(new Impl()) {}  // 单例首次 instance() 时构造
+/**
+ * @brief 单例首次 instance() 时构造
+ */
+SimLogger::SimLogger(void) : impl_(new Impl()) {}
 
-SimLogger::~SimLogger() {
+SimLogger::~SimLogger(void) {
     shutdown();   // 先停线程、关文件
     delete impl_;
-    impl_ = 0;
+    impl_ = nullptr;
 }
 
-/** Meyers 单例：函数内 static，C++11 起线程安全初始化，进程结束时析构。 */
-SimLogger &SimLogger::instance() {
+/** @brief Meyers 单例：函数内 static，C++11 起线程安全初始化，进程结束时析构。 */
+SimLogger &SimLogger::instance(void) {
     static SimLogger logger;
     return logger;
 }
@@ -254,9 +257,9 @@ bool SimLogger::initialize(const LoggerConfig &config) {
     return true;
 }
 
-void SimLogger::shutdown() {
+void SimLogger::shutdown(void) {
     std::lock_guard<std::mutex> lock(impl_->initMu);
-    if (!impl_->started.load()) {       // 幂等：未启动或已关过
+    if (!(impl_->started.load())) {       // 幂等：未启动或已关过
         return;
     }
     impl_->started.store(false);        // 先挡新的 submit
@@ -269,15 +272,15 @@ void SimLogger::shutdown() {
     spdlog::shutdown();                 // 释放 spdlog 全局 logger 注册表，避免退出顺序问题
 }
 
-bool SimLogger::isInitialized() const {
+bool SimLogger::isInitialized(void) const {
     return impl_->started.load();
 }
 
-LogContext &SimLogger::context() {
+LogContext &SimLogger::context(void) {
     return impl_->context;
 }
 
-const LogContext &SimLogger::context() const {
+const LogContext &SimLogger::context(void) const {
     return impl_->context;
 }
 
@@ -294,7 +297,7 @@ void SimLogger::setCategoryLevel(LogCategory category, LogLevel level) {
     }
 }
 
-LogLevel SimLogger::level() const {
+LogLevel SimLogger::level(void) const {
     return static_cast<LogLevel>(impl_->globalLevel.load());
 }
 
@@ -307,14 +310,14 @@ LogLevel SimLogger::categoryLevel(LogCategory category) const {
 }
 
 bool SimLogger::shouldLog(LogLevel level, LogCategory category) const {
-    if (!impl_->started.load()) {
+    if (!(impl_->started.load())) {
         return level >= LogLevel::Info;                  // 启动早期尚未 initialize：Info 以上先放行
     }
     return impl_->shouldLog(level, category);
 }
 
 void SimLogger::addSink(const std::shared_ptr<ILogSink> &sink) {
-    if (!sink) {                                         // 空指针直接忽略
+    if (!(sink)) {                                         // 空指针直接忽略
         return;
     }
     std::lock_guard<std::mutex> lock(impl_->sinkMu);
@@ -325,19 +328,19 @@ void SimLogger::setDatabaseSink(const std::shared_ptr<DatabaseSink> &sink) {
     impl_->dbSink = sink;                                // 允许换成 DamengDatabaseSink；可置空关闭索引
 }
 
-std::shared_ptr<DatabaseSink> SimLogger::databaseSink() const {
+std::shared_ptr<DatabaseSink> SimLogger::databaseSink(void) const {
     return impl_->dbSink;
 }
 
 std::vector<LogIndexRecord> SimLogger::queryIndex(const LogQuery &query) const {
-    if (!impl_->dbSink) {
+    if (!(impl_->dbSink)) {
         return std::vector<LogIndexRecord>();            // 未开索引时返回空，而不是抛异常
     }
     return impl_->dbSink->query(query);
 }
 
 bool SimLogger::readIndexDetail(const LogIndexRecord &index, std::string *outLine) const {
-    if (!impl_->dbSink) {                                // 没挂索引就没有回读入口
+    if (!(impl_->dbSink)) {                                // 没挂索引就没有回读入口
         return false;
     }
     return impl_->dbSink->readDetail(index, outLine);   // 按 filePath + offset 读一行
@@ -353,11 +356,11 @@ void SimLogger::log(LogLevel level, LogCategory category, const std::string &mes
 
 void SimLogger::log(LogLevel level, LogCategory category, const std::string &module,
                     const std::string &message) {
-    if (!impl_->started.load()) {
+    if (!(impl_->started.load())) {
         LoggerConfig config;                             // 使用缺省配置（config/logs、异步、文件开）
         initialize(config);                              // 懒初始化，避免业务先打日志宿主还没 initialize
     }
-    if (!shouldLog(level, category)) {
+    if (!(shouldLog(level, category))) {
         return;                                          // 低于阈值：连 LogRecord 都不构造
     }
     LogRecord record = impl_->context.capture(level, category, message, module);
@@ -366,7 +369,7 @@ void SimLogger::log(LogLevel level, LogCategory category, const std::string &mod
 }
 
 void SimLogger::submit(const LogRecord &record) {
-    if (!impl_->started.load()) {
+    if (!(impl_->started.load())) {
         LoggerConfig config;
         initialize(config);                              // 直接 submit 时同样懒初始化
     }
@@ -409,9 +412,9 @@ void SimLogger::error(LogCategory category, const std::string &message) {
     log(LogLevel::Error, category, message);
 }
 
-void SimLogger::flush() {
-    if (impl_->queue && !impl_->writerPaused.load()) {  // 先等写线程把队列取完，再刷文件缓冲
-        for (int i = 0; i < 200 && !impl_->queue->empty(); ++i) {
+void SimLogger::flush(void) {
+    if ((impl_->queue) && (!(impl_->writerPaused.load()))) {  // 先等写线程把队列取完，再刷文件缓冲
+        for (int i = 0; (i < 200) && (!(impl_->queue->empty())); ++i) {
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }
     }

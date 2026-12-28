@@ -40,32 +40,32 @@ namespace testhb {
 class TestHeartbeatB : public simfw::IPlugin {
 public:
     /** @brief 构造：初始为 Discovered，停止标志置位。 */
-    TestHeartbeatB();
+    TestHeartbeatB(void);
     /** @brief 虚析构（兜底停线程）。 */
-    ~TestHeartbeatB() override;
+    virtual ~TestHeartbeatB(void) override;
 
     /** @brief 插件唯一 id（须与 config/plugins.json 登记一致）。 */
-    const char *id() const override { return "test.heartbeat.b"; }
+    virtual const char *id(void) const override { return "test.heartbeat.b"; }
     /** @brief 当前插件生命周期状态。 */
-    simfw::PluginState state() const override { return state_; }
+    virtual simfw::PluginState state(void) const override { return state_; }
 
     // ---- IPlugin 生命周期 ----
     /** @brief 装载：保存上下文并 hb_.bind()。 */
-    simfw::Result onLoad(simfw::IPluginContext &ctx) override;
+    virtual simfw::Result onLoad(simfw::IPluginContext &ctx) override;
     /** @brief 初始化：不发首帧（首帧在 onStart，避免宽限期内被误判）。 */
-    simfw::Result onInit() override;
+    virtual simfw::Result onInit(void) override;
     /** @brief 启动：发首帧 + 提交心跳循环任务。 */
-    simfw::Result onStart() override;
+    virtual simfw::Result onStart(void) override;
     /** @brief 停止：先停心跳线程，再补发终态帧。 */
-    simfw::Result onStop() override;
+    virtual simfw::Result onStop(void) override;
     /** @brief 卸载：兜底停线程并清空上下文。 */
-    simfw::Result onUnload() override;
+    virtual simfw::Result onUnload(void) override;
 
 private:
     /** @brief 心跳循环（跑在宿主线程池）：正常段 beat()，静默段什么都不发。 */
-    void heartbeatLoop();
+    void heartbeatLoop(void);
     /** @brief 通知心跳循环退出并等它真正结束（幂等）。 */
-    void stopHeartbeatLoop();
+    void stopHeartbeatLoop(void);
 
     simfw::IPluginContext *ctx_ = nullptr;                      ///< 宿主上下文
     simfw::PluginState state_ = simfw::PluginState::Discovered;  ///< 生命周期状态

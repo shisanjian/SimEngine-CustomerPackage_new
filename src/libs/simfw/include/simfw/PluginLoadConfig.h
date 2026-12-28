@@ -40,7 +40,7 @@ struct PluginLoadConfig {
     std::string sourcePath;           ///< 来自哪个文件；未使用配置时为空
 
     /** @brief 是否已有有效启用条目。 */
-    bool hasEntries() const { return !entries.empty(); }
+    bool hasEntries(void) const { return !(entries.empty()); }
 };
 
 /**

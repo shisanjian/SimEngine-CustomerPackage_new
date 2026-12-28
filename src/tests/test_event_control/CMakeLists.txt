@@ -10,12 +10,13 @@ simengine_add_executable(test_event_control
 )
 
 add_custom_command(TARGET test_event_control POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory
         "${CMAKE_SOURCE_DIR}/config/ned"
         "${SIMENGINE_CONFIG_DIR}/ned"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory
         "${CMAKE_SOURCE_DIR}/config/scenarios"
         "${SIMENGINE_CONFIG_DIR}/scenarios"
+    VERBATIM
     COMMENT "Stage NED for event control test"
 )
 

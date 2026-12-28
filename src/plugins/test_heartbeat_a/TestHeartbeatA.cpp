@@ -15,10 +15,10 @@
 namespace testhb {
 
 /** @brief 构造：初始为 Discovered。 */
-TestHeartbeatA::TestHeartbeatA() {}
+TestHeartbeatA::TestHeartbeatA(void) {}
 
 /** @brief 虚析构。 */
-TestHeartbeatA::~TestHeartbeatA() {}
+TestHeartbeatA::~TestHeartbeatA(void) {}
 
 /** @brief 装载：保存上下文并 hb_.bind()。 */
 simfw::Result TestHeartbeatA::onLoad(simfw::IPluginContext &ctx) {
@@ -30,8 +30,8 @@ simfw::Result TestHeartbeatA::onLoad(simfw::IPluginContext &ctx) {
 }
 
 /** @brief 初始化：attachToTick()，此后每拍自动上报。 */
-simfw::Result TestHeartbeatA::onInit() {
-    if (!ctx_) {
+simfw::Result TestHeartbeatA::onInit(void) {
+    if (!(ctx_)) {
         return simfw::Result::error(simfw::Status::BadState,
                                     "test.heartbeat.a：onInit 之前没有 onLoad");
     }
@@ -43,8 +43,8 @@ simfw::Result TestHeartbeatA::onInit() {
 }
 
 /** @brief 启动：切到 Running 并打印已装载插件全集。 */
-simfw::Result TestHeartbeatA::onStart() {
-    if (!ctx_) {
+simfw::Result TestHeartbeatA::onStart(void) {
+    if (!(ctx_)) {
         return simfw::Result::error(simfw::Status::BadState,
                                     "test.heartbeat.a：onStart 之前没有 onLoad");
     }
@@ -65,7 +65,7 @@ simfw::Result TestHeartbeatA::onStart() {
 }
 
 /** @brief 停止：补发终态帧 Stopped（监控立即判 NormalStop）。 */
-simfw::Result TestHeartbeatA::onStop() {
+simfw::Result TestHeartbeatA::onStop(void) {
     hb_.beat(simfw::PluginState::Stopped);  // ⑤ 终态帧：只发一次，之后发送器静默
     state_ = simfw::PluginState::Stopped;
     if (ctx_) {
@@ -75,7 +75,7 @@ simfw::Result TestHeartbeatA::onStop() {
 }
 
 /** @brief 卸载：退订节拍并清空上下文。 */
-simfw::Result TestHeartbeatA::onUnload() {
+simfw::Result TestHeartbeatA::onUnload(void) {
     hb_.detachFromTick();  // 必须退订，否则总线回调打到已销毁对象
     state_ = simfw::PluginState::Stopped;
     ctx_ = nullptr;
@@ -84,8 +84,8 @@ simfw::Result TestHeartbeatA::onUnload() {
 
 namespace {
 
-/** 构造并返回本插件的静态清单信息。 */
-const simfw::PluginManifest *makeManifest() {
+/** @brief 构造并返回本插件的静态清单信息。 */
+const simfw::PluginManifest *makeManifest(void) {
     static simfw::PluginManifest m;
     m.id = "test.heartbeat.a";
     m.name = "状态监控自测插件 A（恒在线）";
@@ -97,7 +97,7 @@ const simfw::PluginManifest *makeManifest() {
 #else
     m.os = "linux";
 #endif
-    m.arch = "x86_64";
+    m.arch = simfw::hostArch();
 #if defined(__clang__)
     m.compiler = "mingw-clang";
 #elif defined(__GNUC__)
@@ -115,14 +115,16 @@ const simfw::PluginManifest *makeManifest() {
     return &m;
 }
 
-/** 工厂：创建 TestHeartbeatA 实例。 */
-simfw::IPlugin *createPlugin() {
+/** @brief 工厂：创建 TestHeartbeatA 实例。 */
+simfw::IPlugin *createPlugin(void) {
     return new TestHeartbeatA();
 }
 
-/** 工厂：销毁插件实例。 */
+/** @brief 工厂：销毁插件实例。 */
 void destroyPlugin(simfw::IPlugin *p) {
-    delete p;
+    simfw::IPlugin *doomed = p;
+    delete doomed;
+    doomed = nullptr;
 }
 
 }  // namespace

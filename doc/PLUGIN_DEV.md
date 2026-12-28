@@ -20,10 +20,15 @@
 | `simapi::HeartbeatEvent` | `simengine/heartbeat` | simengine.core | sample.echo |
 | `simapi::ClockModeEvent` | `simengine/clock_mode` | 任意插件 | simengine.core |
 | `simapi::HostQuitEvent` | `simhost/quit` | 任意插件 / Ctrl+C | SimHost |
+| `simapi::PluginLoadRequest` | `simhost/plugin_load` | 任意插件 | SimHost 主线程 |
+| `simapi::PluginUnloadRequest` | `simhost/plugin_unload` | 任意插件 | SimHost 主线程 |
+| `simapi::PluginOpResultEvent` | `simhost/plugin_op_result` | SimHost | 请求方 |
 | `simapi::EchoAckEvent` | `sample/echo_ack` | sample.echo | simengine.core |
 | `simapi::CreateModuleEvent` | `simengine/create_module` | 任意插件 | simengine.core |
 | `simapi::DeleteModuleEvent` | `simengine/delete_module` | 任意插件 | simengine.core |
 | `simapi::ModuleOpResultEvent` | `simengine/module_op_result` | simengine.core | 请求方 |
+
+运行中装卸插件的调用顺序、禁止事项和风险见 [插件热插拔.md](插件热插拔.md)。
 
 `StateEvent.state` 类型为 `simengine::SimulationState`：`Created` / `Initialized` / `Running` / `Paused` / `Stopped` / `Error`（可用 `simapi::simulationStateName()` 转字符串）。
 

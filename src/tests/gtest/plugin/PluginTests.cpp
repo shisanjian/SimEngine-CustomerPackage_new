@@ -28,22 +28,21 @@ namespace {
  */
 class CaptureSink : public simlogger::ILogSink {
 public:
+    virtual ~CaptureSink(void) {}
     /**
      * @brief 保存已经排好版的一行。
      * @param record 原始记录。本接收器只看排好版的文字，所以不使用它。
      * @param formatted 一行日志。
      */
-    void write(const simlogger::LogRecord &record, const std::string &formatted) override {
+    virtual void write(const simlogger::LogRecord &record, const std::string &formatted) override {
         lines.push_back(formatted);
         (void)record;                                    // 明确不用原始记录，避免编译器提示未使用
     }
 
     /** @brief 没有缓冲要刷。 */
-    void flush() override {}
-
+    virtual void flush(void) override {}
     /** @brief 接收器名字。 */
-    const char *name() const override { return "acc-capture"; }
-
+    virtual const char *name(void) const override { return "acc-capture"; }
     std::vector<std::string> lines;  // 收到的每一行
 };
 
@@ -53,7 +52,7 @@ std::shared_ptr<CaptureSink> g_capture;
 /**
  * @brief 日志还没初始化时打开它，并挂上内存接收器。
  */
-void ensureLogger() {
+void ensureLogger(void) {
     if (simlogger::SimLogger::instance().isInitialized()) {
         return;                                          // 别的用例已经开过
     }
@@ -122,7 +121,7 @@ int lineIndex(const std::string &text, const std::string &needle) {
  * @return 任意一行包含它就返回 true。接收器还没建时返回 false。
  */
 bool logHas(const std::string &needle) {
-    if (!g_capture) {
+    if (!(g_capture)) {
         return false;
     }
     for (std::size_t i = 0; i < g_capture->lines.size(); ++i) {
@@ -190,7 +189,7 @@ TEST(AccPlugin, QueryIdAppearsAndDisappears) {
     manager.setHostDirectory(host);
     ASSERT_TRUE(manager.loadPlugin(libraryFile("GTestPlugB_base")).ok());  // 直接装编译产物，不经临时拷贝也行
     const std::vector<std::string> ids = manager.listLoadedPluginIds();
-    ASSERT_EQ(ids.size(), 1u);
+    ASSERT_EQ(ids.size(), 1U);
     EXPECT_EQ(ids[0], "gtest.plug.base");
     EXPECT_EQ(manager.pluginState("gtest.plug.base"), simfw::PluginState::Running);  // 装载成功后应在运行
     ASSERT_TRUE(manager.unloadPlugin("gtest.plug.base").ok());
@@ -219,7 +218,7 @@ TEST(AccPlugin, QueryVersionAndDependencies) {
     simfw::PluginInfo need;
     ASSERT_TRUE(manager.pluginInfo("gtest.plug.need", &need));
     EXPECT_EQ(need.version, "1.0.0");
-    ASSERT_EQ(need.dependencies.size(), 1u);
+    ASSERT_EQ(need.dependencies.size(), 1U);
     EXPECT_EQ(need.dependencies[0].id, "gtest.plug.base");
     EXPECT_EQ(need.dependencies[0].minVersion, "1.0.0");
     EXPECT_FALSE(need.dependencies[0].optional);

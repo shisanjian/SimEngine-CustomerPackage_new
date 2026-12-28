@@ -33,7 +33,8 @@ function(simengine_format_hex out_var value)
 endfunction()
 
 function(simengine_mingw_link target_name)
-    if(MINGW OR CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    # 固定镜像基址和 lld 只用于 Windows MinGW。麒麟用系统链接器。
+    if(WIN32 AND (MINGW OR CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU"))
         get_property(_base GLOBAL PROPERTY SIMENGINE_NEXT_IMAGE_BASE)
         if(NOT _base)
             set(_base 536870912)
@@ -55,6 +56,12 @@ endfunction()
 # breakpoints in plugins (DWARF alone cannot). Requires -g AND -gcodeview,
 # plus lld --pdb= next to the output binary.
 function(simengine_debug_pdb target_name)
+    if(NOT WIN32)
+        if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+            target_compile_options(${target_name} PRIVATE -g -O0 -fno-omit-frame-pointer)
+        endif()
+        return()
+    endif()
     if(NOT (MINGW OR CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU"))
         return()
     endif()
@@ -66,6 +73,8 @@ function(simengine_debug_pdb target_name)
         -gcodeview
         -O0
         -fno-omit-frame-pointer
+        # clang 默认不把 libstdc++ 的 std::string 成员写进 PDB，VS 悬停只能看到 {...}。
+        -fstandalone-debug
     )
     # PDB beside the .exe/.dll (plugins/ for MODULE outputs)
     target_link_options(${target_name} PRIVATE
@@ -342,6 +351,8 @@ function(simengine_add_executable app_name)
         message(FATAL_ERROR "App target already exists: ${app_name}")
     endif()
     add_executable(${app_name} ${_app_files})
+    # VS 调试环境里带 SIMENGINE_KEEP_CONSOLE=1 时，跑完停在窗口里等 Ctrl+C。
+    target_sources(${app_name} PRIVATE "${CMAKE_SOURCE_DIR}/src/support/KeepConsole.cpp")
     target_include_directories(${app_name} PRIVATE "${_app_dir}")
     target_link_libraries(${app_name} PRIVATE ${ARG_LINK_LIBS})
     if(ARG_DEFINES)

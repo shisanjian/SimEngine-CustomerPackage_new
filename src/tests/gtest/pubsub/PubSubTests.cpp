@@ -35,7 +35,7 @@ struct Note {
     std::string text;        // 正文
 
     /** @brief 这个类型在总线上的主题名。 */
-    static const char *topic() { return "acc/note"; }
+    static const char *topic(void) { return "acc/note"; }
 };
 
 /**
@@ -45,7 +45,7 @@ struct Other {
     int seq = 0;
 
     /** @brief 和 Note 不同的主题名。 */
-    static const char *topic() { return "acc/other"; }
+    static const char *topic(void) { return "acc/other"; }
 };
 
 /**
@@ -70,16 +70,18 @@ simrecord::ManeuverFact maneuver(double t, const std::string &id) {
  *
  * 记录器是进程内单例。不先停掉的话，上一条用例的文件还开着。
  */
-void prepareRecorder() {
+void prepareRecorder(void) {
     simrecord::Recorder &rec = simrecord::Recorder::instance();
     if (rec.recording()) {
         rec.stop();                                      // 结束上一场，才能开始新文件
     }
     bool on = false;
-    if (!rec.queryTopic("simrecord/maneuver", &on)) {    // 主题还没登记
+    if (!(rec.queryTopic("simrecord/maneuver", &on))) {    // 主题还没登记
         rec.addTopic("simrecord/maneuver");
-    } else if (!on) {
+    } else if (!(on)) {
         rec.updateTopic("simrecord/maneuver", true);     // 登记过但被关掉了，重新打开
+    } else {
+        /* 其余情况保持原处理 */
     }
 }
 
@@ -106,19 +108,19 @@ TEST(AccPubSub, TopicPublishSubscribeUnsubscribe) {
     o.seq = 9;
     bus.publish(o);                                      // 发给 acc/other
     bus.flush();                                         // 在当前线程上把已发布的消息分发完
-    ASSERT_EQ(first.size(), 1u);
+    ASSERT_EQ(first.size(), 1U);
     EXPECT_EQ(first[0], 1);                              // 第一个订阅收到序号 1
-    EXPECT_EQ(second.size(), 1u);                        // 第二个订阅也收到
-    EXPECT_EQ(other.size(), 1u);                         // 另一主题收到自己的 9
-    EXPECT_TRUE(first.empty() || first[0] != 9);         // Note 的订阅不应收到 Other 的序号
+    EXPECT_EQ(second.size(), 1U);                        // 第二个订阅也收到
+    EXPECT_EQ(other.size(), 1U);                         // 另一主题收到自己的 9
+    EXPECT_TRUE((first.empty()) || (first[0] != 9));         // Note 的订阅不应收到 Other 的序号
 
     EXPECT_TRUE(bus.unsubscribe(Note::topic(), b));      // 取消第二个订阅
     Note n2;
     n2.seq = 2;
     bus.publish(n2);
     bus.flush();
-    EXPECT_EQ(first.size(), 2u);                         // 第一个订阅又收到一条
-    EXPECT_EQ(second.size(), 1u);                        // 第二个订阅停在取消前的那一条
+    EXPECT_EQ(first.size(), 2U);                         // 第一个订阅又收到一条
+    EXPECT_EQ(second.size(), 1U);                        // 第二个订阅停在取消前的那一条
     (void)a;                                             // 句柄 a 留到用例结束，避免还没测完就被取消
 }
 
@@ -168,7 +170,7 @@ TEST(AccPubSub, RecordPauseResumeAndSave) {
     std::string error;
     ASSERT_TRUE(simrecord::queryEngineFile(path, "simrecord/maneuver", 0.0, -1.0, &frames, &error))
         << error;                                        // -1 表示查到文件末尾
-    ASSERT_EQ(frames.size(), 3u);                        // A、C、D，没有暂停时的 B
+    ASSERT_EQ(frames.size(), 3U);                        // A、C、D，没有暂停时的 B
     simrecord::ManeuverFact a;
     simrecord::ManeuverFact c;
     simrecord::ManeuverFact d;
@@ -207,7 +209,7 @@ TEST(AccPubSub, ReplayOrderSeekPauseAndRejectBadFile) {
     ASSERT_TRUE(replay.open(path)) << replay.lastError();
     std::vector<simrecord::StoredFrame> stored;
     ASSERT_TRUE(replay.collectStored("simrecord/maneuver", 0.0, -1.0, &stored));
-    ASSERT_EQ(stored.size(), 3u);
+    ASSERT_EQ(stored.size(), 3U);
     EXPECT_LE(stored[0].simTimeSec, stored[1].simTimeSec);  // 时间不倒序
     EXPECT_LT(stored[0].seq, stored[1].seq);                // 序号保持记录顺序
 
@@ -221,7 +223,7 @@ TEST(AccPubSub, ReplayOrderSeekPauseAndRejectBadFile) {
     ASSERT_TRUE(replay.seek(0.5)) << replay.lastError(); // 跳到 0.5 秒，T0 被跳过
     ASSERT_TRUE(replay.play()) << replay.lastError();
     replay.wait();                                       // 等到这次回放结束
-    ASSERT_EQ(got.size(), 2u);
+    ASSERT_EQ(got.size(), 2U);
     EXPECT_EQ(got[0], "T1");
     EXPECT_EQ(got[1], "T2");
     EXPECT_EQ(rec.accepted(), accepted);                 // 回放没有再往记录里写
@@ -233,8 +235,8 @@ TEST(AccPubSub, ReplayOrderSeekPauseAndRejectBadFile) {
     EXPECT_FALSE(bad.lastError().empty());               // 并留下原因
 
     std::string bytes = acctest::readFile(path);
-    ASSERT_GT(bytes.size(), 40u);                        // 文件至少长过要改的那个字节
-    bytes[40] = static_cast<char>(bytes[40] ^ 0x5A);     // 翻转第 40 字节，改掉第一帧的仿真时刻
+    ASSERT_GT(bytes.size(), 40U);                        // 文件至少长过要改的那个字节
+    bytes[40] = static_cast<char>((bytes[40]) ^ (0x5A));     // 翻转第 40 字节，改掉第一帧的仿真时刻
     const std::string damaged = acctest::makeTempDir("dmg") + "/damaged.srec";
     ASSERT_TRUE(acctest::writeFile(damaged, bytes));
     simrecord::ReplaySession broken;

@@ -38,7 +38,6 @@
 
 #include "simfw/PluginManager.h"
 
-#include "simauth/AuthService.h"
 #include "simdb/Database.h"
 #include "simlogger/LogConfigFile.h"
 #include "simlogger/SimLogger.h"
@@ -90,13 +89,13 @@ namespace {
 
 std::atomic<bool> g_running(true);
 
-simfw::PluginManager *g_pm = 0;
+simfw::PluginManager *g_pm = nullptr;
 
 
 
 /** 将控制台输入输出码页设为 UTF-8。 */
 
-void setupConsoleUtf8() {
+void setupConsoleUtf8(void) {
 
 #if defined(_WIN32)
 
@@ -138,7 +137,7 @@ std::string dirnameOf(const std::string &path) {
 
 /** 解析当前可执行文件所在目录。 */
 
-std::string executableDir() {
+std::string executableDir(void) {
 
 #if defined(_WIN32)
 
@@ -146,7 +145,7 @@ std::string executableDir() {
 
     const DWORD n = GetModuleFileNameA(0, buf, MAX_PATH);
 
-    if (n == 0 || n >= MAX_PATH) {
+    if ((n == 0) || (n >= MAX_PATH)) {
 
         return ".";
 
@@ -180,10 +179,10 @@ std::string executableDir() {
 std::string resolvePluginsDir(int argc, char **argv, const std::string &exeDir) {
     int positional = 0;
     for (int i = 1; i < argc; ++i) {
-        if (!argv[i] || argv[i][0] == '\0') {
+        if ((!(argv[i])) || (argv[i][0] == '\0')) {
             continue;
         }
-        if (argv[i][0] == '-' && argv[i][1] == '-') {
+        if ((argv[i][0] == '-') && (argv[i][1] == '-')) {
             continue;
         }
         ++positional;
@@ -198,9 +197,9 @@ std::string resolvePluginsDir(int argc, char **argv, const std::string &exeDir) 
 
 /** 请求引擎停止（若已装载）。 */
 
-void requestEngineStop() {
+void requestEngineStop(void) {
 
-    if (!g_pm) {
+    if (!(g_pm)) {
 
         return;
 
@@ -208,7 +207,7 @@ void requestEngineStop() {
 
     simfw::IPlugin *enginePlugin = g_pm->findPlugin("simengine.core");
 
-    if (!enginePlugin) {
+    if (!(enginePlugin)) {
 
         return;
 
@@ -256,7 +255,7 @@ void onHostSignal(int) {
 
 
 
-/** 宿主入口：装载插件后常驻；收到 HostQuitEvent 后退出。 */
+/** @brief 宿主入口：装载插件后常驻；收到 HostQuitEvent 后退出。 */
 
 int main(int argc, char **argv) {
 
@@ -276,7 +275,7 @@ int main(int argc, char **argv) {
     const std::string loggerConfigPath = productRoot + "/config/logger.json";
     simlogger::LoggerConfig logConfig;
     std::string logConfigError;
-    if (!simlogger::applyLoggerConfigFile(loggerConfigPath, &logConfig, productRoot, &logConfigError)) {
+    if (!(simlogger::applyLoggerConfigFile(loggerConfigPath, &logConfig, productRoot, &logConfigError))) {
         // 文件缺失或写错：整份退回缺省，并保持原来宿主里写死的那几项
         logConfig.logDirectory = productRoot + "/config/logs";
         logConfig.fileEnabled = true;
@@ -287,27 +286,19 @@ int main(int argc, char **argv) {
         std::cerr << "日志配置使用代码缺省值：" << logConfigError << std::endl;
     }
     simlogger::SimLogger::instance().initialize(logConfig);
-    const std::string usersPath = productRoot + "/config/auth/users.json";
-    simauth::AuthConfig authCfg;
-    authCfg.enabled = false;                        // 默认不要求登录
-    authCfg.userFile = usersPath;
-    simauth::AuthService::instance().configure(authCfg);
-    if (!simauth::AuthService::instance().lastError().empty()) {
-        std::cerr << "用户文件未加载：" << simauth::AuthService::instance().lastError() << std::endl;
-    }
     const std::string recordConfigPath = productRoot + "/config/record.json";
-    if (!simrecord::Recorder::instance().loadTopicConfig(recordConfigPath)) {
+    if (!(simrecord::Recorder::instance().loadTopicConfig(recordConfigPath))) {
         std::cerr << "记录主题使用默认（不记录）："
                   << simrecord::Recorder::instance().lastError() << std::endl;
     }
     const std::string databaseConfigPath = productRoot + "/config/database.json";
     const bool databaseReady = simdb::Database::instance().initialize(databaseConfigPath);
     std::string databaseUser;
-    if (!databaseReady) {
+    if (!(databaseReady)) {
         std::cerr << "数据库未连接：" << simdb::Database::instance().lastError() << std::endl;
     } else {
         const simdb::QueryResult who = simdb::Database::instance().query("SELECT USER");
-        if (who.ok() && !who.rows.empty() && !who.rows[0].empty() && !who.rows[0][0].isNull()) {
+        if ((who.ok()) && (!(who.rows.empty())) && (!(who.rows[0].empty())) && (!(who.rows[0][0].isNull()))) {
             databaseUser = who.rows[0][0].asString();
         } else {
             databaseUser = who.ok() ? "没有用户行" : who.error;
@@ -320,12 +311,10 @@ int main(int argc, char **argv) {
                << " 插件目录=" << pluginsDir
                << " 清单文件=" << defaultConfig
                << " 日志配置=" << loggerConfigPath
-               << " 用户文件=" << usersPath
                << " 记录配置=" << recordConfigPath
                << " 数据库配置=" << databaseConfigPath
                << " 数据库=" << (databaseReady ? "已连接" : "未连接")
                << " 数据库用户=" << databaseUser
-               << " 认证=关闭"
                << " 退出方式=publish HostQuitEvent / Ctrl+C";
 
 
@@ -342,10 +331,10 @@ int main(int argc, char **argv) {
 
     int positional = 0;
     for (int i = 1; i < argc; ++i) {
-        if (!argv[i] || argv[i][0] == '\0') {
+        if ((!(argv[i])) || (argv[i][0] == '\0')) {
             continue;
         }
-        if (argv[i][0] == '-' && argv[i][1] == '-') {
+        if ((argv[i][0] == '-') && (argv[i][1] == '-')) {
             continue;
         }
         ++positional;
@@ -359,6 +348,13 @@ int main(int argc, char **argv) {
 
 
     // 先订阅退出消息，再装载插件（避免漏收）
+
+    simfw::EventBus::Handle subLoad = pm.eventBus().subscribe<simapi::PluginLoadRequest>(
+        [&pm](const simapi::PluginLoadRequest &ev) { pm.enqueueLoad(ev.requestId, ev.path); });
+    simfw::EventBus::Handle subUnload = pm.eventBus().subscribe<simapi::PluginUnloadRequest>(
+        [&pm](const simapi::PluginUnloadRequest &ev) {
+            pm.enqueueUnload(ev.requestId, ev.pluginId);
+        });
 
     simfw::EventBus::Handle subQuit = pm.eventBus().subscribe<simapi::HostQuitEvent>(
 
@@ -380,13 +376,15 @@ int main(int argc, char **argv) {
 
     simfw::Result r = pm.loadDirectory(pluginsDir);
 
-    if (!r.ok()) {
+    if (!(r.ok())) {
 
         SIM_ERROR() << "加载插件失败: " << r.message;
 
         pm.eventBus().unsubscribe(simapi::HostQuitEvent::topic(), subQuit);
+        pm.eventBus().unsubscribe(simapi::PluginLoadRequest::topic(), subLoad);
+        pm.eventBus().unsubscribe(simapi::PluginUnloadRequest::topic(), subUnload);
 
-        g_pm = 0;
+        g_pm = nullptr;
 
         simdb::Database::instance().shutdown();
         simlogger::SimLogger::instance().shutdown();
@@ -424,17 +422,17 @@ int main(int argc, char **argv) {
     std::string replayFile;
     for (int i = 1; i < argc; ++i) {
         const std::string prefix = "--replay=";
-        if (argv[i] && std::string(argv[i]).compare(0, prefix.size(), prefix) == 0) {
+        if ((argv[i]) && (std::string(argv[i]).compare(0, prefix.size(), prefix) == 0)) {
             replayFile = std::string(argv[i]).substr(prefix.size());
         }
     }
-    if (!replayFile.empty()) {
+    if (!(replayFile.empty())) {
         simfw::IPlugin *enginePlugin = pm.findPlugin("simengine.core");
         simengine::ISimulationControl *eng = enginePlugin
             ? static_cast<simengine::ISimulationControl *>(
                   enginePlugin->queryInterface(simengine::kSimulationControlIid))
             : 0;
-        if (!eng) {
+        if (!(eng)) {
             SIM_ERROR() << "指定了 --replay 但没有仿真控制接口";
         } else {
             simengine::ReplayChoice choice;
@@ -442,7 +440,7 @@ int main(int argc, char **argv) {
             choice.recordFile = replayFile;
             choice.scale = 0.0;
             choice.fromSimTimeSec = -1.0;
-            if (!eng->applyReplay(choice)) {
+            if (!(eng->applyReplay(choice))) {
                 SIM_ERROR() << "仿真过程中开启回放失败: " << eng->lastError();
             } else {
                 SIM_INFO() << "仿真过程中已开启回放 " << replayFile;
@@ -454,6 +452,8 @@ int main(int argc, char **argv) {
 
     while (g_running.load()) {
 
+        pm.drainHotplug();
+
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
 
     }
@@ -463,10 +463,13 @@ int main(int argc, char **argv) {
     SIM_INFO() << "正在卸载插件";
 
     pm.eventBus().unsubscribe(simapi::HostQuitEvent::topic(), subQuit);
+    pm.eventBus().unsubscribe(simapi::PluginLoadRequest::topic(), subLoad);
+    pm.eventBus().unsubscribe(simapi::PluginUnloadRequest::topic(), subUnload);
 
+    pm.drainHotplug();
     pm.unloadAll();
 
-    g_pm = 0;
+    g_pm = nullptr;
 
     SIM_INFO() << "SimHost 退出。";
 

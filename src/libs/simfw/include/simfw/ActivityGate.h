@@ -27,7 +27,7 @@ class SIMFW_API ActivityGate {
 public:
     static bool tryAcquire(Activity activity);  ///< 从空闲切到该活动；已被占用则 false
     static void release(Activity activity);     ///< 仅当当前就是该活动时才放回空闲
-    static Activity current();                  ///< 读取当前占用者
+    static Activity current(void);                  ///< 读取当前占用者
 };
 
 }  // namespace simfw

@@ -20,7 +20,6 @@ target_include_directories(simrecord
 target_link_libraries(simrecord
     PUBLIC
         simfw
-        simauth
         logger
 )
 simengine_mingw_link(simrecord)

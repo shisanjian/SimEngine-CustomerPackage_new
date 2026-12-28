@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="engine">
+      <UniqueIdentifier>{0f2712dc-6d3c-43e8-8f42-ecf8a1332e9c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="perf">
+      <UniqueIdentifier>{5cc6cf44-767c-4b15-8725-79b26d06dcd8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="support">
+      <UniqueIdentifier>{52287456-4bbc-4cd3-8476-e8dbc813a6c4}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\gtest\perf\PerfTests.cpp">
+      <Filter>perf</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\gtest\engine\AcceptanceProbe.cc">
+      <Filter>engine</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\gtest\engine\AcceptanceProbe.h">
+      <Filter>engine</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\gtest\engine\EngineSession.h">
+      <Filter>engine</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\gtest\support\LoggerGuard.h">
+      <Filter>support</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\gtest\support\LoginPeer.h">
+      <Filter>support</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\xwj_work\20S_liu\SimEngine-CustomerPackage_new\src\tests\gtest\support\TestFs.h">
+      <Filter>support</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

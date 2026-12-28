@@ -14,16 +14,18 @@ namespace models {
 struct FaultProbeControl {
     std::vector<std::string> order;
     bool finished;
-    FaultProbeControl() : finished(false) {}
+    FaultProbeControl(void) : finished(false) {}
 };
 
 extern FaultProbeControl g_faultProbe;
 
 class FaultProbe : public omnetpp::cSimpleModule {
+public:
+    virtual ~FaultProbe(void) {}
 protected:
-    void initialize() override;
-    void handleMessage(omnetpp::cMessage *msg) override;
-    void finish() override;
+    virtual void initialize(void) override;
+    virtual void handleMessage(omnetpp::cMessage *msg) override;
+    virtual void finish(void) override;
 };
 
 }  // namespace models

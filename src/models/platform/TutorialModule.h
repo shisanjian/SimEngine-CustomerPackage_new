@@ -17,6 +17,8 @@ namespace models {  // 必须与 config/ned 各分类 package.ned 中 @namespace
  * 配套场景：TutorialScenario.ned
  */
 class TutorialModule : public omnetpp::cSimpleModule {
+public:
+    virtual ~TutorialModule(void) {}
 protected:
     // ---------- 从 NED 读入后缓存的成员（普通参数读一次即可）----------
     std::string moduleName_;           ///< 模块显示名称（来自 NED）
@@ -32,32 +34,31 @@ protected:
     omnetpp::cMessage *tickEvent_ = nullptr; ///< 自调度“节拍”定时消息
 
     /** @brief 阶段0初始化：读 NED、调度首拍。 */
-    void initialize() override;
-
+    virtual void initialize(void) override;
     /** @brief 处理定时节拍或外来入门消息。 */
-    void handleMessage(omnetpp::cMessage *msg) override;
-
+    virtual void handleMessage(omnetpp::cMessage *msg) override;
     /** @brief 仿真结束回调：打印统计并释放定时消息。 */
-    void finish() override;
-
+    virtual void finish(void) override;
     /** @brief 执行一拍业务：读 volatile、发门消息、再调度。 */
-    void doTick();
+    void doTick(void);
 };
 
 /**
  * @brief 【教学】最简接收端：演示门接收与消息所有权（delete）。
  */
 class TutorialSink : public omnetpp::cSimpleModule {
+public:
+    virtual ~TutorialSink(void) {}
 protected:
     std::string sinkName_; ///< 接收端显示名称（来自 NED）
     int received_ = 0;     ///< 已接收消息条数
 
     /** @brief 初始化：读取 sinkName 并打印。 */
-    void initialize() override;
+    virtual void initialize(void) override;
     /** @brief 处理入门消息：计数后 delete。 */
-    void handleMessage(omnetpp::cMessage *msg) override;
+    virtual void handleMessage(omnetpp::cMessage *msg) override;
     /** @brief 仿真结束：输出累计接收数。 */
-    void finish() override;
+    virtual void finish(void) override;
 };
 
 }  // namespace models

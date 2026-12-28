@@ -25,6 +25,7 @@
  * - simapi::HostQuitEvent（宿主退出）
 
  * - simapi::ClockModeEvent（切换逻辑/墙钟推进）
+ * - simapi::PluginLoadRequest / PluginUnloadRequest / PluginOpResultEvent（运行期装卸插件）
 
  * - simapi::EchoAckEvent（含嵌套与常用容器示例）
  * - simapi::CreateModuleEvent / DeleteModuleEvent / InjectDataEvent / ModuleOpResultEvent（见 ModuleEvents.h）
@@ -82,6 +83,10 @@ inline const char *simulationStateName(simengine::SimulationState state) {
 
         return "Error";
 
+    default:
+
+        break;
+
     }
 
     return "Unknown";
@@ -90,33 +95,98 @@ inline const char *simulationStateName(simengine::SimulationState state) {
 
 
 
+/**
+ * @brief 将状态原因码还原为改造前的字面量文本。
+ *
+ * None 返回空串。Unknown 与未列入的数值都返回 "unknown"。
+ * 返回值指向静态字面量。
+ */
+inline const char *stateReasonName(simengine::StateReason reason) {
+    switch (reason) {
+    case simengine::StateReason::None:
+        return "";
+    case simengine::StateReason::Initialized:
+        return "initialized";
+    case simengine::StateReason::Running:
+        return "running";
+    case simengine::StateReason::Paused:
+        return "paused";
+    case simengine::StateReason::Resumed:
+        return "resumed";
+    case simengine::StateReason::Stopped:
+        return "stopped";
+    case simengine::StateReason::KernelReady:
+        return "kernel_ready";
+    case simengine::StateReason::KernelFailed:
+        return "kernel_failed";
+    case simengine::StateReason::ModelsLoaded:
+        return "models_loaded";
+    case simengine::StateReason::ModelsFailed:
+        return "models_failed";
+    case simengine::StateReason::SimEndOk:
+        return "sim_end_ok";
+    case simengine::StateReason::SimEndFail:
+        return "sim_end_fail";
+    case simengine::StateReason::ClockLogical:
+        return "clock_logical";
+    case simengine::StateReason::ClockWall:
+        return "clock_wall";
+    case simengine::StateReason::SimStart:
+        return "sim_start";
+    case simengine::StateReason::SimStartAsync:
+        return "sim_start_async";
+    case simengine::StateReason::SimStartAsyncFail:
+        return "sim_start_async_fail";
+    case simengine::StateReason::StopRequested:
+        return "stop_requested";
+    case simengine::StateReason::Restart:
+        return "restart";
+    case simengine::StateReason::ChangeScenario:
+        return "change_scenario";
+    case simengine::StateReason::SimStartPaused:
+        return "sim_start_paused";
+    case simengine::StateReason::PausedAtZero:
+        return "paused_at_zero";
+    case simengine::StateReason::SimStartPausedFail:
+        return "sim_start_paused_fail";
+    case simengine::StateReason::Unknown:
+        return "unknown";
+    default:
+        break;
+    }
+    return "unknown";
+}
+
 /** @brief 引擎状态变化。主题：simengine/state */
 
 struct StateEvent {
 
     simengine::SimulationState state; /**< 引擎当前生命周期/运行状态枚举 */
+    /** @brief 状态原因码。日志文本用 stateReasonName()。 */
+    simengine::StateReason message;
 
-    std::string message;              /**< 状态说明或事件文案（如 sim_end_ok） */
 
 
+    /** @brief 默认构造：Created，无原因 */
 
-    /** @brief 默认构造：Created，消息为空 */
+    StateEvent(void) : state(simengine::SimulationState::Created), message(simengine::StateReason::None) {}
 
-    StateEvent() : state(simengine::SimulationState::Created) {}
+    /** @brief 用状态枚举与原因码构造事件 */
 
-    /** @brief 用状态枚举与消息构造事件 */
+    StateEvent(simengine::SimulationState s, simengine::StateReason reason)
 
-    StateEvent(simengine::SimulationState s, std::string m)
-
-        : state(s), message(std::move(m)) {}
+        : state(s), message(reason) {}
 
 
 
     /** @brief 返回本事件在总线上的主题名 */
 
-    static const char *topic() { return "simengine/state"; }
+    static const char *topic(void) { return "simengine/state"; }
 
 };
+
+static_assert(sizeof(StateEvent) <= 8,
+              "StateEvent 应为 4 字节状态加 1 字节原因码");
 
 
 
@@ -126,23 +196,23 @@ struct HeartbeatEvent {
 
     double simTimeSec;       /**< 当前仿真时间（秒） */
 
-    unsigned long long tick; /**< 心跳计数 / 节拍序号 */
+    uint64_t tick; /**< 心跳计数 / 节拍序号 */
 
 
 
     /** @brief 默认构造：时间为 0，节拍为 0 */
 
-    HeartbeatEvent() : simTimeSec(0.0), tick(0) {}
+    HeartbeatEvent(void) : simTimeSec(0.0), tick(0) {}
 
     /** @brief 用仿真时间与节拍构造心跳事件 */
 
-    HeartbeatEvent(double t, unsigned long long k) : simTimeSec(t), tick(k) {}
+    HeartbeatEvent(double t, uint64_t k) : simTimeSec(t), tick(k) {}
 
 
 
     /** @brief 返回本事件在总线上的主题名 */
 
-    static const char *topic() { return "simengine/heartbeat"; }
+    static const char *topic(void) { return "simengine/heartbeat"; }
 
 };
 
@@ -168,7 +238,7 @@ struct HostQuitEvent {
 
     /** @brief 默认构造 */
 
-    HostQuitEvent() {}
+    HostQuitEvent(void) {}
 
     /** @brief 带原因构造 */
 
@@ -178,7 +248,7 @@ struct HostQuitEvent {
 
     /** @brief 返回本事件在总线上的主题名 */
 
-    static const char *topic() { return "simhost/quit"; }
+    static const char *topic(void) { return "simhost/quit"; }
 
 };
 
@@ -206,7 +276,7 @@ struct ClockModeEvent {
 
     /** @brief 默认构造：墙钟 1.0 */
 
-    ClockModeEvent() : mode(simengine::ClockMode::Wall), scale(-1.0) {}
+    ClockModeEvent(void) : mode(simengine::ClockMode::Wall), scale(-1.0) {}
 
     /** @brief 只指定模式 */
 
@@ -220,7 +290,7 @@ struct ClockModeEvent {
 
     /** @brief 返回本事件在总线上的主题名 */
 
-    static const char *topic() { return "simengine/clock_mode"; }
+    static const char *topic(void) { return "simengine/clock_mode"; }
 
 };
 
@@ -262,7 +332,7 @@ struct EchoVec3 {
 
     /** @brief 默认构造为零向量。 */
 
-    EchoVec3() : x(0.0), y(0.0), z(0.0) {}
+    EchoVec3(void) : x(0.0), y(0.0), z(0.0) {}
 
     /** @brief 用三个分量构造。 */
 
@@ -288,7 +358,7 @@ struct EchoTarget {
 
     /** @brief 默认构造。 */
 
-    EchoTarget() : id(0), active(false) {}
+    EchoTarget(void) : id(0), active(false) {}
 
     /** @brief 用字段构造目标。 */
 
@@ -350,7 +420,7 @@ struct EchoAckEvent {
 
     /** @brief 默认构造：标量归零，容器为空。 */
 
-    EchoAckEvent()
+    EchoAckEvent(void)
 
         : ok(false),
 
@@ -358,7 +428,7 @@ struct EchoAckEvent {
 
           seq(0),
 
-          score(0.0f),
+          score(0.0F),
 
           timestamp(0.0),
 
@@ -378,11 +448,57 @@ struct EchoAckEvent {
 
     /** @brief 返回本事件在总线上的主题名 */
 
-    static const char *topic() { return "sample/echo_ack"; }
+    static const char *topic(void) { return "sample/echo_ack"; }
 
 };
 
+/**
+ * @brief 请求宿主在主线程装载一个插件。主题：simhost/plugin_load
+ *
+ * 总线回调里只入队。SimHost 主循环调用 PluginManager::drainHotplug() 时才真正装载。
+ */
+struct PluginLoadRequest {
+    std::uint64_t requestId; /**< 调用方自己的请求号，结果事件原样带回 */
+    std::string path;        /**< 插件动态库路径 */
 
+    PluginLoadRequest(void) : requestId(0) {}
+    PluginLoadRequest(std::uint64_t id, std::string pluginPath)
+        : requestId(id), path(std::move(pluginPath)) {}
+
+    static const char *topic(void) { return "simhost/plugin_load"; }
+};
+
+/**
+ * @brief 请求宿主在主线程卸载一个插件。主题：simhost/plugin_unload
+ */
+struct PluginUnloadRequest {
+    std::uint64_t requestId; /**< 调用方自己的请求号 */
+    std::string pluginId;    /**< 插件 id，例如 simengine.core */
+
+    PluginUnloadRequest(void) : requestId(0) {}
+    PluginUnloadRequest(std::uint64_t id, std::string plugin)
+        : requestId(id), pluginId(std::move(plugin)) {}
+
+    static const char *topic(void) { return "simhost/plugin_unload"; }
+};
+
+/**
+ * @brief 一次运行期装载或卸载的结果。主题：simhost/plugin_op_result
+ *
+ * 成功和失败都会发。status 与 simfw::Status 的数值一致。
+ */
+struct PluginOpResultEvent {
+    std::uint64_t requestId; /**< 对应请求号 */
+    std::string action;      /**< "load" 或 "unload" */
+    bool ok;                 /**< 是否成功 */
+    int status;              /**< simfw::Status 的整数值 */
+    std::string message;     /**< 给人看的说明 */
+    std::string summary;     /**< 和 message 相同，留给界面摘要 */
+
+    PluginOpResultEvent(void) : requestId(0), ok(false), status(0) {}
+
+    static const char *topic(void) { return "simhost/plugin_op_result"; }
+};
 
 }  // namespace simapi
 

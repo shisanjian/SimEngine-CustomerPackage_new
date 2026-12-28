@@ -36,16 +36,18 @@ struct DummyDynControl {
     int finished;          ///< DummySimple::finish 次数（deleteModule 不一定调用 finish）
     bool paused;           ///< 保留字段；本测试不再 pause
 
-    DummyDynControl() : created(0), finished(0), paused(false) {}
+    DummyDynControl(void) : created(0), finished(0), paused(false) {}
 };
 
 extern DummyDynControl g_dummyDyn;
 
 /** @brief 静态场景模块：第一条事件就请求引擎暂停。 */
 class PauseHost : public omnetpp::cSimpleModule {
+public:
+    virtual ~PauseHost(void) {}
 protected:
-    void initialize() override;
-    void handleMessage(omnetpp::cMessage *msg) override;
+    virtual void initialize(void) override;
+    virtual void handleMessage(omnetpp::cMessage *msg) override;
 };
 
 /**
@@ -55,10 +57,12 @@ protected:
  * createModule 的 params["tag"] 在 finalizeParameters 前写入，这里 initialize 能读到。
  */
 class DummySimple : public omnetpp::cSimpleModule {
+public:
+    virtual ~DummySimple(void) {}
 protected:
-    void initialize() override;
-    void handleMessage(omnetpp::cMessage *msg) override;
-    void finish() override;
+    virtual void initialize(void) override;
+    virtual void handleMessage(omnetpp::cMessage *msg) override;
+    virtual void finish(void) override;
 };
 
 }  // namespace models

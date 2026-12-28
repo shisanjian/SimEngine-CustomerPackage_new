@@ -67,37 +67,37 @@ struct BridgePeer {
 class NetBridgePlugin : public simfw::IPlugin, public WireServerSink {
 public:
     /** @brief 构造：未启动。 */
-    NetBridgePlugin();
+    NetBridgePlugin(void);
     /** @brief 析构：确保网络线程已收尾。 */
-    ~NetBridgePlugin() override;
+    virtual ~NetBridgePlugin(void) override;
 
     /** @brief 插件 id（须与 config/plugins.json 登记一致）。 */
-    const char *id() const override { return "net.bridge"; }
+    virtual const char *id(void) const override { return "net.bridge"; }
     /** @brief 当前生命周期状态。 */
-    simfw::PluginState state() const override { return state_; }
+    virtual simfw::PluginState state(void) const override { return state_; }
 
     // ---- IPlugin 生命周期 ----
     /** @brief 装载：读配置 + hb_.bind。 */
-    simfw::Result onLoad(simfw::IPluginContext &ctx) override;
+    virtual simfw::Result onLoad(simfw::IPluginContext &ctx) override;
     /** @brief 初始化：挂节拍 + 订阅 monitor/plugin_health。 */
-    simfw::Result onInit() override;
+    virtual simfw::Result onInit(void) override;
     /** @brief 启动：开监听 + 起 ping 线程。 */
-    simfw::Result onStart() override;
+    virtual simfw::Result onStart(void) override;
     /** @brief 停止：关网络 + 终态帧。 */
-    simfw::Result onStop() override;
+    virtual simfw::Result onStop(void) override;
     /** @brief 卸载：退订 + 清上下文。 */
-    simfw::Result onUnload() override;
+    virtual simfw::Result onUnload(void) override;
 
     // ---- WireServerSink（accept/reader 线程回调） ----
-    void onWireConnected(uint32_t clientId, const std::string &peerIp, int peerPort) override;
-    void onWireFrame(uint32_t clientId, uint16_t msgType, const std::string &body) override;
-    void onWireDisconnected(uint32_t clientId, const std::string &why) override;
-    void onWireLog(int level, const std::string &message) override;
+    virtual void onWireConnected(uint32_t clientId, const std::string &peerIp, int peerPort) override;
+    virtual void onWireFrame(uint32_t clientId, uint16_t msgType, const std::string &body) override;
+    virtual void onWireDisconnected(uint32_t clientId, const std::string &why) override;
+    virtual void onWireLog(int level, const std::string &message) override;
 
     /** @brief 实际监听端口（自测/日志用；0=未监听）。 */
-    int listenPort() const { return server_.boundPort(); }
+    int listenPort(void) const { return server_.boundPort(); }
     /** @brief 当前在册连接数（自测用）。 */
-    std::size_t peerCount() const;
+    std::size_t peerCount(void) const;
 
 private:
     /** @brief 处理 HELLO（唯一允许在握手前出现的报文）。 */
@@ -113,7 +113,7 @@ private:
     /** @brief 拒绝并断开：回一帧 ERROR 再关连接（握手失败/协议错统一走这里）。 */
     void rejectAndClose(uint32_t clientId, uint32_t code, const std::string &message);
     /** @brief ping/看护线程：定时探活、超时摘除。 */
-    void pingLoop();
+    void pingLoop(void);
 
     /** @brief 发一帧并记数（失败只记日志，不抛）。 */
     void sendTo(uint32_t clientId, const std::string &frame, const std::string &what);

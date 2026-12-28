@@ -1,4 +1,5 @@
-# 跑三个 GTest 示例。默认用 Debug 产物；没有再试 Release。
+# 跑 GTest 示例和验收协议功能项。默认用 Debug 产物；没有再试 Release。
+# 验收项里标了【未通过】的用例会使对应程序返回非零，脚本最后一并退出。
 param(
     [string]$BuildDir = ""
 )
@@ -25,7 +26,12 @@ if ([string]::IsNullOrEmpty($BuildDir)) {
 $mingw = Join-Path $root "tools\win32.x86_64\mingw64\bin"
 $env:PATH = "$mingw;$env:PATH"
 
-$names = @("test_gtest_tutorial", "test_gtest_minijson", "test_gtest_wire")
+$names = @(
+    "test_gtest_tutorial", "test_gtest_minijson", "test_gtest_wire",
+    "test_gtest_acc_event", "test_gtest_acc_plugin", "test_gtest_acc_time",
+    "test_gtest_acc_pubsub", "test_gtest_acc_thread", "test_gtest_acc_login",
+    "test_gtest_acc_log", "test_gtest_acc_perf"
+)
 $failed = $false
 foreach ($name in $names) {
     $exe = Join-Path $bin ($name + ".exe")

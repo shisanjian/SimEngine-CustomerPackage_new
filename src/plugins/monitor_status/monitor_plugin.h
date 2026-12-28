@@ -77,7 +77,7 @@ struct MonitorConfig {
      * 动态登记成一行，现场无需改配置即可看到显控；若希望“只认清单、清单外的显控一律
      * 不登记”（严格白名单），把 monitor.json 里的 displayAutoRegister 置 false。
      */
-    MonitorConfig() {}
+    MonitorConfig(void) {}
 };
 
 /**
@@ -106,20 +106,20 @@ struct MonitorConfig {
  */
 class MonitorPlugin : public simfw::IPlugin, public MonitorLinkSink {
 public:
-    MonitorPlugin();
-    ~MonitorPlugin() override;
+    MonitorPlugin(void);
+    virtual ~MonitorPlugin(void) override;
 
     /** @brief 插件唯一 id（须与 plugins.json 中登记一致）。 */
-    const char *id() const override { return "monitor.status"; }
+    virtual const char *id(void) const override { return "monitor.status"; }
     /** @brief 当前插件生命周期状态。 */
-    simfw::PluginState state() const override { return state_; }
+    virtual simfw::PluginState state(void) const override { return state_; }
 
     // ---- IPlugin 生命周期 ----
-    simfw::Result onLoad(simfw::IPluginContext &ctx) override;
-    simfw::Result onInit() override;
-    simfw::Result onStart() override;
-    simfw::Result onStop() override;
-    simfw::Result onUnload() override;
+    virtual simfw::Result onLoad(simfw::IPluginContext &ctx) override;
+    virtual simfw::Result onInit(void) override;
+    virtual simfw::Result onStart(void) override;
+    virtual simfw::Result onStop(void) override;
+    virtual simfw::Result onUnload(void) override;
 
     // ==================== 四个核心能力（v5.0 规格） ====================
 
@@ -145,7 +145,7 @@ public:
      *
      * @return true=本轮发生状态翻转（调用方通常随后 report()）
      */
-    bool detectLocal();
+    bool detectLocal(void);
 
     /**
      * @brief ③ 对端状态检测：对端热备整表（整表型判定）。
@@ -156,7 +156,7 @@ public:
      *
      * @return true=本轮发生状态翻转
      */
-    bool detectPeer();
+    bool detectPeer(void);
 
     /**
      * @brief ④ 状态上报：组一张统一健康表（全局视图，含 peer 行）并发布两路 Topic。
@@ -166,7 +166,7 @@ public:
      *     **裁掉全部 Peer\* 行**（防 M↔S 回环）—— 过滤口径只此一处。
      * 调用时机：状态翻转即时 + 周期全量（cfg.reportEveryTicks）。
      */
-    void report();
+    void report(void);
 
 private:
     /** @brief 监督表的一行（内部表示，上报时转成 simapi::PluginHealthRow）。 */
@@ -182,23 +182,32 @@ private:
     };
 
     // ---- 输入回调（均由 eventpp 总线线程驱动） ----
-    void onLocalHeartbeat(const simapi::PluginHeartbeatEvent &ev);  // 本端插件心跳
+    /**
+     * @brief 本端插件心跳
+     */
+    void onLocalHeartbeat(const simapi::PluginHeartbeatEvent &ev);
     /** @brief simengine/state：与插件心跳同一套 3 秒超时，行 id 固定为 simengine/state。 */
     void onEngineState(const simapi::StateEvent &ev);
-    void onDisplayBeat(const simapi::DisplayBeatEvent &ev);         // 显控（内部网络组件转发）
-    void onPeerTable(const simapi::PeerHealthTableEvent &ev);       // 对端整表（内部网络组件转发）
+    /**
+     * @brief 显控（内部网络组件转发）
+     */
+    void onDisplayBeat(const simapi::DisplayBeatEvent &ev);
+    /**
+     * @brief 对端整表（内部网络组件转发）
+     */
+    void onPeerTable(const simapi::PeerHealthTableEvent &ev);
     /** @brief 分向健康表（monitor/plugin_health_routed）：targetRole==link.reportRole 时投喂内建链路。 */
     void onRoutedHealthTable(const simapi::RoutedHealthTable &routed);
 
     // ---- 内建链路回调（MonitorLinkSink，在链路线程上触发） ----
     /** @brief 收到对端整表 → 注入 simfw/peer_health_table（与 net.bridge 同一条路）。 */
-    void onLinkTable(const std::string &fromHostId, const simapi::PluginHealthTable &table) override;
+    virtual void onLinkTable(const std::string &fromHostId, const simapi::PluginHealthTable &table) override;
     /** @brief 链路握手完成 → 立即上报一拍，让新链路马上有数据。 */
-    void onLinkUp(const std::string &name, bool outbound) override;
+    virtual void onLinkUp(const std::string &name, bool outbound) override;
     /** @brief 链路断开（记日志；重连由链路模块自己按退避安排）。 */
-    void onLinkDown(const std::string &name, bool outbound, const std::string &why) override;
+    virtual void onLinkDown(const std::string &name, bool outbound, const std::string &why) override;
     /** @brief 链路日志（level 0=info 1=warn 2=error）。 */
-    void onLinkLog(int level, const std::string &msg) override;
+    virtual void onLinkLog(int level, const std::string &msg) override;
 
     // ---- 按去向整理健康表（判定与裁剪在监控侧；网络组件只按角色转发） ----
     /**
@@ -230,16 +239,16 @@ private:
     static bool startsWith(const std::string &s, const std::string &prefix);
     static uint64_t steadyMsBetween(const std::chrono::steady_clock::time_point &a,
                                     const std::chrono::steady_clock::time_point &b);
-    static uint64_t wallClockMs();
+    static uint64_t wallClockMs(void);
     simapi::PluginHealthRow toHealthRow(const MonitoredRow &r,
                                         const std::chrono::steady_clock::time_point &now) const;
     void addBaseline(simapi::PluginHealthObjKind kind, const std::string &id);
     void logRowChange(const MonitoredRow &r, const char *stateText);
 
     /** @brief watchdog 主循环：周期判超时 + 周期全量上报 + 下发统一节拍。 */
-    void watchdogLoop();
+    void watchdogLoop(void);
     /** @brief 下发一拍统一节拍（MonitorTickEvent）；由初始化与 watchdog 每拍调用。 */
-    void publishTick();
+    void publishTick(void);
     /**
      * @brief 从**框架 API** 取本端“装载全集”，刷新插件基线（替代原 T6/T7 总线请求）。
      *
@@ -250,7 +259,7 @@ private:
      *           收到插件终态帧（Stopped/Faulted）且 cfg_.resyncOnPluginStop 时立即一次。
      * 同步完成：无总线往返、无 requestId、无重发与超时。
      */
-    void refreshBaselineFromApi();
+    void refreshBaselineFromApi(void);
     /**
      * @brief 用“在册插件 id 全集”刷新本端插件行。
      * @param pluginIds     在册插件 id 全集（来自框架 API）
@@ -267,11 +276,11 @@ private:
      * 取值优先级：环境变量 SIMENGINE_DEBUG_LOG（1/0）> cfg_.debugLog。
      * 1 → DebugLog::start()（打开日志文件）；0 → DebugLog::stop()。幂等、无副作用。
      */
-    void syncDebugLog();
+    void syncDebugLog(void);
     /** @brief 停 watchdog 线程（onStop / 重复 initialize 时调用）。 */
-    void stopInternal();
+    void stopInternal(void);
     /** @brief 从总线上取消订阅。 */
-    void unsubscribeAll();
+    void unsubscribeAll(void);
 
     simfw::IPluginContext *ctx_ = nullptr;      ///< 宿主上下文
     simfw::PluginState state_ = simfw::PluginState::Discovered;

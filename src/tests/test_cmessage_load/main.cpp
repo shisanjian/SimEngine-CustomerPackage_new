@@ -44,12 +44,14 @@
 #define WIN32_LEAN_AND_MEAN  // 减少 windows.h 拉入的套接字等头
 #endif
 #include <windows.h>  // GetModuleFileNameA / 控制台代码页 / GetFileAttributesA
+#else
+#include <unistd.h>
 #endif
 
 namespace {  // 本文件内部辅助函数，不导出
 
 /** @brief Windows 下把控制台输入输出设为 UTF-8，避免中文结果乱码。 */
-void setupConsoleUtf8() {
+void setupConsoleUtf8(void) {
 #if defined(_WIN32)
     SetConsoleOutputCP(CP_UTF8);  // 标准输出
     SetConsoleCP(CP_UTF8);        // 标准输入
@@ -75,16 +77,22 @@ std::string dirnameOf(const std::string &path) {
  * @brief 本 exe 所在目录（即通常的 bin/）。
  * @return 绝对或规范化目录；失败返回 "."
  */
-std::string executableDir() {
+std::string executableDir(void) {
 #if defined(_WIN32)
     char buf[MAX_PATH] = {0};
     const DWORD n = GetModuleFileNameA(0, buf, MAX_PATH);  // 0 = 本进程 exe
-    if (n == 0 || n >= MAX_PATH) {
+    if ((n == 0) || (n >= MAX_PATH)) {
         return ".";
     }
     return dirnameOf(buf);
 #else
-    return ".";
+    char buf[4096] = {0};
+    const ssize_t n = ::readlink("/proc/self/exe", buf, sizeof(buf) - 1);
+    if (n <= 0) {
+        return ".";
+    }
+    buf[n] = '\0';
+    return dirnameOf(buf);
 #endif
 }
 
@@ -97,7 +105,7 @@ bool pathExists(const std::string &p) {
     const DWORD a = GetFileAttributesA(p.c_str());
     return a != INVALID_FILE_ATTRIBUTES;
 #else
-    return true;
+    return ::access(p.c_str(), F_OK) == 0;
 #endif
 }
 
@@ -145,17 +153,17 @@ void printResult(const char *title, std::uint64_t count, double sec) {
  */
 bool runOnce(simengine::SimulationEngine &engine, bool first, const std::string &ned, int argc, char **argv) {
     if (first) {
-        if (!engine.initialize(argc, argv)) {
+        if (!(engine.initialize(argc, argv))) {
             std::cerr << "initialize 失败: " << engine.lastError() << "\n";
             return false;
         }
-        if (!engine.loadModels(ned)) {
+        if (!(engine.loadModels(ned))) {
             std::cerr << "loadModels 失败: " << engine.lastError() << "\n";
             return false;
         }
         engine.setClockMode(simengine::ClockMode::Logical);  // 尽快推进，不对齐墙钟
     }
-    if (!engine.start("simengine.scenarios.LoadPumpScenario", 0.0)) {
+    if (!(engine.start("simengine.scenarios.LoadPumpScenario", 0.0))) {
         std::cerr << "start 失败: " << engine.lastError() << "\n";
         return false;
     }
@@ -173,7 +181,7 @@ int main(int argc, char **argv) {
     std::cout << std::unitbuf;  // 日志立刻刷出，避免崩溃时缓冲区丢失
 
     std::uint64_t count = 100000;  // 缺省十万次
-    if (argc >= 2 && argv[1] && argv[1][0] != '\0') {
+    if ((argc >= 2) && (argv[1]) && (argv[1][0] != '\0')) {
         count = static_cast<std::uint64_t>(std::strtoull(argv[1], 0, 10));
         if (count == 0) {
             count = 100000;  // 非法/0 时回退缺省，避免一场都不跑
@@ -199,7 +207,7 @@ int main(int argc, char **argv) {
     models::g_loadPump.targetCount = count;
     models::g_loadPump.oneSecondMode = false;
     const auto t0 = std::chrono::steady_clock::now();
-    if (!runOnce(engine, true, ned, argc, argv)) {
+    if (!(runOnce(engine, true, ned, argc, argv))) {
         return 1;
     }
     const double sec0 = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
@@ -210,7 +218,7 @@ int main(int argc, char **argv) {
     models::g_loadPump.targetCount = 0;     // 1 秒模式不看次数
     models::g_loadPump.oneSecondMode = true;
     const auto t1 = std::chrono::steady_clock::now();
-    if (!runOnce(engine, false, ned, argc, argv)) {
+    if (!(runOnce(engine, false, ned, argc, argv))) {
         return 1;
     }
     const double sec1 = std::chrono::duration<double>(std::chrono::steady_clock::now() - t1).count();

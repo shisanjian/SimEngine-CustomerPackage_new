@@ -15,30 +15,30 @@ protected:
      * @brief stage0 读下属/目标/下令时刻；>=0 则调度 orderEvent。
      * @param stage 初始化阶段
      */
-    void initializeComponent(int stage) override;
+    virtual void initializeComponent(int stage) override;
 
     /**
      * @brief orderEvent 则 issueEngageOrder。
      * @param msg 定时或作战报文
      */
-    void handleMessage(omnetpp::cMessage *msg) override;
+    virtual void handleMessage(omnetpp::cMessage *msg) override;
 
     /**
      * @brief 统计航迹；空 orderTarget 时可用航迹目标补上。LAUNCH_ACK 打日志。
      * @param msg 基类随后 delete
      */
-    void onCombatMessage(CombatMessage *msg) override;
+    virtual void onCombatMessage(CombatMessage *msg) override;
 
     /** @brief 打印收到航迹数与已发命令数。 */
-    void finish() override;
+    virtual void finish(void) override;
 
-    virtual ~CommandControl();
+    virtual ~CommandControl(void);
 
     /**
      * @brief 向 orderSubordinate（或注册表里第一个下属）sendToPlatform ENGAGE。
      * 无下属或无目标则打印后返回。
      */
-    void issueEngageOrder();
+    void issueEngageOrder(void);
 
 private:
     std::string orderSubordinate_;             ///< 命令接收方 platformId

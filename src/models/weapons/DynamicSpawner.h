@@ -45,7 +45,7 @@ public:
                                           omnetpp::cModule *network);
 
     /** @brief 导弹序号归零（换仿真网络时由注册表调用）。 */
-    static void resetCounter();
+    static void resetCounter(void);
 
 private:
     static int launchSeq_;  ///< 用于模块名 missile_1、missile_2…

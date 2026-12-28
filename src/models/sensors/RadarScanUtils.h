@@ -48,16 +48,16 @@ inline std::vector<RadarTargetSnapshot> collectAircraftSnapshots(
     const omnetpp::cModule *self) {
     std::vector<RadarTargetSnapshot> targets;
     omnetpp::cModule *net = self ? self->getParentModule() : nullptr;
-    if (!net) {
+    if (!(net)) {
         return targets;
     }
-    for (omnetpp::cModule::SubmoduleIterator it(net); !it.end(); ++it) {
+    for (omnetpp::cModule::SubmoduleIterator it(net); !(it.end()); ++it) {
         omnetpp::cModule *mod = *it;
         if (mod == self) {
             continue;
         }
         AircraftPlatform *ac = dynamic_cast<AircraftPlatform *>(mod);
-        if (!ac) {
+        if (!(ac)) {
             continue;
         }
         RadarTargetSnapshot snap;

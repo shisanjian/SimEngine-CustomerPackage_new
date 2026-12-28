@@ -10,6 +10,7 @@
 
 #include "engine/Export.h"
 #include "simapi/ISimulationControl.h"
+#include "simapi/ModuleEvents.h"
 
 #include <atomic>
 #include <functional>
@@ -27,7 +28,29 @@ enum class EngineState {
 };
 
 struct EngineContext {
-    EngineState state = EngineState::Created; ///< 当前阶段
+    /** @brief 当前阶段。仿真线程写、命令线程读，用原子量。 */
+    std::atomic<EngineState> state{EngineState::Created};
+    /** @brief setState 里值确实变化的次数。 */
+    std::atomic<std::uint64_t> stateSeq{0};
+    /**
+     * @brief 状态真实变化时由仿真线程同步调用。只允许入队，不得在这里等待停止。
+     * 未注册时 setState 只更新状态。
+     */
+    std::function<void(EngineState, StateReason)> onStateChanged;
+
+    /**
+     * @brief 值变了才通知。暂停圈每 20 ms 会再调用一次，第二次起直接返回。
+     */
+    void setState(EngineState aState, StateReason aReason) {
+        const EngineState prev = state.exchange(aState);
+        if (prev == aState) {
+            return;
+        }
+        stateSeq.fetch_add(1);
+        if (onStateChanged) {
+            onStateChanged(aState, aReason);
+        }
+    }
     std::string networkName;                  ///< 最近一次 setupNetwork 成功的 NED network 名
     std::string nedFolder;                    ///< loadNedFolder 成功时的目录
     double timeLimitSec = 0.0;                ///< 仿真时间上限（秒）；<=0 表示不截断
@@ -39,28 +62,30 @@ struct EngineContext {
     std::string lastHandlerFault;             ///< 最近一次被隔离的异常文案
     std::string lastCreatedModulePath;        ///< 最近一次动态创建成功的模块全路径
     /** @brief 仿真线程 flush 完一次 create/delete 后调用（可空）。 */
-    std::function<void(bool ok, std::string op, std::string path, std::string err)> onModuleOpDone;
+    std::function<void(bool ok, simapi::ModuleOp op, std::string path, simapi::ModuleOpError errKind,
+                       std::string err)>
+        onModuleOpDone;
 };
 
-SIMENGINE_API std::atomic<bool> &engineStopRequested();
-SIMENGINE_API std::atomic<bool> &enginePauseRequested();
-SIMENGINE_API void requestEngineStop();
-SIMENGINE_API void clearEngineStopRequest();
-SIMENGINE_API bool isEngineStopRequested();
-SIMENGINE_API void requestEnginePause();
-SIMENGINE_API void clearEnginePauseRequest();
-SIMENGINE_API bool isEnginePauseRequested();
+SIMENGINE_API std::atomic<bool> &engineStopRequested(void);
+SIMENGINE_API std::atomic<bool> &enginePauseRequested(void);
+SIMENGINE_API void requestEngineStop(void);
+SIMENGINE_API void clearEngineStopRequest(void);
+SIMENGINE_API bool isEngineStopRequested(void);
+SIMENGINE_API void requestEnginePause(void);
+SIMENGINE_API void clearEnginePauseRequest(void);
+SIMENGINE_API bool isEnginePauseRequested(void);
 /** @brief startPaused 置位。run() 清掉普通暂停标志之后再读它，保证第一件事就是停在时间 0。 */
-SIMENGINE_API void requestEngineHoldAtStart();
-SIMENGINE_API void clearEngineHoldAtStart();
-SIMENGINE_API bool consumeEngineHoldAtStart();
+SIMENGINE_API void requestEngineHoldAtStart(void);
+SIMENGINE_API void clearEngineHoldAtStart(void);
+SIMENGINE_API bool consumeEngineHoldAtStart(void);
 /** @brief 有待 flush 的 inject/模块操作：打断 Wall 的 waitUntil。 */
-SIMENGINE_API std::atomic<bool> &engineFlushRequested();
-SIMENGINE_API void requestEngineFlush();
-SIMENGINE_API void clearEngineFlushRequest();
-SIMENGINE_API bool isEngineFlushRequested();
-SIMENGINE_API std::atomic<int> &engineClockModeNow();
-SIMENGINE_API std::atomic<double> &engineRealtimeScaleNow();
+SIMENGINE_API std::atomic<bool> &engineFlushRequested(void);
+SIMENGINE_API void requestEngineFlush(void);
+SIMENGINE_API void clearEngineFlushRequest(void);
+SIMENGINE_API bool isEngineFlushRequested(void);
+SIMENGINE_API std::atomic<int> &engineClockModeNow(void);
+SIMENGINE_API std::atomic<double> &engineRealtimeScaleNow(void);
 SIMENGINE_API void publishEngineClockHint(ClockMode mode, double realtimeScale);
 
 }  // namespace simengine

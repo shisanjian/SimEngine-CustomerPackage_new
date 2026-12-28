@@ -39,7 +39,7 @@ struct LoggerConfig {
     LogLevel categoryLevels[kLogCategoryCount];         // 按类别覆盖；Off 在此处表示“未设置，继承 globalLevel”
     LogOverflowPolicy overflowPolicy = LogOverflowPolicy::DropLowest;  // 队列满时的默认策略
 
-    LoggerConfig() {
+    LoggerConfig(void) {
         for (int i = 0; i < kLogCategoryCount; ++i) {   // 先全部标成“未设置”
             categoryLevels[i] = LogLevel::Off;          // Off 在此处表示继承全局，不是把该类别关掉
         }

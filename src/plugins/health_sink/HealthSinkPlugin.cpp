@@ -44,7 +44,7 @@ constexpr std::streamoff kMaxLogBytes = 16 * 1024 * 1024;
 constexpr const char *kLogRelPath = "/config/logs/health_table.log";
 
 /** @brief 取当前进程号（只用于日志头展示）。 */
-long currentPid() {
+long currentPid(void) {
 #if defined(_WIN32)
     return static_cast<long>(_getpid());
 #else
@@ -60,17 +60,17 @@ void ensureDir(const std::string &path) {
 #if defined(_WIN32)
     _mkdir(path.c_str());  // Windows：无权限位参数
 #else
-    mkdir(path.c_str(), 0755);
+    mkdir(path.c_str(), 0755);  /* octal */
 #endif
 }
 
 }  // namespace
 
 /** @brief 构造：初始为 Discovered，渲染线程停止标志置位。 */
-HealthSinkPlugin::HealthSinkPlugin() {}
+HealthSinkPlugin::HealthSinkPlugin(void) {}
 
 /** @brief 虚析构（兜底停渲染线程并关文件）。 */
-HealthSinkPlugin::~HealthSinkPlugin() {
+HealthSinkPlugin::~HealthSinkPlugin(void) {
     stopRenderLoop();
     closeLogFile();
 }
@@ -86,13 +86,13 @@ simfw::Result HealthSinkPlugin::onLoad(simfw::IPluginContext &ctx) {
 }
 
 /** @brief 初始化：打开日志文件 + 订阅健康表 + 挂监控节拍。 */
-simfw::Result HealthSinkPlugin::onInit() {
-    if (!ctx_) {
+simfw::Result HealthSinkPlugin::onInit(void) {
+    if (!(ctx_)) {
         return simfw::Result::error(simfw::Status::BadState,
                                     "test.health.sink：onInit 之前没有 onLoad");
     }
     ensureLogDir();
-    if (!openLogFile(true)) {
+    if (!(openLogFile(true))) {
         ctx_->logError("test.health.sink：无法打开输出文件 " + logPath_ +
                        "（目录是否存在/被占用？）");
     }
@@ -109,8 +109,8 @@ simfw::Result HealthSinkPlugin::onInit() {
 }
 
 /** @brief 启动：起渲染任务（心跳靠节拍自动上报）。 */
-simfw::Result HealthSinkPlugin::onStart() {
-    if (!ctx_) {
+simfw::Result HealthSinkPlugin::onStart(void) {
+    if (!(ctx_)) {
         return simfw::Result::error(simfw::Status::BadState,
                                     "test.health.sink：onStart 之前没有 onLoad");
     }
@@ -119,7 +119,7 @@ simfw::Result HealthSinkPlugin::onStart() {
 
     stop_.store(false);
     try {
-        worker_ = ctx_->threadPool().submit([this]() { renderLoop(); });
+        worker_ = ctx_->threadPool().submit([this](void) { renderLoop(); });
     } catch (const std::exception &ex) {
         stop_.store(true);
         ctx_->logError(std::string("test.health.sink：提交渲染任务失败: ") + ex.what());
@@ -132,7 +132,7 @@ simfw::Result HealthSinkPlugin::onStart() {
 }
 
 /** @brief 停止：停渲染线程、写结束标记、补发终态帧。 */
-simfw::Result HealthSinkPlugin::onStop() {
+simfw::Result HealthSinkPlugin::onStop(void) {
     stopRenderLoop();
     writeLine("=== sink stopped at " + nowText() + " ===");
     closeLogFile();
@@ -145,9 +145,9 @@ simfw::Result HealthSinkPlugin::onStop() {
 }
 
 /** @brief 卸载：退订并清空上下文。 */
-simfw::Result HealthSinkPlugin::onUnload() {
+simfw::Result HealthSinkPlugin::onUnload(void) {
     stopRenderLoop();
-    if (ctx_ && subTable_.id != 0) {
+    if ((ctx_) && (subTable_.id != 0)) {
         ctx_->eventBus().unsubscribe(simapi::PluginHealthTable::topic(), subTable_);
         subTable_ = simfw::EventBus::Handle();
     }
@@ -168,10 +168,10 @@ void HealthSinkPlugin::onHealthTable(const simapi::PluginHealthTable &table) {
 }
 
 /** @brief 渲染循环（跑在宿主线程池）：每 kRenderIntervalMs 落盘一次。 */
-void HealthSinkPlugin::renderLoop() {
-    while (!stop_.load()) {
+void HealthSinkPlugin::renderLoop(void) {
+    while (!(stop_.load())) {
         renderOnce();
-        for (unsigned slept = 0; slept < kRenderIntervalMs && !stop_.load();
+        for (unsigned slept = 0; (slept < kRenderIntervalMs) && (!(stop_.load()));
              slept += kSleepSliceMs) {
             std::this_thread::sleep_for(std::chrono::milliseconds(kSleepSliceMs));
         }
@@ -179,7 +179,7 @@ void HealthSinkPlugin::renderLoop() {
 }
 
 /** @brief 单拍渲染：算差异 → 写变化行/摘要行/周期全表快照。 */
-void HealthSinkPlugin::renderOnce() {
+void HealthSinkPlugin::renderOnce(void) {
     ++tick_;
 
     simapi::PluginHealthTable table;  // 本拍要渲染的表（锁内拷出，锁外做 I/O）
@@ -196,7 +196,7 @@ void HealthSinkPlugin::renderOnce() {
         }
     }
 
-    if (!out_.is_open() && !openLogFile(false)) {
+    if ((!(out_.is_open())) && (!(openLogFile(false)))) {
         return;  // 文件暂不可用（被删/被占）：丢弃本拍，下一拍再试
     }
     if (out_.tellp() >= kMaxLogBytes) {
@@ -204,7 +204,7 @@ void HealthSinkPlugin::renderOnce() {
     }
 
     const std::string stamp = nowText();
-    if (!have) {
+    if (!(have)) {
         writeLine("[" + stamp + "] waiting for health table on " +
                   simapi::PluginHealthTable::topic() + " ...");
         return;
@@ -213,7 +213,7 @@ void HealthSinkPlugin::renderOnce() {
         writeLine("[" + stamp + "] WARN no health table for " + std::to_string(ageMs) +
                   " ms (monitor.status stopped?)");
     }
-    if (!printedFirstTable_) {
+    if (!(printedFirstTable_)) {
         printedFirstTable_ = true;
         writeLine("[" + stamp + "] first health table received: fromHostId=" +
                   table.fromHostId + " rows=" + std::to_string(table.rows.size()) +
@@ -256,9 +256,7 @@ void HealthSinkPlugin::renderOnce() {
             ++newCount;
             continue;
         }
-        if (prev->second.online != it->second.online ||
-            prev->second.reason != it->second.reason ||
-            prev->second.state != it->second.state) {
+        if ((prev->second.online != it->second.online) || (prev->second.reason != it->second.reason) || (prev->second.state != it->second.state)) {
             writeLine("  CHG " + padRight(it->first, 26) + "online " +
                       (prev->second.online ? "1" : "0") + "->" +
                       (it->second.online ? "1" : "0") + "  reason " +
@@ -286,7 +284,7 @@ void HealthSinkPlugin::renderOnce() {
 
     // ---- 有变化时、或每 kSnapshotEveryTicks 拍，附带一份全表快照 ----
     const std::size_t changed = newCount + chgCount + delCount;
-    if (changed != 0 || (tick_ % kSnapshotEveryTicks) == 0) {
+    if ((changed != 0) || ((tick_ % kSnapshotEveryTicks) == 0)) {
         writeLine("--- snapshot (rows=" + std::to_string(cur.size()) + ") ---");
         for (std::map<std::string, RowView>::const_iterator it = cur.begin(); it != cur.end();
              ++it) {
@@ -301,7 +299,7 @@ void HealthSinkPlugin::renderOnce() {
 }
 
 /** @brief 通知渲染循环退出并等它真正结束（幂等）。 */
-void HealthSinkPlugin::stopRenderLoop() {
+void HealthSinkPlugin::stopRenderLoop(void) {
     stop_.store(true);
     if (worker_.valid()) {
         worker_.wait();  // 等线程真正结束：避免它在插件析构后还访问成员/写文件
@@ -310,7 +308,7 @@ void HealthSinkPlugin::stopRenderLoop() {
 }
 
 /** @brief 确保 `<hostDir>/config/logs` 目录存在（已存在时忽略失败）。 */
-void HealthSinkPlugin::ensureLogDir() const {
+void HealthSinkPlugin::ensureLogDir(void) const {
     const std::string dir = ctx_ ? ctx_->hostDirectory() : std::string();
     if (dir.empty()) {
         return;
@@ -322,10 +320,10 @@ void HealthSinkPlugin::ensureLogDir() const {
 /** @brief 打开日志文件；truncate=true 表示轮转重写（截断）。 */
 bool HealthSinkPlugin::openLogFile(bool truncate) {
     closeLogFile();
-    const std::ios::openmode mode = std::ios::out | std::ios::binary |
+    const std::ios::openmode mode = (std::ios::out) | (std::ios::binary) |
                                     (truncate ? std::ios::trunc : std::ios::app);
     out_.open(logPath_.c_str(), mode);
-    if (!out_.is_open()) {
+    if (!(out_.is_open())) {
         return false;
     }
     if (truncate) {
@@ -341,7 +339,7 @@ bool HealthSinkPlugin::openLogFile(bool truncate) {
 
 /** @brief 写一行（自动补 CRLF）；文件不可用时静默丢弃。 */
 void HealthSinkPlugin::writeLine(const std::string &line) {
-    if (!out_.is_open()) {
+    if (!(out_.is_open())) {
         return;
     }
     out_ << line << "\r\n";
@@ -349,7 +347,7 @@ void HealthSinkPlugin::writeLine(const std::string &line) {
 }
 
 /** @brief 关闭日志文件。 */
-void HealthSinkPlugin::closeLogFile() {
+void HealthSinkPlugin::closeLogFile(void) {
     if (out_.is_open()) {
         out_.flush();
         out_.close();
@@ -357,7 +355,7 @@ void HealthSinkPlugin::closeLogFile() {
 }
 
 /** @brief 当前本地时间文本：`YYYY-MM-DD HH:MM:SS`。 */
-std::string HealthSinkPlugin::nowText() {
+std::string HealthSinkPlugin::nowText(void) {
     const std::time_t sec = std::time(nullptr);
     std::tm localTime = std::tm();  // 未填字段清零，避免垃圾进输出
 #if defined(_WIN32)
@@ -366,7 +364,7 @@ std::string HealthSinkPlugin::nowText() {
     localtime_r(&sec, &localTime);  // POSIX 可重入版本，避免静态缓冲竞态
 #endif
     char buf[32];
-    std::snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d:%02d",
+    (void)std::snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d:%02d",
                   localTime.tm_year + 1900, localTime.tm_mon + 1, localTime.tm_mday,
                   localTime.tm_hour, localTime.tm_min, localTime.tm_sec);
     return std::string(buf);
@@ -393,7 +391,7 @@ uint64_t HealthSinkPlugin::steadyMsSince(const std::chrono::steady_clock::time_p
 namespace {
 
 /** 构造并返回本插件的静态清单信息。 */
-const simfw::PluginManifest *makeManifest() {
+const simfw::PluginManifest *makeManifest(void) {
     static simfw::PluginManifest m;
     m.id = "test.health.sink";
     m.name = "状态监控自测插件（健康表显示）";
@@ -405,7 +403,7 @@ const simfw::PluginManifest *makeManifest() {
 #else
     m.os = "linux";
 #endif
-    m.arch = "x86_64";
+    m.arch = simfw::hostArch();
 #if defined(__clang__)
     m.compiler = "mingw-clang";
 #elif defined(__GNUC__)
@@ -424,13 +422,15 @@ const simfw::PluginManifest *makeManifest() {
 }
 
 /** 工厂：创建 HealthSinkPlugin 实例。 */
-simfw::IPlugin *createPlugin() {
+simfw::IPlugin *createPlugin(void) {
     return new HealthSinkPlugin();
 }
 
 /** 工厂：销毁插件实例。 */
 void destroyPlugin(simfw::IPlugin *p) {
-    delete p;
+    simfw::IPlugin *doomed = p;
+    delete doomed;
+    doomed = nullptr;
 }
 
 }  // namespace

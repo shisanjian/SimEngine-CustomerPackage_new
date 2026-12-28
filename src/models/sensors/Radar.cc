@@ -11,9 +11,15 @@ using namespace omnetpp;  // 引入 OMNeT++ 命名空间，使 cMessage、simTim
 
 namespace models {  // 进入 models 命名空间，与头文件中的 Radar 定义对应
 
-Define_Module(Radar);  // OMNeT++ 模块注册宏：把 C++ 类 Radar 注册到仿真内核，使 NED 中的 Radar 能实例化
+/**
+ * @brief OMNeT++ 模块注册宏：把 C++ 类 Radar 注册到仿真内核，使 NED 中的 Radar 能实例化
+ */
+Define_Module(Radar);
 
-void Radar::initialize() {  // 仿真开始时由内核调用一次，完成参数读取与首次扫描调度
+/**
+ * @brief 仿真开始时由内核调用一次，完成参数读取与首次扫描调度
+ */
+void Radar::initialize(void) {
     radarId_ = par("radarId").stdstringValue();  // 从模块参数读取雷达 ID，转为 std::string 存入成员
     latitude_ = par("latitude");                 // 读取雷达纬度（OMNeT++ 参数可隐式转为 double）
     longitude_ = par("longitude");               // 读取雷达经度
@@ -28,18 +34,28 @@ void Radar::initialize() {  // 仿真开始时由内核调用一次，完成参�
     scheduleAt(simTime() + scanInterval_, scanEvent_);       // 把该消息安排到“当前仿真时刻 + 扫描周期”到达，触发第一次扫描
 }  // 初始化结束；此后由 handleMessage 周期性驱动 performScan
 
-void Radar::handleMessage(cMessage *msg) {  // 每当有消息送达本模块时由内核调用
+/**
+ * @brief 每当有消息送达本模块时由内核调用
+ */
+void Radar::handleMessage(cMessage *msg) {
     if (msg != scanEvent_) {  // 若不是本模块自己的扫描定时消息（例如误投递的其它消息）
-        delete msg;           // 释放该未知消息，避免内存泄漏
+        {
+            cMessage *doomedMsg = msg;
+            delete doomedMsg;           // 释放该未知消息，避免内存泄漏
+            doomedMsg = nullptr;
+        }
         return;               // 提前返回，不执行扫描
     }  // 确认是 scanEvent_ 后继续
     performScan();                                    // 执行一次阻塞式扫描（内部会 future.get 等到线程池算完）
     scheduleAt(simTime() + scanInterval_, scanEvent_);  // 扫描结束后再预约下一次扫描，形成固定周期循环
 }  // 本拍消息处理结束；scanEvent_ 不 delete，继续复用
 
-void Radar::performScan() {  // 一次完整探测流程：采样 → 并行计算 → 阻塞取回 → 打印
+/**
+ * @brief 一次完整探测流程：采样 → 并行计算 → 阻塞取回 → 打印
+ */
+void Radar::performScan(void) {
     ++scanCount_;  // 扫描次数加一，表示本周期扫描已开始
-    if (!getParentModule()) {  // 若没有父模块（网络未正确挂载），无法遍历场景中的飞机
+    if (!(getParentModule())) {  // 若没有父模块（网络未正确挂载），无法遍历场景中的飞机
         EV << "[雷达-阻塞] " << radarId_ << " 找不到父网络\n";  // 向事件日志报告异常
         return;  // 中止本次扫描，不提交任何任务
     }  // 父模块存在，可以收集目标
@@ -67,7 +83,7 @@ void Radar::performScan() {  // 一次完整探测流程：采样 → 并行计�
     for (std::size_t i = 0; i < targets.size(); ++i) {  // 遍历每一个飞机快照，逐个提交探测任务
         RadarTargetSnapshot snap = targets[i];  // 复制第 i 个目标快照到局部变量，供 lambda 按值捕获
         futures.push_back(pool.submit(  // 向线程池提交任务，并把返回的 future 追加到列表
-            [radarLat, radarLon, rangeKm, snap]() -> RadarScanResult {  // 按值捕获雷达位置、半径和目标快照；工作线程内不访问 OMNeT++ 对象
+            [radarLat, radarLon, rangeKm, snap](void) -> RadarScanResult {  // 按值捕获雷达位置、半径和目标快照；工作线程内不访问 OMNeT++ 对象
                 return detectOneTarget(radarLat, radarLon, rangeKm, snap);  // 计算该目标相对雷达的距离并判断是否在探测半径内
             }));  // lambda 结束；submit 立即返回，计算在工作线程异步进行
     }  // 全部目标已提交
@@ -82,7 +98,10 @@ void Radar::performScan() {  // 一次完整探测流程：采样 → 并行计�
     SIM_INFO(simlogger::LogCategory::Model) << std::flush;  // 刷新标准输出，确保本周期日志立即出现在控制台
 }  // performScan 结束，调用方随后 scheduleAt 下一拍
 
-void Radar::finish() {  // 仿真结束时由内核调用，用于汇总本模块统计
+/**
+ * @brief 仿真结束时由内核调用，用于汇总本模块统计
+ */
+void Radar::finish(void) {
     SIM_INFO(simlogger::LogCategory::Model) << "[雷达-阻塞] " << radarId_ << " 结束，扫描=" << scanCount_  // 打印雷达 ID 与总扫描次数
               << "，累计命中=" << detectCount_ << " 时刻=" << simTime() << std::endl;  // 打印命中次数与结束时刻
 }  // finish 结束

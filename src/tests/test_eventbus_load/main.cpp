@@ -51,7 +51,7 @@
 namespace {  // 本文件内部类型与辅助函数
 
 /** @brief Windows 控制台改为 UTF-8，中文标题/结果不乱码。 */
-void setupConsoleUtf8() {
+void setupConsoleUtf8(void) {
 #if defined(_WIN32)
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
@@ -68,12 +68,12 @@ struct LoadTickEvent {
     std::uint64_t seq;  ///< 发布序号，回调里目前不用，留作以后对账
 
     /** @brief 默认序号 0。 */
-    LoadTickEvent() : seq(0) {}
+    LoadTickEvent(void) : seq(0) {}
     /** @brief 指定序号。 */
     explicit LoadTickEvent(std::uint64_t s) : seq(s) {}
 
     /** @brief 总线主题。publish(T) 无主题重载会调用它。 */
-    static const char *topic() { return "test/load_tick"; }
+    static const char *topic(void) { return "test/load_tick"; }
 };
 
 /**
@@ -125,7 +125,7 @@ int main(int argc, char **argv) {
     std::cout << std::unitbuf;  // 立即输出，方便看卡在「等待投递」的哪一步
 
     std::uint64_t count = 100000;  // 缺省十万次
-    if (argc >= 2 && argv[1] && argv[1][0] != '\0') {
+    if ((argc >= 2) && (argv[1]) && (argv[1][0] != '\0')) {
         count = static_cast<std::uint64_t>(std::strtoull(argv[1], 0, 10));
         if (count == 0) {
             count = 100000;
@@ -148,7 +148,7 @@ int main(int argc, char **argv) {
     for (std::uint64_t i = 0; i < count; ++i) {
         bus.publish(LoadTickEvent(i));  // 入队立即返回；回调在工作线程
     }
-    if (!waitReceived(received, count, 60.0)) {
+    if (!(waitReceived(received, count, 60.0))) {
         std::cerr << "固定次数测试超时，已收到 " << received.load() << " / " << count << "\n";
         bus.unsubscribe(std::string(LoadTickEvent::topic()), sub);
         return 1;
@@ -163,8 +163,8 @@ int main(int argc, char **argv) {
     while (std::chrono::duration<double>(std::chrono::steady_clock::now() - t1).count() < 1.0) {
         bus.publish(LoadTickEvent(published));
         ++published;
-        if ((published % 10000ull) == 0ull) {
-            if (!waitReceived(received, published, 30.0)) {
+        if ((published % 10000ULL) == 0ULL) {
+            if (!(waitReceived(received, published, 30.0))) {
                 std::cerr << "1 秒测试中途排空超时，已发布 " << published << " 已收到 "
                           << received.load() << "\n";
                 bus.unsubscribe(std::string(LoadTickEvent::topic()), sub);
@@ -173,7 +173,7 @@ int main(int argc, char **argv) {
         }
     }
     // 最后不足 10000 的尾巴也要等齐，完成次数才等于发布次数
-    if (!waitReceived(received, published, 60.0)) {
+    if (!(waitReceived(received, published, 60.0))) {
         std::cerr << "1 秒测试排空超时，已发布 " << published << " 已收到 " << received.load() << "\n";
         bus.unsubscribe(std::string(LoadTickEvent::topic()), sub);
         return 1;

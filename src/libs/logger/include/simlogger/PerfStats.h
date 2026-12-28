@@ -31,18 +31,18 @@ struct PerfSnapshot {
  */
 class SIMLOGGER_API PerfStats {
 public:
-    static void noteEventExecuted();                 ///< 仿真线程每执行一个事件加一
-    static void noteHandlerIsolated();               ///< 事件处理器异常被隔离时加一
-    static void noteListenerIsolated();              ///< 总线监听器异常被隔离时加一
-    static void noteBusEnqueued();                   ///< publish 入队：发布次数和队列深度同时加
-    static void noteBusDequeued();                   ///< 总线工作线程派发掉一条后队列深度减一
-    static void noteLogDropped();                    ///< 日志没能进写队列
+    static void noteEventExecuted(void);                 ///< 仿真线程每执行一个事件加一
+    static void noteHandlerIsolated(void);               ///< 事件处理器异常被隔离时加一
+    static void noteListenerIsolated(void);              ///< 总线监听器异常被隔离时加一
+    static void noteBusEnqueued(void);                   ///< publish 入队：发布次数和队列深度同时加
+    static void noteBusDequeued(void);                   ///< 总线工作线程派发掉一条后队列深度减一
+    static void noteLogDropped(void);                    ///< 日志没能进写队列
     static void noteRecordDropped(uint64_t count);   ///< 录制帧被丢弃
     static void noteRecordBytes(uint64_t count);     ///< 录制写线程实际写出的字节
-    static PerfSnapshot snapshot();                  ///< 拷贝当前计数
-    static void reset();                             ///< 全部归零，测试开始时调用
+    static PerfSnapshot snapshot(void);                  ///< 拷贝当前计数
+    static void reset(void);                             ///< 全部归零，测试开始时调用
     static void setReportOnFinish(bool enabled);     ///< 仿真结束时是否把快照写进日志
-    static void reportIfEnabled();                   ///< 开关打开时写一条 Info，然后把计数清零
+    static void reportIfEnabled(void);                   ///< 开关打开时写一条 Info，然后把计数清零
 };
 
 }  // namespace simlogger

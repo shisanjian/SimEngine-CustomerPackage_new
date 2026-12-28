@@ -18,6 +18,28 @@
 
 namespace simapi {
 
+/**
+ * @brief 模块操作种类。写进记录文件占 1 字节，数值只追加、不重排。
+ */
+enum class ModuleOp : std::uint8_t {
+    Create = 0,  /**< 创建 */
+    Delete = 1   /**< 删除 */
+};
+
+/**
+ * @brief 模块操作失败类别。自由文本放在 ModuleOpResultEvent.detail。
+ * 写进记录文件占 1 字节，数值只追加、不重排。
+ */
+enum class ModuleOpError : std::uint8_t {
+    None = 0,                /**< 成功（原 message = "ok"） */
+    SimulationNotReady = 1,  /**< simulation not ready */
+    ParentNotFound = 2,      /**< parent module not found */
+    NedTypeNotFound = 3,     /**< NED type not found */
+    ModuleNotFound = 4,      /**< module not found */
+    DeleteNetworkRoot = 5,   /**< cannot delete network root */
+    EngineException = 6      /**< OMNeT 运行时异常，原文见 detail */
+};
+
 /** @brief 请求动态创建子模块。主题：simengine/create_module */
 struct CreateModuleEvent {
     std::string parentPath;  ///< 父模块全路径；空=网络根
@@ -25,9 +47,9 @@ struct CreateModuleEvent {
     std::string instanceName; ///< 实例名；空则自动 dyn_N
     std::map<std::string, std::string> params; ///< 在 finalizeParameters 前写入的 NED 参数
 
-    CreateModuleEvent() {}
+    CreateModuleEvent(void) {}
 
-    static const char *topic() { return "simengine/create_module"; }
+    static const char *topic(void) { return "simengine/create_module"; }
 };
 
 /**
@@ -55,47 +77,50 @@ struct InjectDataEvent {
     std::vector<std::uint8_t> bytes;  ///< typeId 非 0 时的结构体字节
     double simTimeSec;       ///< 到达仿真时刻；早于当前时刻则改到现在
 
-    InjectDataEvent() : typeId(0), simTimeSec(0.0) {}
+    InjectDataEvent(void) : typeId(0), simTimeSec(0.0) {}
 
     /** @brief 把结构体拷进 bytes，并记下类型编号。data 为空或 size 为 0 时 bytes 为空。 */
     void setPayload(std::uint32_t id, const void *data, std::size_t size) {
         typeId = id;
         bytes.clear();
-        if (data && size > 0) {
+        if ((data) && (size > 0)) {
             const unsigned char *raw = static_cast<const unsigned char *>(data);
             bytes.assign(raw, raw + size);
         }
     }
 
-    static const char *topic() { return "simengine/inject_data"; }
+    static const char *topic(void) { return "simengine/inject_data"; }
 };
 
 /** @brief 请求删除模块（递归子模块）。主题：simengine/delete_module */
 struct DeleteModuleEvent {
     std::string modulePath;  ///< 要删的模块全路径，不能是网络根
 
-    DeleteModuleEvent() {}
+    DeleteModuleEvent(void) {}
     explicit DeleteModuleEvent(std::string path) : modulePath(std::move(path)) {}
 
-    static const char *topic() { return "simengine/delete_module"; }
+    static const char *topic(void) { return "simengine/delete_module"; }
 };
 
 /**
  * @brief 创建/删除结果。主题：simengine/module_op_result
  *
- * ok=true 且 op=create 时 modulePath 为新模块全路径。
+ * ok 与 error==None 同时为真或同时为假。成功时 detail 为空串。
+ * 创建成功时 modulePath 为新模块全路径。
  */
 struct ModuleOpResultEvent {
-    bool ok;
-    std::string op;          ///< "create" 或 "delete"
-    std::string modulePath;  ///< 目标/新模块路径
-    std::string message;     ///< 失败原因或 "ok"
+    bool ok;                  ///< 成功与否，等价于 error == None
+    ModuleOp op;              ///< 操作种类
+    ModuleOpError error;      ///< 失败类别；成功时为 None
+    std::string modulePath;   ///< 目标/新模块路径
+    std::string detail;       ///< 失败原文；成功时为空串
 
-    ModuleOpResultEvent() : ok(false) {}
-    ModuleOpResultEvent(bool o, std::string operation, std::string path, std::string msg)
-        : ok(o), op(std::move(operation)), modulePath(std::move(path)), message(std::move(msg)) {}
+    ModuleOpResultEvent(void) : ok(false), op(ModuleOp::Create), error(ModuleOpError::None) {}
+    ModuleOpResultEvent(bool o, ModuleOp operation, ModuleOpError err, std::string path,
+                        std::string det)
+        : ok(o), op(operation), error(err), modulePath(std::move(path)), detail(std::move(det)) {}
 
-    static const char *topic() { return "simengine/module_op_result"; }
+    static const char *topic(void) { return "simengine/module_op_result"; }
 };
 
 }  // namespace simapi

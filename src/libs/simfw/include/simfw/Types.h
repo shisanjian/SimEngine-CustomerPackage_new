@@ -49,8 +49,30 @@ inline const char *pluginStateToString(PluginState s) {
     case PluginState::Running: return "Running";
     case PluginState::Stopped: return "Stopped";
     case PluginState::Faulted: return "Faulted";
+    default:
+        break;
     }
     return "Unknown";
+}
+
+/**
+ * @brief 当前编译目标的 CPU 架构。
+ *
+ * 插件清单的 arch 与宿主校验共用这个结果。
+ * 64 位 ARM 为 "aarch64"，32 位 ARM 为 "arm"，64 位 x86 为 "x86_64"。
+ */
+inline const char *hostArch(void) {
+#if defined(__aarch64__) || defined(_M_ARM64)
+    return "aarch64";
+#elif defined(__arm__) || defined(_M_ARM)
+    return "arm";
+#elif defined(__x86_64__) || defined(__amd64__) || defined(_M_X64)
+    return "x86_64";
+#elif defined(__i386__) || defined(_M_IX86)
+    return "x86";
+#else
+    return "unknown";
+#endif
 }
 
 /**
@@ -81,7 +103,7 @@ struct PluginManifest {
     const char *description;     ///< 一句话说明
     std::uint32_t abiVersion;    ///< 必须等于 kPluginAbiVersion
     const char *os;              ///< "windows" 或 "linux"
-    const char *arch;            ///< 目前要求 "x86_64"
+    const char *arch;            ///< 须与宿主 hostArch() 一致，如 "x86_64"、"aarch64"
     const char *compiler;        ///< 如 "mingw-clang"（须与宿主一致）
     const char *buildType;       ///< "Debug" / "Release" / "Any"
     const PluginDependency *dependencies; ///< 依赖数组，可为 nullptr
@@ -95,7 +117,7 @@ struct CheckItem {
     std::string actual;   ///< 实际值
     bool passed;          ///< 该项是否通过
     /** @brief 默认构造：标记为未通过。 */
-    CheckItem() : passed(false) {}
+    CheckItem(void) : passed(false) {}
 };
 
 /** @brief 插件检查总报告。 */
@@ -104,7 +126,7 @@ struct CheckReport {
     std::vector<CheckItem> items;  ///< 各项检查明细
     std::string summary;           ///< 给人看的总述
     /** @brief 默认构造：标记为未通过。 */
-    CheckReport() : passed(false) {}
+    CheckReport(void) : passed(false) {}
 };
 
 }  // namespace simfw

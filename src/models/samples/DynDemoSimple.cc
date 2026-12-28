@@ -17,7 +17,7 @@ namespace models {
 
 Define_Module(DynDemoSimple);
 
-void DynDemoSimple::initialize() {
+void DynDemoSimple::initialize(void) {
     std::string tag;
     if (hasPar("tag")) {
         tag = par("tag").stdstringValue();
@@ -27,10 +27,14 @@ void DynDemoSimple::initialize() {
 }
 
 void DynDemoSimple::handleMessage(cMessage *msg) {
-    delete msg;
+    {
+        cMessage *doomedMsg = msg;
+        delete doomedMsg;
+        doomedMsg = nullptr;
+    }
 }
 
-void DynDemoSimple::finish() {
+void DynDemoSimple::finish(void) {
     std::cout << "[DynDemoSimple] finish 路径=" << getFullPath() << std::endl;
 }
 

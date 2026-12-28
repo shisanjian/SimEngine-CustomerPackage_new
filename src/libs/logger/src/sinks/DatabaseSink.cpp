@@ -51,11 +51,11 @@ public:
     std::vector<LogIndexRecord> rows;      // 追加型，不做删除
 };
 
-MemoryDatabaseSink::MemoryDatabaseSink() : impl_(new Impl()) {}
+MemoryDatabaseSink::MemoryDatabaseSink(void) : impl_(new Impl()) {}
 
-MemoryDatabaseSink::~MemoryDatabaseSink() {
+MemoryDatabaseSink::~MemoryDatabaseSink(void) {
     delete impl_;
-    impl_ = 0;
+    impl_ = nullptr;
 }
 
 bool MemoryDatabaseSink::writeIndex(const LogIndexRecord &index) {
@@ -74,22 +74,22 @@ std::vector<LogIndexRecord> MemoryDatabaseSink::query(const LogQuery &query) con
     std::vector<Hit> hits;
     for (std::size_t i = 0; i < impl_->rows.size(); ++i) {
         const LogIndexRecord &row = impl_->rows[i];
-        if (query.fromTimestamp > 0 && row.timestamp < query.fromTimestamp) {
+        if ((query.fromTimestamp > 0) && (row.timestamp < query.fromTimestamp)) {
             continue;  // 墙钟过早
         }
-        if (query.toTimestamp > 0 && row.timestamp > query.toTimestamp) {
+        if ((query.toTimestamp > 0) && (row.timestamp > query.toTimestamp)) {
             continue;  // 墙钟过晚
         }
-        if (query.fromSimTime >= 0.0 && row.simTime < query.fromSimTime) {
+        if ((query.fromSimTime >= 0.0) && (row.simTime < query.fromSimTime)) {
             continue;  // 仿真时间过早；负值表示不限制
         }
-        if (query.toSimTime >= 0.0 && row.simTime > query.toSimTime) {
+        if ((query.toSimTime >= 0.0) && (row.simTime > query.toSimTime)) {
             continue;  // 仿真时间过晚
         }
-        if (!query.module.empty() && row.module.find(query.module) == std::string::npos) {
+        if ((!(query.module.empty())) && (row.module.find(query.module) == std::string::npos)) {
             continue;  // 模块名不包含关键字
         }
-        if (!query.category.empty() && row.category != query.category) {
+        if ((!(query.category.empty())) && (row.category != query.category)) {
             continue;  // 类别必须完全一致
         }
         if (logLevelFromString(row.level) < query.minLevel) {
@@ -109,7 +109,7 @@ std::vector<LogIndexRecord> MemoryDatabaseSink::query(const LogQuery &query) con
         }
         return a.index < b.index;  // 同一记录时间保持原来的写入顺序
     });
-    if (query.limit > 0 && hits.size() > query.limit) {
+    if ((query.limit > 0) && (hits.size() > query.limit)) {
         hits.resize(query.limit);  // 先排序再截断，避免把时间更早但后写入的行丢掉
     }
     std::vector<LogIndexRecord> out;
@@ -122,20 +122,20 @@ std::vector<LogIndexRecord> MemoryDatabaseSink::query(const LogQuery &query) con
 
 /** @brief 打开 filePath，seek 到 offset，读一行到 *outLine。失败返回 false，不抛异常。 */
 bool MemoryDatabaseSink::readDetail(const LogIndexRecord &index, std::string *outLine) const {
-    if (!outLine) {                 // 调用约定：必须提供输出缓冲
+    if (!(outLine)) {                 // 调用约定：必须提供输出缓冲
         return false;
     }
     if (index.filePath.empty()) {   // 没有文件路径无法回读
         return false;
     }
     std::ifstream in(index.filePath.c_str());
-    if (!in) {                      // 文件不存在或打不开
+    if (!(in)) {                      // 文件不存在或打不开
         return false;
     }
     if (index.offset > 0) {
         in.seekg(static_cast<std::streamoff>(index.offset));  // 定位到该行起始字节
     }
-    if (!std::getline(in, *outLine)) {  // 读失败或已到文件末尾
+    if (!(std::getline(in, *outLine))) {  // 读失败或已到文件末尾
         return false;
     }
     return true;
@@ -144,12 +144,12 @@ bool MemoryDatabaseSink::readDetail(const LogIndexRecord &index, std::string *ou
 /**
  * @brief 占位：从未连接
  */
-DamengDatabaseSink::DamengDatabaseSink() : connected_(false) {}
+DamengDatabaseSink::DamengDatabaseSink(void) : connected_(false) {}
 
 /**
  * @brief 没有真实连接可关
  */
-DamengDatabaseSink::~DamengDatabaseSink() {}
+DamengDatabaseSink::~DamengDatabaseSink(void) {}
 
 /** @brief 后续接入达梦时在此打开会话。现在忽略全部参数，写下错误说明并返回 false。 */
 bool DamengDatabaseSink::connect(const std::string &host, int port,
@@ -181,7 +181,7 @@ bool DamengDatabaseSink::readDetail(const LogIndexRecord &index, std::string *ou
     return false;
 }
 
-bool DamengDatabaseSink::isConnected() const {
+bool DamengDatabaseSink::isConnected(void) const {
     return connected_;  // 占位实现恒为 false
 }
 

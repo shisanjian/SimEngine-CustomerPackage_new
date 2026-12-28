@@ -30,7 +30,7 @@
 
 namespace {
 
-void setupConsoleUtf8() {
+void setupConsoleUtf8(void) {
 #if defined(_WIN32)
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
@@ -40,10 +40,10 @@ void setupConsoleUtf8() {
 struct PrioTickEvent {
     std::string tag;
 
-    PrioTickEvent() {}
+    PrioTickEvent(void) {}
     explicit PrioTickEvent(std::string t) : tag(std::move(t)) {}
 
-    static const char *topic() { return "test/priority_tick"; }
+    static const char *topic(void) { return "test/priority_tick"; }
 };
 
 bool waitReceived(const std::atomic<std::uint64_t> &got, std::uint64_t need, double timeoutSec) {
@@ -85,7 +85,7 @@ bool checkOrder(const char *title, const std::vector<std::string> &got,
 
 }  // namespace
 
-int main() {
+int main(void) {
     setupConsoleUtf8();
     std::cout << std::unitbuf;
     std::cout << "======== EventBus 优先级调度测试 ========\n"
@@ -118,7 +118,7 @@ int main() {
     bus.publish(PrioTickEvent("high"), simapi::EventPriority::High);
     bus.publish(PrioTickEvent("normal"));  // 默认 Normal
     bus.resumeDispatch();
-    if (!waitReceived(received, 4, 10.0)) {
+    if (!(waitReceived(received, 4, 10.0))) {
         std::cerr << "不同优先级测试超时\n";
         bus.unsubscribe(std::string(PrioTickEvent::topic()), sub);
         return 1;
@@ -142,7 +142,7 @@ int main() {
     bus.publish(PrioTickEvent("fifoB"), simapi::EventPriority::Normal);
     bus.publish(PrioTickEvent("fifoC"), simapi::EventPriority::Normal);
     bus.resumeDispatch();
-    if (!waitReceived(received, 3, 10.0)) {
+    if (!(waitReceived(received, 3, 10.0))) {
         std::cerr << "FIFO 测试超时\n";
         bus.unsubscribe(std::string(PrioTickEvent::topic()), sub);
         return 1;
@@ -157,7 +157,7 @@ int main() {
 
     bus.unsubscribe(std::string(PrioTickEvent::topic()), sub);
 
-    if (!okMix || !okFifo) {
+    if ((!(okMix)) || (!(okFifo))) {
         std::cerr << "\n未通过。\n";
         return 1;
     }

@@ -56,11 +56,11 @@ const char *roleText(uint32_t role) {
 // 构造 / 析构
 // ---------------------------------------------------------------------------
 
-NetBridgePlugin::NetBridgePlugin()
+NetBridgePlugin::NetBridgePlugin(void)
     : stopPing_(false), active_(false), sessionSeq_(0), framesIn_(0), framesOut_(0),
       beatsIn_(0), tablesIn_(0), healthOut_(0), pingsOut_(0), rejects_(0) {}
 
-NetBridgePlugin::~NetBridgePlugin() {
+NetBridgePlugin::~NetBridgePlugin(void) {
     // 双保险：正常路径已在 onStop 里收尾；这里防止"宿主直接析构"留下线程
     stopPing_.store(true);
     if (pingThread_.joinable()) {
@@ -102,7 +102,7 @@ simfw::Result NetBridgePlugin::onLoad(simfw::IPluginContext &ctx) {
 
     std::string note;
     loadBridgeConfig(ctx.hostDirectory(), &cfg_, &note);   // 返回 false 也不致命：用默认值继续
-    if (!note.empty()) {
+    if (!(note.empty())) {
         logWarn(note);
     }
     std::ostringstream oss;
@@ -113,8 +113,8 @@ simfw::Result NetBridgePlugin::onLoad(simfw::IPluginContext &ctx) {
     return simfw::Result::success();
 }
 
-simfw::Result NetBridgePlugin::onInit() {
-    if (!ctx_) {
+simfw::Result NetBridgePlugin::onInit(void) {
+    if (!(ctx_)) {
         return simfw::Result::error(simfw::Status::BadState, "net.bridge：onInit 之前没有 onLoad");
     }
     hb_.attachToTick(*ctx_);                       // ③ 挂监控统一节拍
@@ -130,22 +130,22 @@ simfw::Result NetBridgePlugin::onInit() {
     return simfw::Result::success();
 }
 
-simfw::Result NetBridgePlugin::onStart() {
-    if (!ctx_) {
+simfw::Result NetBridgePlugin::onStart(void) {
+    if (!(ctx_)) {
         return simfw::Result::error(simfw::Status::BadState, "net.bridge：onStart 之前没有 onLoad");
     }
     active_.store(true);
     hb_.setState(simfw::PluginState::Running);
     state_ = simfw::PluginState::Running;
 
-    if (!cfg_.enabled) {
+    if (!(cfg_.enabled)) {
         // 明确配置为不监听：桥"在册但空闲"，仍上报心跳，便于在健康表里看到它
         log("onStart：enabled=false，不启动网络监听（插件仍在册上报心跳）");
         return simfw::Result::success();
     }
 
     std::string err;
-    if (!server_.start(cfg_.listenHost, cfg_.listenPort, cfg_.maxClients, this, &err)) {
+    if (!(server_.start(cfg_.listenHost, cfg_.listenPort, cfg_.maxClients, this, &err))) {
         logError("onStart：监听 " + cfg_.listenHost + ":" + std::to_string(cfg_.listenPort) +
                  " 失败：" + err);
         active_.store(false);
@@ -165,7 +165,7 @@ simfw::Result NetBridgePlugin::onStart() {
     return simfw::Result::success();
 }
 
-simfw::Result NetBridgePlugin::onStop() {
+simfw::Result NetBridgePlugin::onStop(void) {
     // 顺序要紧：① 先禁止新事件进门 ② 停看护线程 ③ 发 BYE ④ 关网络（内部 join 全部 reader）
     active_.store(false);
     stopPing_.store(true);
@@ -182,7 +182,7 @@ simfw::Result NetBridgePlugin::onStop() {
     // stop() 收场路径不回调 onWireDisconnected（见 WireServer.h），这里自行清表
     {
         std::lock_guard<std::mutex> lock(peersMutex_);
-        if (!peers_.empty()) {
+        if (!(peers_.empty())) {
             log("onStop：清理仍在册的连接 " + std::to_string(peers_.size()) + " 条");
         }
         peers_.clear();
@@ -197,9 +197,9 @@ simfw::Result NetBridgePlugin::onStop() {
     return simfw::Result::success();
 }
 
-simfw::Result NetBridgePlugin::onUnload() {
+simfw::Result NetBridgePlugin::onUnload(void) {
     hb_.detachFromTick();                    // 必须退订，否则总线回调打到已销毁对象
-    if (ctx_ && subHealth_.id != 0) {
+    if ((ctx_) && (subHealth_.id != 0)) {
         ctx_->eventBus().unsubscribe(simapi::RoutedHealthTable::topic(), subHealth_);
         subHealth_ = simfw::EventBus::Handle();
     }
@@ -233,14 +233,14 @@ void NetBridgePlugin::onWireConnected(uint32_t clientId, const std::string &peer
 }
 
 void NetBridgePlugin::onWireFrame(uint32_t clientId, uint16_t msgType, const std::string &body) {
-    if (!active_.load()) {
+    if (!(active_.load())) {
         return;   // onStop 之后迟到的帧：丢弃，避免回写总线/网络
     }
     noteRecvFrame(clientId);
     framesIn_.fetch_add(1);
 
     BridgePeer p;
-    if (!findPeer(clientId, &p)) {
+    if (!(findPeer(clientId, &p))) {
         return;   // 已摘除（stop 与 reader 竞争）：不处理
     }
     if (cfg_.logFrames) {
@@ -255,7 +255,7 @@ void NetBridgePlugin::onWireFrame(uint32_t clientId, uint16_t msgType, const std
         handleHello(clientId, body);      // 重复 HELLO 在内部拒绝
         break;
     case wire::MsgDisplayBeat:
-        if (!p.helloDone) {
+        if (!(p.helloDone)) {
             rejectAndClose(clientId, wire::ErrHelloRequired, "未握手就发 DISPLAY_BEAT");
         } else if (p.role != wire::RoleDisplay) {
             rejectAndClose(clientId, wire::ErrBadRole,
@@ -265,7 +265,7 @@ void NetBridgePlugin::onWireFrame(uint32_t clientId, uint16_t msgType, const std
         }
         break;
     case wire::MsgPeerTable:
-        if (!p.helloDone) {
+        if (!(p.helloDone)) {
             rejectAndClose(clientId, wire::ErrHelloRequired, "未握手就发 PEER_TABLE");
         } else if (p.role != wire::RolePeer) {
             rejectAndClose(clientId, wire::ErrBadRole,
@@ -288,8 +288,8 @@ void NetBridgePlugin::onWireFrame(uint32_t clientId, uint16_t msgType, const std
     case wire::MsgBye:
         handleBye(clientId, body);
         break;
-    case wire::MsgHelloAck:
-    case wire::MsgHealthTable:
+    case wire::MsgHelloAck:  /* 共用分支 */
+    case wire::MsgHealthTable:  /* 共用分支 */
     case wire::MsgError:
         // 这三类是"服务端 → 客户端"方向，客户端发来必是接线/版本错，明确拒绝
         rejectAndClose(clientId, wire::ErrBadRole,
@@ -317,7 +317,7 @@ void NetBridgePlugin::onWireDisconnected(uint32_t clientId, const std::string &w
             found = true;
         }
     }
-    if (!found) {
+    if (!(found)) {
         return;   // 未登记过（例如 onStop 抢先清表）
     }
     log("断开 #" + std::to_string(clientId) + " " +
@@ -349,7 +349,7 @@ void NetBridgePlugin::rejectAndClose(uint32_t clientId, uint32_t code, const std
 // 连接小工具
 // ---------------------------------------------------------------------------
 
-std::size_t NetBridgePlugin::peerCount() const {
+std::size_t NetBridgePlugin::peerCount(void) const {
     std::lock_guard<std::mutex> lock(peersMutex_);
     return peers_.size();
 }
@@ -384,7 +384,7 @@ void NetBridgePlugin::noteSentFrame(uint32_t clientId) {
 }
 
 void NetBridgePlugin::sendTo(uint32_t clientId, const std::string &frame, const std::string &what) {
-    if (!server_.send(clientId, frame)) {
+    if (!(server_.send(clientId, frame))) {
         logWarn(std::string("发送失败（") + what + "，#" + std::to_string(clientId) +
                 "）：连接可能已断开，等 reader 线程收尾");
         return;
@@ -399,7 +399,7 @@ void NetBridgePlugin::sendTo(uint32_t clientId, const std::string &frame, const 
 
 void NetBridgePlugin::handleHello(uint32_t clientId, const std::string &body) {
     BridgePeer cur;
-    if (!findPeer(clientId, &cur)) {
+    if (!(findPeer(clientId, &cur))) {
         return;
     }
     // 握手拒绝统一走这里：先回 HELLO_ACK(rejected) 让对端看清原因再断开。
@@ -418,7 +418,7 @@ void NetBridgePlugin::handleHello(uint32_t clientId, const std::string &body) {
     uint32_t role = 0;
     uint32_t protoVer = 0;
     std::string name;
-    if (!wire::decodeHello(body, role, protoVer, name)) {
+    if (!(wire::decodeHello(body, role, protoVer, name))) {
         rejectHello("HELLO 解码失败（body 长度 " + std::to_string(body.size()) + "）");
         return;
     }
@@ -427,7 +427,7 @@ void NetBridgePlugin::handleHello(uint32_t clientId, const std::string &body) {
                     std::to_string(wire::kVersion) + "）");
         return;
     }
-    if (role != wire::RoleDisplay && role != wire::RolePeer && role != wire::RolePeerMonitor) {
+    if ((role != wire::RoleDisplay) && (role != wire::RolePeer) && (role != wire::RolePeerMonitor)) {
         rejectHello("未知角色 " + std::to_string(role));
         return;
     }
@@ -435,11 +435,11 @@ void NetBridgePlugin::handleHello(uint32_t clientId, const std::string &body) {
         rejectHello("HELLO.name 为空（显控 id / 对端 hostId / 监测软件名必填）");
         return;
     }
-    if (role == wire::RoleDisplay && !cfg_.displayAllowed(name)) {
+    if ((role == wire::RoleDisplay) && (!(cfg_.displayAllowed(name)))) {
         rejectHello("显控 " + name + " 不在白名单 allowDisplayIds 内");
         return;
     }
-    if (role == wire::RolePeer && name == cfg_.hostId) {
+    if ((role == wire::RolePeer) && (name == cfg_.hostId)) {
         // 对端填了本机 hostId：多半是两台机器配置抄错，早点拒掉比收一堆回环表强
         rejectHello("对端 hostId 与本机相同（" + name + "），疑似回环配置");
         return;
@@ -469,15 +469,15 @@ void NetBridgePlugin::handleDisplayBeat(uint32_t clientId, const std::string &bo
     uint64_t seq = 0;
     uint64_t wallMs = 0;
     uint32_t flags = 0;
-    if (!wire::decodeDisplayBeat(body, displayId, seq, wallMs, flags)) {
+    if (!(wire::decodeDisplayBeat(body, displayId, seq, wallMs, flags))) {
         rejectAndClose(clientId, wire::ErrBadFrame, "DISPLAY_BEAT 解码失败");
         return;
     }
     BridgePeer cur;
-    if (!findPeer(clientId, &cur)) {
+    if (!(findPeer(clientId, &cur))) {
         return;
     }
-    if (displayId.empty() || displayId != cur.name) {
+    if ((displayId.empty()) || (displayId != cur.name)) {
         // 握手名与帧内 displayId 必须一致：否则 monitor 侧会出现"白名单里有 A、实际报 B"
         rejectAndClose(clientId, wire::ErrBadRole, "displayId '" + displayId +
                        "' 与 HELLO.name '" + cur.name + "' 不一致");
@@ -495,7 +495,7 @@ void NetBridgePlugin::handleDisplayBeat(uint32_t clientId, const std::string &bo
         }
     }
     beatsIn_.fetch_add(1);
-    if (beatCount == 1 || (flags & wire::BeatFlagOnline) != 0) {
+    if ((beatCount == 1) || (((flags) & (wire::BeatFlagOnline)) != 0)) {
         log("显控 " + displayId + " 上线/复位（seq=" + std::to_string(seq) + "，flags=" +
             std::to_string(flags) + "）");
     }
@@ -504,12 +504,12 @@ void NetBridgePlugin::handleDisplayBeat(uint32_t clientId, const std::string &bo
 
 void NetBridgePlugin::handlePeerTable(uint32_t clientId, const std::string &body) {
     wire::Table t;
-    if (!wire::decodeTable(body, t)) {
+    if (!(wire::decodeTable(body, t))) {
         rejectAndClose(clientId, wire::ErrBadFrame, "PEER_TABLE 解码失败");
         return;
     }
     BridgePeer cur;
-    if (!findPeer(clientId, &cur)) {
+    if (!(findPeer(clientId, &cur))) {
         return;
     }
     if (t.fromHostId.empty()) {
@@ -531,7 +531,7 @@ void NetBridgePlugin::handlePeerTable(uint32_t clientId, const std::string &body
         }
     }
     tablesIn_.fetch_add(1);
-    if (tableCount == 1 || tableCount % 20 == 0) {   // 对端约 3s 一张：首张 + 约每分钟一条
+    if ((tableCount == 1) || (tableCount % 20 == 0)) {   // 对端约 3s 一张：首张 + 约每分钟一条
         log("收到对端整表 #" + std::to_string(tableCount) + "（fromHostId=" + t.fromHostId +
             "，rows=" + std::to_string(t.rows.size()) + "，tableSeq=" + std::to_string(t.tableSeq) +
             "）");
@@ -542,7 +542,7 @@ void NetBridgePlugin::handlePeerTable(uint32_t clientId, const std::string &body
 void NetBridgePlugin::handleBye(uint32_t clientId, const std::string &body) {
     uint32_t reason = 0;
     std::string note;
-    if (!wire::decodeBye(body, reason, note)) {
+    if (!(wire::decodeBye(body, reason, note))) {
         rejectAndClose(clientId, wire::ErrBadFrame, "BYE 解码失败");
         return;
     }
@@ -557,7 +557,7 @@ void NetBridgePlugin::handleBye(uint32_t clientId, const std::string &body) {
 // ---------------------------------------------------------------------------
 
 void NetBridgePlugin::onRoutedTable(const simapi::RoutedHealthTable &routed) {
-    if (!active_.load()) {
+    if (!(active_.load())) {
         return;   // 未启动/已停止：不落缓存也不转发
     }
     const uint32_t role = routed.targetRole;
@@ -572,10 +572,10 @@ void NetBridgePlugin::onRoutedTable(const simapi::RoutedHealthTable &routed) {
     const std::vector<uint32_t> ids = server_.clientIds();
     for (std::size_t i = 0; i < ids.size(); ++i) {
         BridgePeer p;
-        if (!findPeer(ids[i], &p) || !p.helloDone) {
+        if ((!(findPeer(ids[i], &p))) || (!(p.helloDone))) {
             continue;                        // 未握手：不发（避免喂给身份不明的连接）
         }
-        if (routed.targetRole != simapi::kLinkRoleBroadcast && p.role != role) {
+        if ((routed.targetRole != simapi::kLinkRoleBroadcast) && (p.role != role)) {
             continue;                        // 只发给“去向 == 本连接角色”的那一路
         }
         sendTo(ids[i], frame, "HEALTH_TABLE(" + std::string(roleText(role)) + ")");
@@ -594,7 +594,7 @@ void NetBridgePlugin::pushLatestTable(uint32_t clientId, uint32_t role) {
             has = true;
         }
     }
-    if (!has) {
+    if (!(has)) {
         log("暂无 " + std::string(roleText(role)) + " 去向的健康表可补发（等 monitor.status 下一次发布，默认 1s 内）");
         return;
     }
@@ -603,14 +603,14 @@ void NetBridgePlugin::pushLatestTable(uint32_t clientId, uint32_t role) {
     healthOut_.fetch_add(1);
 }
 
-void NetBridgePlugin::pingLoop() {
+void NetBridgePlugin::pingLoop(void) {
     // 分片睡眠：stop 时最多等 50ms 就能退出，不必等满一个 PING 周期
     const int sliceMs = 50;
     const int slices = (cfg_.pingIntervalMs + sliceMs - 1) / sliceMs;
     uint64_t ticks = 0;
 
-    while (!stopPing_.load()) {
-        for (int i = 0; i < slices && !stopPing_.load(); ++i) {
+    while (!(stopPing_.load())) {
+        for (int i = 0; (i < slices) && (!(stopPing_.load())); ++i) {
             std::this_thread::sleep_for(std::chrono::milliseconds(sliceMs));
         }
         if (stopPing_.load()) {
@@ -622,10 +622,10 @@ void NetBridgePlugin::pingLoop() {
         const std::vector<uint32_t> ids = server_.clientIds();
         for (std::size_t i = 0; i < ids.size(); ++i) {
             BridgePeer p;
-            if (!findPeer(ids[i], &p)) {
+            if (!(findPeer(ids[i], &p))) {
                 continue;
             }
-            if (!p.helloDone) {
+            if (!(p.helloDone)) {
                 if (now >= p.connectedMs + static_cast<uint64_t>(cfg_.helloTimeoutMs)) {
                     logWarn("握手超时 #" + std::to_string(ids[i]) + "（" + p.ip + ":" +
                             std::to_string(p.port) + "，" + std::to_string(cfg_.helloTimeoutMs) +
@@ -664,7 +664,7 @@ void NetBridgePlugin::pingLoop() {
 namespace {
 
 /** @brief 构造并返回本插件的静态清单信息。 */
-const simfw::PluginManifest *makeManifest() {
+const simfw::PluginManifest *makeManifest(void) {
     static simfw::PluginManifest m;
     m.id = "net.bridge";
     m.name = "内部网络组件";
@@ -676,7 +676,7 @@ const simfw::PluginManifest *makeManifest() {
 #else
     m.os = "linux";
 #endif
-    m.arch = "x86_64";
+    m.arch = simfw::hostArch();
 #if defined(__clang__)
     m.compiler = "mingw-clang";
 #elif defined(__GNUC__)
@@ -695,13 +695,15 @@ const simfw::PluginManifest *makeManifest() {
 }
 
 /** @brief 工厂：创建内部网络组件实例。 */
-simfw::IPlugin *createPlugin() {
+simfw::IPlugin *createPlugin(void) {
     return new NetBridgePlugin();
 }
 
 /** @brief 工厂：销毁内部网络组件实例。 */
 void destroyPlugin(simfw::IPlugin *p) {
-    delete p;
+    simfw::IPlugin *doomed = p;
+    delete doomed;
+    doomed = nullptr;
 }
 
 }  // namespace

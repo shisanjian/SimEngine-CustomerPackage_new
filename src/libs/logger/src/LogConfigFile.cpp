@@ -36,29 +36,29 @@ bool isAbsolutePath(const std::string &path) {
     if (path.empty()) {
         return false;
     }
-    if (path[0] == '/' || path[0] == '\\') {
+    if ((path[0] == '/') || (path[0] == '\\')) {
         return true;
     }
-    return path.size() >= 2 &&
-           std::isalpha(static_cast<unsigned char>(path[0])) &&
+    return (path.size() >= 2) && 
+           (std::isalpha(static_cast<unsigned char>(path[0]))) && 
            path[1] == ':';
 }
 
 /** @brief 把相对日志目录接到产物根后面。已经是绝对路径则原样返回。 */
 std::string joinUnderBase(const std::string &base, const std::string &rel) {
-    if (rel.empty() || isAbsolutePath(rel) || base.empty()) {
+    if ((rel.empty()) || (isAbsolutePath(rel)) || (base.empty())) {
         return rel;
     }
     std::string out = base;
     const char last = out[out.size() - 1];
-    if (last != '/' && last != '\\') {
+    if ((last != '/') && (last != '\\')) {
         out.push_back('/');
     }
     std::size_t start = 0;
-    if (rel.size() >= 2 && rel[0] == '.' && (rel[1] == '/' || rel[1] == '\\')) {
+    if ((rel.size() >= 2) && (rel[0] == '.') && ((rel[1] == '/') || (rel[1] == '\\'))) {
         start = 2;
     }
-    while (start < rel.size() && (rel[start] == '/' || rel[start] == '\\')) {
+    while ((start < rel.size()) && ((rel[start] == '/') || (rel[start] == '\\'))) {
         ++start;
     }
     out.append(rel, start, std::string::npos);
@@ -81,16 +81,16 @@ struct JsonParser {
         return false;
     }
 
-    void skipWs() {
+    void skipWs(void) {
         while (i < text.size()) {
             const char c = text[i];
-            if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+            if ((c == ' ') || (c == '\t') || (c == '\r') || (c == '\n')) {
                 ++i;
                 continue;
             }
-            if (c == '/' && i + 1 < text.size() && text[i + 1] == '/') {
+            if ((c == '/') && (i + 1 < text.size()) && (text[i + 1] == '/')) {
                 i += 2;
-                while (i < text.size() && text[i] != '\n') {
+                while ((i < text.size()) && (text[i] != '\n')) {
                     ++i;
                 }
                 continue;
@@ -101,7 +101,7 @@ struct JsonParser {
 
     bool consume(char ch) {
         skipWs();
-        if (i < text.size() && text[i] == ch) {
+        if ((i < text.size()) && (text[i] == ch)) {
             ++i;
             return true;
         }
@@ -109,7 +109,7 @@ struct JsonParser {
     }
 
     bool expect(char ch, const char *what) {
-        if (!consume(ch)) {
+        if (!(consume(ch))) {
             return fail(std::string("logger.json: 需要 ") + what);
         }
         return true;
@@ -117,7 +117,7 @@ struct JsonParser {
 
     bool parseString(std::string *out) {
         skipWs();
-        if (i >= text.size() || text[i] != '"') {
+        if ((i >= text.size()) || (text[i] != '"')) {
             return fail("logger.json: 需要字符串");
         }
         ++i;
@@ -127,9 +127,9 @@ struct JsonParser {
             if (c == '"') {
                 return true;
             }
-            if (c == '\\' && i < text.size()) {
+            if ((c == '\\') && (i < text.size())) {
                 const char e = text[i++];
-                if (e == '"' || e == '\\' || e == '/') {
+                if ((e == '"') || (e == '\\') || (e == '/')) {
                     out->push_back(e);
                 } else if (e == 'n') {
                     out->push_back('\n');
@@ -172,11 +172,11 @@ struct JsonParser {
             sign = -1;
             ++i;
         }
-        if (i >= text.size() || !std::isdigit(static_cast<unsigned char>(text[i]))) {
+        if ((i >= text.size()) || (!(std::isdigit(static_cast<unsigned char>(text[i]))))) {
             return fail("logger.json: 需要数字");
         }
         unsigned long long value = 0;
-        while (i < text.size() && std::isdigit(static_cast<unsigned char>(text[i]))) {
+        while ((i < text.size()) && (std::isdigit(static_cast<unsigned char>(text[i])))) {
             const unsigned digit = static_cast<unsigned>(text[i] - '0');
             if (value > (18446744073709551615ULL - digit) / 10ULL) {
                 return fail("logger.json: 数字超出范围");
@@ -184,7 +184,7 @@ struct JsonParser {
             value = value * 10ULL + digit;
             ++i;
         }
-        if (i < text.size() && (text[i] == '.' || text[i] == 'e' || text[i] == 'E')) {
+        if ((i < text.size()) && ((text[i] == '.') || (text[i] == 'e') || (text[i] == 'E'))) {
             return fail("logger.json: 不支持小数");
         }
         if (sign < 0) {
@@ -203,10 +203,10 @@ struct JsonParser {
 
     bool parseDayCount(int *out, const char *field) {
         long long value = 0;
-        if (!parseInt64(&value)) {
+        if (!(parseInt64(&value))) {
             return false;
         }
-        if (value > 2147483647LL || value < -2147483647LL) {
+        if ((value > 2147483647LL) || (value < -2147483647LL)) {
             return fail(std::string("logger.json: ") + field + " 超出范围");
         }
         *out = static_cast<int>(value);
@@ -215,7 +215,7 @@ struct JsonParser {
 
     bool parseSize(std::size_t *out, const char *field) {
         long long value = 0;
-        if (!parseInt64(&value)) {
+        if (!(parseInt64(&value))) {
             return false;
         }
         if (value <= 0) {
@@ -225,7 +225,7 @@ struct JsonParser {
         return true;
     }
 
-    /** 详细程度写成一个档位后，各类日志都跟着它，不再沿用代码里按类别分开的缺省。 */
+    /** @brief 详细程度写成一个档位后，各类日志都跟着它，不再沿用代码里按类别分开的缺省。 */
     void followGlobal(LoggerConfig *config, LogLevel level) {
         config->globalLevel = level;
         for (int i = 0; i < kLogCategoryCount; ++i) {
@@ -235,7 +235,7 @@ struct JsonParser {
 
     bool parseMegabytes(std::size_t *out) {
         long long mb = 0;
-        if (!parseInt64(&mb)) {
+        if (!(parseInt64(&mb))) {
             return false;
         }
         if (mb <= 0) {
@@ -244,13 +244,13 @@ struct JsonParser {
         if (mb > 1048576LL) {
             return fail("maxFileSizeMB 太大");
         }
-        *out = static_cast<std::size_t>(mb) * 1024u * 1024u;
+        *out = static_cast<std::size_t>(mb) * 1024U * 1024U;
         return true;
     }
 
     bool parseDetail(LoggerConfig *config) {
         std::string textValue;
-        if (!parseString(&textValue)) {
+        if (!(parseString(&textValue))) {
             return false;
         }
         LogLevel level = LogLevel::Info;
@@ -258,7 +258,7 @@ struct JsonParser {
             level = LogLevel::Off;
         } else if (equalsIgnoreCase(textValue, "Error")) {
             level = LogLevel::Error;
-        } else if (equalsIgnoreCase(textValue, "Warn") || equalsIgnoreCase(textValue, "Warning")) {
+        } else if ((equalsIgnoreCase(textValue, "Warn")) || (equalsIgnoreCase(textValue, "Warning"))) {
             level = LogLevel::Warn;
         } else if (equalsIgnoreCase(textValue, "Info")) {
             level = LogLevel::Info;
@@ -273,7 +273,7 @@ struct JsonParser {
 
     bool applyField(const std::string &key, LoggerConfig *config) {
         if (key == "logDirectory") {
-            if (!parseString(&config->logDirectory)) {
+            if (!(parseString(&config->logDirectory))) {
                 return false;
             }
             if (config->logDirectory.empty()) {
@@ -309,13 +309,10 @@ struct JsonParser {
     }
 
     bool parseRoot(LoggerConfig *config) {
-        if (text.size() >= 3 &&
-            static_cast<unsigned char>(text[0]) == 0xEF &&
-            static_cast<unsigned char>(text[1]) == 0xBB &&
-            static_cast<unsigned char>(text[2]) == 0xBF) {
+        if ((text.size() >= 3) && (static_cast<unsigned char>(text[0]) == 0xEF) && (static_cast<unsigned char>(text[1]) == 0xBB) && (static_cast<unsigned char>(text[2]) == 0xBF)) {
             i = 3;  // 跳过 UTF-8 BOM，方便用记事本保存
         }
-        if (!expect('{', "'{'")) {
+        if (!(expect('{', "'{'"))) {
             return false;
         }
         skipWs();
@@ -326,22 +323,22 @@ struct JsonParser {
             }
             return true;
         }
-        for (;;) {
+        while (1) {
             std::string key;
-            if (!parseString(&key)) {
+            if (!(parseString(&key))) {
                 return false;
             }
-            if (!expect(':', "':'")) {
+            if (!(expect(':', "':'"))) {
                 return false;
             }
-            if (!applyField(key, config)) {
+            if (!(applyField(key, config))) {
                 return false;
             }
             skipWs();
             if (consume('}')) {
                 break;
             }
-            if (!expect(',', "','")) {
+            if (!(expect(',', "','"))) {
                 return false;
             }
         }
@@ -359,14 +356,14 @@ bool applyLoggerConfigFile(const std::string &path,
                            LoggerConfig *config,
                            const std::string &baseDir,
                            std::string *error) {
-    if (!config) {
+    if (!(config)) {
         if (error) {
             *error = "logger.json: config 为空";
         }
         return false;
     }
-    std::ifstream in(path.c_str(), std::ios::in | std::ios::binary);
-    if (!in) {
+    std::ifstream in(path.c_str(), (std::ios::in) | (std::ios::binary));
+    if (!(in)) {
         if (error) {
             *error = "找不到日志配置 " + path;
         }
@@ -376,7 +373,7 @@ bool applyLoggerConfigFile(const std::string &path,
     buffer << in.rdbuf();
     LoggerConfig next = *config;  // 先拷一份，解析失败时不改调用者的配置
     JsonParser parser(buffer.str(), error);
-    if (!parser.parseRoot(&next)) {
+    if (!(parser.parseRoot(&next))) {
         return false;
     }
     next.logDirectory = joinUnderBase(baseDir, next.logDirectory);

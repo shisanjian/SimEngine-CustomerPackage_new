@@ -14,7 +14,7 @@ namespace models {
 FaultProbeControl g_faultProbe;
 Define_Module(FaultProbe);
 
-void FaultProbe::initialize() {
+void FaultProbe::initialize(void) {
     g_faultProbe.order.clear();
     g_faultProbe.finished = false;
     scheduleAt(simTime() + SimTime(1, SIMTIME_PS), new cMessage("boom"));
@@ -25,17 +25,25 @@ void FaultProbe::initialize() {
 void FaultProbe::handleMessage(cMessage *msg) {
     const std::string name = msg->getName() ? msg->getName() : "";
     if (name == "boom") {
-        delete msg;
+        {
+            cMessage *doomedMsg = msg;
+            delete doomedMsg;
+            doomedMsg = nullptr;
+        }
         throw std::runtime_error("FaultProbe boom");
     }
     g_faultProbe.order.push_back(name);
-    delete msg;
+    {
+        cMessage *doomedMsg = msg;
+        delete doomedMsg;
+        doomedMsg = nullptr;
+    }
     if (g_faultProbe.order.size() >= 2) {
         endSimulation();
     }
 }
 
-void FaultProbe::finish() {
+void FaultProbe::finish(void) {
     g_faultProbe.finished = true;
 }
 

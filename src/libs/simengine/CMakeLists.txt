@@ -32,7 +32,7 @@ target_include_directories(simengine
         "${CMAKE_CURRENT_SOURCE_DIR}/adapter/opp_common"
 )
 
-target_link_libraries(simengine PUBLIC simapi simfw simauth simrecord OMNeTPP::Kernel Threads::Threads)
+target_link_libraries(simengine PUBLIC simapi simfw simrecord OMNeTPP::Kernel Threads::Threads)
 
 simengine_mingw_link(simengine)
 simengine_apply_flags(simengine)

@@ -37,7 +37,7 @@
  *       start(tag)        打开调试日志文件（幂等；写一行头信息）
  *       stop()            关闭日志文件
  *       line(text)        写一行
- *       printf(fmt, ...)  格式化写一行（未开启时零开销）
+ *       printf(fmt, args...)  格式化写一行（未开启时零开销）
  *       active()          当前是否已开启
  *       envFlag()         -1=环境变量未设置；0=显式关闭；1=显式开启
  *       logPath()         当前日志文件路径（未开启时为空）
@@ -88,7 +88,7 @@ public:
         const std::string name = tag.empty() ? std::string("simengine") : tag;
         s().path = tempDir() + separator() + name + ".debug_" + pidStr() + ".log";
         s().fp = std::fopen(s().path.c_str(), "wb");
-        if (!s().fp) {
+        if (!(s().fp)) {
             s().path.clear();
             return false;
         }
@@ -99,23 +99,23 @@ public:
     }
 
     /** @brief 关闭日志文件（幂等；文件保留供事后查看）。 */
-    static void stop() {
+    static void stop(void) {
         std::lock_guard<std::mutex> lock(mu());
-        if (!s().active) {
+        if (!(s().active)) {
             return;
         }
         writeLocked("# debug log stop");
-        std::fclose(s().fp);
+        (void)std::fclose(s().fp);
         s().fp = nullptr;
         s().active = false;
     }
 
     /** @brief 当前是否已开启。 */
-    static bool active() { return s().active; }
+    static bool active(void) { return s().active; }
 
     /** @brief 写一行（未开启时空操作）。 */
     static void line(const std::string &text) {
-        if (!s().active) {
+        if (!(s().active)) {
             return;
         }
         std::lock_guard<std::mutex> lock(mu());
@@ -123,15 +123,13 @@ public:
     }
 
     /** @brief 格式化写一行（未开启时零开销）。 */
-    static void printf(const char *fmt, ...) {
-        if (!s().active) {
+    template <typename... Args>
+    static void printf(const char *fmt, Args... args) {
+        if (!(s().active)) {
             return;
         }
         char buf[512];
-        va_list ap;
-        va_start(ap, fmt);
-        std::vsnprintf(buf, sizeof(buf), fmt, ap);
-        va_end(ap);
+        (void)std::snprintf(buf, sizeof(buf), fmt, args...);
         line(std::string(buf));
     }
 
@@ -139,7 +137,7 @@ public:
      * @brief 环境变量开关。
      * @return -1=未设置；0=显式关闭；1=显式开启（新名优先，兼容旧名）
      */
-    static int envFlag() {
+    static int envFlag(void) {
         const int v = parseFlag(readEnv("SIMENGINE_DEBUG_LOG"));
         if (v >= 0) {
             return v;
@@ -148,7 +146,7 @@ public:
     }
 
     /** @brief 当前日志文件路径（未开启时为空）。 */
-    static std::string logPath() { return s().active ? s().path : std::string(); }
+    static std::string logPath(void) { return s().active ? s().path : std::string(); }
 
 private:
     struct State {
@@ -157,22 +155,22 @@ private:
         std::string path;
         std::size_t bytes = 0;
     };
-    static State &s() {
+    static State &s(void) {
         static State st;
         return st;
     }
-    static std::mutex &mu() {
+    static std::mutex &mu(void) {
         static std::mutex m;
         return m;
     }
     static void writeLocked(const std::string &text) {
-        if (!s().fp || s().bytes >= kMaxBytes) {
+        if ((!(s().fp)) || (s().bytes >= kMaxBytes)) {
             return;                                  // 未开启或已达上限
         }
         const std::string all = text + "\n";
         s().bytes += all.size();
-        std::fwrite(all.data(), 1, all.size(), s().fp);
-        std::fflush(s().fp);                         // 边跑边看
+        (void)std::fwrite(all.data(), 1, all.size(), s().fp);
+        (void)std::fflush(s().fp);                         // 边跑边看
     }
     static std::string readEnv(const char *name) {
         const char *v = std::getenv(name);
@@ -182,21 +180,21 @@ private:
         if (v.empty()) {
             return -1;
         }
-        return (v == "0" || v == "false" || v == "off") ? 0 : 1;
+        return ((v == "0") || (v == "false") || (v == "off")) ? 0  : 1;
     }
-    static std::string separator() {
+    static std::string separator(void) {
 #ifdef _WIN32
         return std::string("\\");
 #else
         return std::string("/");
 #endif
     }
-    static std::string tempDir() {
+    static std::string tempDir(void) {
 #ifdef _WIN32
         char buf[MAX_PATH] = {0};
         const DWORD n = GetTempPathA(MAX_PATH, buf);
         std::string d = (n > 0) ? std::string(buf, n) : std::string(".");
-        while (!d.empty() && (d[d.size() - 1] == '\\' || d[d.size() - 1] == '/')) {
+        while ((!(d.empty())) && ((d[d.size() - 1] == '\\') || (d[d.size() - 1] == '/'))) {
             d.erase(d.size() - 1);
         }
         return d;
@@ -205,7 +203,7 @@ private:
         return t ? std::string(t) : std::string("/tmp");
 #endif
     }
-    static std::string pidStr() {
+    static std::string pidStr(void) {
         std::ostringstream oss;
 #ifdef _WIN32
         oss << static_cast<unsigned long>(GetCurrentProcessId());
@@ -214,13 +212,13 @@ private:
 #endif
         return oss.str();
     }
-    static const std::size_t kMaxBytes = 16u * 1024u * 1024u;  ///< 单文件上限
+    static const std::size_t kMaxBytes = 16U * 1024U * 1024U;  ///< 单文件上限
 };
 
 }  // namespace simapi
 
 /** @brief 调试日志便捷宏（未开启时零开销）。 */
-#define SIMAPI_DEBUG(...) ::simapi::DebugLog::printf(__VA_ARGS__)
+#define SIMAPI_DEBUG(...) (::simapi::DebugLog::printf(__VA_ARGS__))
 
 #else  // SIMAPI_NO_DEBUG_LOG：整体空操作
 
@@ -230,12 +228,13 @@ namespace simapi {
 class DebugLog {
 public:
     static bool start(const std::string & = std::string()) { return false; }
-    static void stop() {}
-    static bool active() { return false; }
+    static void stop(void) {}
+    static bool active(void) { return false; }
     static void line(const std::string &) {}
-    static void printf(const char *, ...) {}
-    static int envFlag() { return -1; }
-    static std::string logPath() { return std::string(); }
+    template <typename... Args>
+    static void printf(const char *, Args...) {}
+    static int envFlag(void) { return -1; }
+    static std::string logPath(void) { return std::string(); }
 };
 
 }  // namespace simapi
@@ -263,13 +262,15 @@ PluginState pluginStateFromSim(simengine::SimulationState s) {
         return PluginState::Discovered;
     case simengine::SimulationState::Initialized:
         return PluginState::Initialized;
-    case simengine::SimulationState::Running:
+    case simengine::SimulationState::Running:  /* 共用分支 */
     case simengine::SimulationState::Paused:
         return PluginState::Running;
     case simengine::SimulationState::Stopped:
         return PluginState::Stopped;
     case simengine::SimulationState::Error:
         return PluginState::Faulted;
+    default:
+        break;
     }
     return PluginState::Discovered;
 }
@@ -291,7 +292,7 @@ std::string MonitorPlugin::keyOf(PluginHealthObjKind kind, const std::string &id
 
 /** @brief 判断 s 是否以 prefix 开头。 */
 bool MonitorPlugin::startsWith(const std::string &s, const std::string &prefix) {
-    return s.size() >= prefix.size() &&
+    return (s.size() >= prefix.size()) && 
            s.compare(0, prefix.size(), prefix) == 0;
 }
 
@@ -305,7 +306,7 @@ uint64_t MonitorPlugin::steadyMsBetween(const steady_clock::time_point &a,
 }
 
 /** @brief 当前墙钟（自 epoch 起的毫秒），用于健康表 tableWallMs。 */
-uint64_t MonitorPlugin::wallClockMs() {
+uint64_t MonitorPlugin::wallClockMs(void) {
     return static_cast<uint64_t>(
         duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count());
 }
@@ -316,7 +317,7 @@ simapi::PluginHealthRow MonitorPlugin::toHealthRow(
     simapi::PluginHealthRow out;
     out.objId = r.id;
     out.kind = r.kind;
-    out.online = !r.offline;
+    out.online = !(r.offline);
     out.state = r.state;
     out.reason = r.reason;
     out.lastSeenAgeMs = r.everSeen ? steadyMsBetween(r.lastSeen, now) : 0;
@@ -333,7 +334,7 @@ void MonitorPlugin::addBaselineLocked(PluginHealthObjKind kind, const std::strin
     if (id.empty()) {
         return;                              // 空 id 不入表
     }
-    if (kind == PluginHealthObjKind::Plugin && id == this->id()) {
+    if ((kind == PluginHealthObjKind::Plugin) && (id == this->id())) {
         return;                              // 不监控插件自身（避免给自己报 NeverSeen）
     }
     MonitoredRow &r = rows_[keyOf(kind, id)];
@@ -358,11 +359,11 @@ void MonitorPlugin::addBaseline(PluginHealthObjKind kind, const std::string &id)
  * 取值优先级：环境变量 SIMENGINE_DEBUG_LOG（1/0）> cfg_.debugLog。
  *   1 → 打开调试日志文件；0 → 关闭调试日志文件。
  */
-void MonitorPlugin::syncDebugLog() {
+void MonitorPlugin::syncDebugLog(void) {
     const int env = simapi::DebugLog::envFlag();           // -1=未设置
     const int want = (env >= 0) ? env : (cfg_.debugLog != 0 ? 1 : 0);
     if (want == 1) {
-        if (!simapi::DebugLog::active()) {
+        if (!(simapi::DebugLog::active())) {
             const bool ok = simapi::DebugLog::start(this->id());
             if (ctx_) {
                 ctx_->logInfo(ok ? ("调试日志已开启：" + simapi::DebugLog::logPath())
@@ -381,7 +382,7 @@ void MonitorPlugin::syncDebugLog() {
 
 /** @brief 打印一行对象的状态翻转日志。 */
 void MonitorPlugin::logRowChange(const MonitoredRow &r, const char *eventText) {
-    if (!ctx_) {
+    if (!(ctx_)) {
         return;
     }
     std::string msg = std::string("监控 [") + eventText + "] " +
@@ -399,10 +400,10 @@ void MonitorPlugin::logRowChange(const MonitoredRow &r, const char *eventText) {
 // ===========================================================================
 
 /** @brief 构造：生命周期状态为 Discovered。 */
-MonitorPlugin::MonitorPlugin() : state_(simfw::PluginState::Discovered) {}
+MonitorPlugin::MonitorPlugin(void) : state_(simfw::PluginState::Discovered) {}
 
 /** @brief 析构：确保 watchdog 线程已停，避免 DLL 卸载后线程仍在跑。 */
-MonitorPlugin::~MonitorPlugin() {
+MonitorPlugin::~MonitorPlugin(void) {
     stopInternal();
     unsubscribeAll();
 }
@@ -429,8 +430,8 @@ simfw::Result MonitorPlugin::onLoad(simfw::IPluginContext &ctx) {
  * 注：本端插件“注册全集”**不走事件总线**（无主题）——由 refreshBaselineFromApi()
  *     直取框架 API ctx.listLoadedPluginIds()（插件管理器已内嵌在框架中）。
  */
-simfw::Result MonitorPlugin::onInit() {
-    if (!ctx_) {
+simfw::Result MonitorPlugin::onInit(void) {
+    if (!(ctx_)) {
         return simfw::Result::error(simfw::Status::BadState, "no context");
     }
     subHeartbeat_ = ctx_->eventBus().subscribe<simapi::PluginHeartbeatEvent>(
@@ -455,14 +456,14 @@ simfw::Result MonitorPlugin::onInit() {
  * 插件表来源为“配置预设 / CFG(plugins.json) / 框架 API 装载集”，见 initialize 注释；
  * 对外网络收发由“内部网络组件”负责，本插件不直接对接外部。
  */
-simfw::Result MonitorPlugin::onStart() {
+simfw::Result MonitorPlugin::onStart(void) {
     state_ = simfw::PluginState::Running;
-    if (!ctx_) {
+    if (!(ctx_)) {
         return simfw::Result::error(simfw::Status::BadState, "no context");
     }
-    if (!active_.load()) {
+    if (!(active_.load())) {
         ctx_->logInfo("MonitorPlugin 尚未初始化，按 config/monitor.json（缺失则内置默认）自动初始化");
-        if (!initialize(MonitorConfig())) {
+        if (!(initialize(MonitorConfig()))) {
             return simfw::Result::error(simfw::Status::Failed, "initialize failed");
         }
     }
@@ -470,7 +471,7 @@ simfw::Result MonitorPlugin::onStart() {
 }
 
 /** @brief 停止：停 watchdog 线程；总线退订与调试日志关闭放到 onUnload。 */
-simfw::Result MonitorPlugin::onStop() {
+simfw::Result MonitorPlugin::onStop(void) {
     stopInternal();
     state_ = simfw::PluginState::Stopped;
     if (ctx_) {
@@ -480,7 +481,7 @@ simfw::Result MonitorPlugin::onStop() {
 }
 
 /** @brief 卸载：取消总线订阅、关闭调试日志、清空上下文。 */
-simfw::Result MonitorPlugin::onUnload() {
+simfw::Result MonitorPlugin::onUnload(void) {
     unsubscribeAll();
     simapi::DebugLog::stop();          // 关闭调试日志文件
     ctx_ = nullptr;
@@ -488,8 +489,8 @@ simfw::Result MonitorPlugin::onUnload() {
 }
 
 /** @brief 取消三路输入事件订阅。 */
-void MonitorPlugin::unsubscribeAll() {
-    if (!ctx_) {
+void MonitorPlugin::unsubscribeAll(void) {
+    if (!(ctx_)) {
         return;
     }
     if (subHeartbeat_.id != 0) {
@@ -547,10 +548,10 @@ bool MonitorPlugin::initialize(const MonitorConfig &cfg) {
     //   ② CFG：读 <hostDirectory>/config/plugins.json（见 monitor_api.h §4）
     // 之后由 refreshBaselineFromApi() 从**框架 API**（装载全集）校正基线。
     std::vector<std::string> pluginIds = cfg_.presetLocalPluginIds;
-    bool haveIds = !pluginIds.empty();
-    if (!haveIds && ctx_) {
+    bool haveIds = !(pluginIds.empty());
+    if ((!(haveIds)) && (ctx_)) {
         const std::string hostDir = ctx_->hostDirectory();
-        if (!hostDir.empty() && simapi::loadPluginIdsFromConfig(hostDir, &pluginIds)) {
+        if ((!(hostDir.empty())) && (simapi::loadPluginIdsFromConfig(hostDir, &pluginIds))) {
             haveIds = true;                    // ② CFG 兜底
             ctx_->logInfo("插件表初值来自 CFG(plugins.json)，共 " +
                           std::to_string(pluginIds.size()) + " 项");
@@ -601,7 +602,7 @@ bool MonitorPlugin::initialize(const MonitorConfig &cfg) {
             lc.hostId = cfg_.localHostId;      // 默认用本端 ID 自报身份（HELLO.name）
         }
         std::string linkErr;
-        if (!link_.start(lc, this, &linkErr)) {
+        if (!(link_.start(lc, this, &linkErr))) {
             if (ctx_) {
                 ctx_->logWarn("内建链路启动失败：" + linkErr + "（监控其余功能不受影响）");
             }
@@ -615,22 +616,22 @@ bool MonitorPlugin::initialize(const MonitorConfig &cfg) {
 // ===========================================================================
 
 /** @brief watchdog 主循环：每个 heartbeatIntervalMs 判定一次。 */
-void MonitorPlugin::watchdogLoop() {
+void MonitorPlugin::watchdogLoop(void) {
     const uint32_t periodMs =
         cfg_.heartbeatIntervalMs > 0 ? cfg_.heartbeatIntervalMs : 1000;
     uint64_t tick = 0;
-    while (!stop_.load()) {
+    while (!(stop_.load())) {
         std::this_thread::sleep_for(milliseconds(periodMs));
         if (stop_.load()) {
             break;
         }
         syncDebugLog();                // 调试开关：1=开启日志，0=关闭日志
         bool changed = false;
-        changed |= detectLocal();      // ② 本端插件 + 显控超时判定
-        changed |= detectPeer();       // ③ 对端整表超时判定
+        changed = (changed) || (detectLocal());      // ② 本端插件 + 显控超时判定
+        changed = (changed) || (detectPeer());       // ③ 对端整表超时判定
         ++tick;
         const uint32_t every = cfg_.reportEveryTicks;
-        if (changed || (every > 0 && tick % every == 0)) {
+        if ((changed) || ((every > 0) && (tick % every == 0))) {
             report();                  // ④ 翻转即时 + 周期全量
         }
         publishTick();                 // ⑤ 下发本拍节拍，驱动下属插件上报
@@ -638,8 +639,7 @@ void MonitorPlugin::watchdogLoop() {
         // ⑥ 基线重查（框架 API）：每 baselineRefreshTicks 拍重取“装载全集”刷新基线，
         //    与“装载/卸载”跟手 —— 被卸载插件的行随之移除，新装载插件自动纳管。
         //    （原 T6 请求/等待/重发、T8 变更通知已删除：无总线往返，故无超时与重试。）
-        if (cfg_.baselineRefreshTicks > 0 &&
-            tick % cfg_.baselineRefreshTicks == 0) {
+        if ((cfg_.baselineRefreshTicks > 0) && (tick % cfg_.baselineRefreshTicks == 0)) {
             refreshBaselineFromApi();
         }
     }
@@ -654,14 +654,15 @@ void MonitorPlugin::watchdogLoop() {
  * 注意：tick 与“超时判定/上报”共用同一条 watchdog 线程 ——
  * 时钟停则判定也停，因此本设计不会出现“时钟停摆却误报全员离线”。
  */
-void MonitorPlugin::publishTick() {
-    if (!active_.load() || !ctx_) {
+void MonitorPlugin::publishTick(void) {
+    if ((!(active_.load())) || (!(ctx_))) {
         return;
     }
-    const uint64_t seq = ++tickSeq_;
+    ++tickSeq_;
+    const uint64_t seq = tickSeq_;
     simapi::MonitorTickEvent ev(seq, wallClockMs());
     ctx_->eventBus().publish(ev);
-    if (cfg_.verbose && (seq % 10 == 1)) {   // 降低日志噪音：每 10 拍提示一次
+    if ((cfg_.verbose) && (seq % 10 == 1)) {   // 降低日志噪音：每 10 拍提示一次
         ctx_->logInfo("已下发监控节拍 seq=" + std::to_string(seq));
     }
 }
@@ -693,8 +694,8 @@ void MonitorPlugin::publishTick() {
  * 本函数同步完成、无总线往返、无超时/重发（原 tableRequestRetryTicks /
  * tableRequestMaxRetries 随之删除）。有变化时立即 report()。
  */
-void MonitorPlugin::refreshBaselineFromApi() {
-    if (!active_.load() || !ctx_) {
+void MonitorPlugin::refreshBaselineFromApi(void) {
+    if ((!(active_.load())) || (!(ctx_))) {
         return;
     }
     const std::vector<std::string> loaded = ctx_->listLoadedPluginIds();
@@ -703,7 +704,7 @@ void MonitorPlugin::refreshBaselineFromApi() {
     std::string snapshot;
     for (std::size_t i = 0; i < loaded.size(); ++i) {
         const std::string &pid = loaded[i];
-        if (pid.empty() || pid == this->id()) {
+        if ((pid.empty()) || (pid == this->id())) {
             continue;                          // 跳过空 id 与自身（不监控自己）
         }
         working.push_back(pid);                // 全集建行（不做状态过滤，见上）
@@ -717,7 +718,7 @@ void MonitorPlugin::refreshBaselineFromApi() {
     SIMAPI_DEBUG("[api ] loaded=%lu working=%lu changed=%d",
                  static_cast<unsigned long>(loaded.size()),
                  static_cast<unsigned long>(working.size()), changed ? 1 : 0);
-    if (cfg_.verbose && ctx_) {
+    if ((cfg_.verbose) && (ctx_)) {
         ctx_->logInfo("基线重查（框架 API）：装载=" + std::to_string(loaded.size()) +
                       " 纳管=" + std::to_string(working.size()) +
                       (snapshot.empty() ? "" : (" [" + snapshot + "]")) +
@@ -745,7 +746,7 @@ bool MonitorPlugin::applyLocalPluginTable(const std::vector<std::string> &plugin
     // 1) 新增全集里存在、本端监督表里缺失的插件行
     for (std::size_t i = 0; i < pluginIds.size(); ++i) {
         const std::string &id = pluginIds[i];
-        if (id.empty() || id == this->id()) {
+        if ((id.empty()) || (id == this->id())) {
             continue;                         // 跳过空 id 与自身
         }
         if (rows_.find(keyOf(PluginHealthObjKind::Plugin, id)) == rows_.end()) {
@@ -773,7 +774,7 @@ bool MonitorPlugin::applyLocalPluginTable(const std::vector<std::string> &plugin
                     break;
                 }
             }
-            if (!listed) {
+            if (!(listed)) {
                 deadKeys.push_back(it->first);
             }
         }
@@ -790,7 +791,7 @@ bool MonitorPlugin::applyLocalPluginTable(const std::vector<std::string> &plugin
 }
 
 /** @brief 停 watchdog 线程（幂等，可在任意阶段调用）。 */
-void MonitorPlugin::stopInternal() {
+void MonitorPlugin::stopInternal(void) {
     active_.store(false);
     stop_.store(true);
     if (watchdogThread_.joinable()) {
@@ -814,8 +815,8 @@ void MonitorPlugin::stopInternal() {
  * 收到帧的“刷新”在 onLocalHeartbeat / onDisplayBeat 中完成，这里是“判定”半边。
  * @return true=本轮发生翻转，调用方应随后上报
  */
-bool MonitorPlugin::detectLocal() {
-    if (!active_.load()) {
+bool MonitorPlugin::detectLocal(void) {
+    if (!(active_.load())) {
         return false;
     }
     bool changed = false;
@@ -827,14 +828,13 @@ bool MonitorPlugin::detectLocal() {
          it != rows_.end(); ++it) {
         MonitoredRow &r = it->second;
         // 只处理本端插件与显控；peer 行由 detectPeer 负责
-        if (r.kind != PluginHealthObjKind::Plugin &&
-            r.kind != PluginHealthObjKind::Display) {
+        if ((r.kind != PluginHealthObjKind::Plugin) && (r.kind != PluginHealthObjKind::Display)) {
             continue;
         }
         // ---- 从未收到任何帧：宽限过后报 NeverSeen（只翻转一次） ----
-        if (!r.everSeen) {
+        if (!(r.everSeen)) {
             if (sinceStartMs >= cfg_.graceMs) {
-                if (!r.offline || r.reason != PluginHealthReason::NeverSeen) {
+                if ((!(r.offline)) || (r.reason != PluginHealthReason::NeverSeen)) {
                     r.offline = true;
                     r.reason = PluginHealthReason::NeverSeen;
                     changed = true;
@@ -844,8 +844,7 @@ bool MonitorPlugin::detectLocal() {
             continue;
         }
         // ---- 已显式终态：不再累计超时，等待新心跳恢复 ----
-        if (r.offline && (r.reason == PluginHealthReason::NormalStop ||
-                          r.reason == PluginHealthReason::Faulted)) {
+        if ((r.offline) && ((r.reason == PluginHealthReason::NormalStop) || (r.reason == PluginHealthReason::Faulted))) {
             continue;
         }
         // ---- 心跳型超时判定 ----
@@ -853,7 +852,7 @@ bool MonitorPlugin::detectLocal() {
         if (idleMs >= cfg_.offlineTimeoutMs) {
             ++r.timeoutHits;
             if (r.timeoutHits >= cfg_.debounceCount) {
-                if (!r.offline || r.reason != PluginHealthReason::HeartbeatTimeout) {
+                if ((!(r.offline)) || (r.reason != PluginHealthReason::HeartbeatTimeout)) {
                     r.offline = true;
                     r.reason = PluginHealthReason::HeartbeatTimeout;
                     changed = true;
@@ -882,8 +881,8 @@ bool MonitorPlugin::detectLocal() {
  *
  * @return true=本轮发生翻转
  */
-bool MonitorPlugin::detectPeer() {
-    if (!active_.load()) {
+bool MonitorPlugin::detectPeer(void) {
+    if (!(active_.load())) {
         return false;
     }
     bool changed = false;
@@ -898,9 +897,9 @@ bool MonitorPlugin::detectPeer() {
             continue;
         }
         // ---- 从未收到过对端表：宽限后判对端离线（整表不可达） ----
-        if (!hr.everSeen) {
+        if (!(hr.everSeen)) {
             if (sinceStartMs >= cfg_.graceMs) {
-                if (!hr.offline || hr.reason != PluginHealthReason::PeerTableTimeout) {
+                if ((!(hr.offline)) || (hr.reason != PluginHealthReason::PeerTableTimeout)) {
                     hr.offline = true;
                     hr.reason = PluginHealthReason::PeerTableTimeout;
                     changed = true;
@@ -912,16 +911,14 @@ bool MonitorPlugin::detectPeer() {
         // ---- 整表超时：对端及其全部 peer 行一起判离线 ----
         const uint64_t idleMs = steadyMsBetween(hr.lastSeen, now);
         if (idleMs >= cfg_.peerTableTimeoutMs) {
-            if (!hr.offline || hr.reason != PluginHealthReason::PeerTableTimeout) {
+            if ((!(hr.offline)) || (hr.reason != PluginHealthReason::PeerTableTimeout)) {
                 changed = true;
                 // 该对端派生出的所有行（PeerPlugin/PeerDisplay）一并离线
                 for (std::map<std::string, MonitoredRow>::iterator jt = rows_.begin();
                      jt != rows_.end(); ++jt) {
                     MonitoredRow &pr = jt->second;
-                    if ((pr.kind == PluginHealthObjKind::PeerPlugin ||
-                         pr.kind == PluginHealthObjKind::PeerDisplay) &&
-                        startsWith(pr.id, hr.id + "/")) {
-                        if (!pr.offline) {
+                    if (((pr.kind == PluginHealthObjKind::PeerPlugin) || (pr.kind == PluginHealthObjKind::PeerDisplay)) && (startsWith(pr.id, hr.id + "/"))) {
+                        if (!(pr.offline)) {
                             pr.offline = true;
                             pr.reason = PluginHealthReason::PeerTableTimeout;
                         }
@@ -949,7 +946,7 @@ bool MonitorPlugin::detectPeer() {
  * 状态翻转会即时触发 report()。
  */
 void MonitorPlugin::onLocalHeartbeat(const simapi::PluginHeartbeatEvent &ev) {
-    if (!active_.load()) {
+    if (!(active_.load())) {
         return;
     }
     bool changed = false;
@@ -959,7 +956,7 @@ void MonitorPlugin::onLocalHeartbeat(const simapi::PluginHeartbeatEvent &ev) {
             rows_.find(keyOf(PluginHealthObjKind::Plugin, ev.pluginId));
         if (it == rows_.end()) {
             // 表外插件：不加入监控（验收约定），仅提示
-            if (cfg_.verbose && ctx_) {
+            if ((cfg_.verbose) && (ctx_)) {
                 ctx_->logWarn("忽略表外插件心跳: " + ev.pluginId);
             }
             return;
@@ -984,10 +981,10 @@ void MonitorPlugin::onLocalHeartbeat(const simapi::PluginHeartbeatEvent &ev) {
             r.offline = false;                      // Running/Initialized…=在线
             r.reason = PluginHealthReason::Online;
         }
-        changed = (wasOffline != r.offline) ||
-                  (prevReason != r.reason) ||
+        changed = (wasOffline != r.offline) || 
+                  (prevReason != r.reason) || 
                   (prevState != r.state);
-        if (cfg_.verbose && changed) {
+        if ((cfg_.verbose) && (changed)) {
             logRowChange(r, "心跳状态变化");
         }
     }
@@ -1002,9 +999,8 @@ void MonitorPlugin::onLocalHeartbeat(const simapi::PluginHeartbeatEvent &ev) {
     // 立即从框架 API 重取一次“装载全集”（同步、无总线往返），
     // 该插件若已/即将移出装载集，其基线行随之消失；
     // 可用 cfg.resyncOnPluginStop = false 关闭。
-    if (cfg_.resyncOnPluginStop &&
-        (ev.state == PluginState::Stopped || ev.state == PluginState::Faulted)) {
-        if (cfg_.verbose && ctx_) {
+    if ((cfg_.resyncOnPluginStop) && ((ev.state == PluginState::Stopped) || (ev.state == PluginState::Faulted))) {
+        if ((cfg_.verbose) && (ctx_)) {
             ctx_->logInfo("插件终态帧触发基线重查：" + ev.pluginId +
                           (ev.state == PluginState::Stopped ? " 正常停止(Stopped)"
                                                             : " 出错(Faulted)"));
@@ -1021,7 +1017,7 @@ void MonitorPlugin::onLocalHeartbeat(const simapi::PluginHeartbeatEvent &ev) {
  * report() 会把这一行放进原始表和三路对外表。
  */
 void MonitorPlugin::onEngineState(const simapi::StateEvent &ev) {
-    if (!active_.load()) {
+    if (!(active_.load())) {
         return;
     }
     const PluginState mapped = pluginStateFromSim(ev.state);
@@ -1052,10 +1048,10 @@ void MonitorPlugin::onEngineState(const simapi::StateEvent &ev) {
             r.offline = false;
             r.reason = PluginHealthReason::Online;
         }
-        changed = (wasOffline != r.offline) ||
-                  (prevReason != r.reason) ||
+        changed = (wasOffline != r.offline) || 
+                  (prevReason != r.reason) || 
                   (prevState != r.state);
-        if (cfg_.verbose && changed) {
+        if ((cfg_.verbose) && (changed)) {
             logRowChange(r, "引擎状态变化");
         }
     }
@@ -1073,7 +1069,7 @@ void MonitorPlugin::onEngineState(const simapi::StateEvent &ev) {
  *   其余忽略并告警（严格白名单）。
  */
 void MonitorPlugin::onDisplayBeat(const simapi::DisplayBeatEvent &beat) {
-    if (!active_.load() || beat.displayId.empty()) {
+    if ((!(active_.load())) || (beat.displayId.empty())) {
         return;
     }
     bool changed = false;
@@ -1083,7 +1079,7 @@ void MonitorPlugin::onDisplayBeat(const simapi::DisplayBeatEvent &beat) {
         const std::string key = keyOf(PluginHealthObjKind::Display, beat.displayId);
         std::map<std::string, MonitoredRow>::iterator it = rows_.find(key);
         if (it == rows_.end()) {
-            if (!cfg_.displayAutoRegister) {
+            if (!(cfg_.displayAutoRegister)) {
                 if (ctx_) {
                     ctx_->logWarn("忽略基线外显控报文: " + beat.displayId +
                                   "（displayAutoRegister=false，请加入 monitor.json 的 displayIds）");
@@ -1103,17 +1099,17 @@ void MonitorPlugin::onDisplayBeat(const simapi::DisplayBeatEvent &beat) {
         r.offline = false;                          // 报文到达即在线
         r.reason = PluginHealthReason::Online;
         r.timeoutHits = 0;
-        if (cfg_.verbose && changed) {
+        if ((cfg_.verbose) && (changed)) {
             logRowChange(r, "显控恢复在线");
         }
     }
-    if (created && ctx_) {
+    if ((created) && (ctx_)) {
         ctx_->logInfo("显控动态登记：" + beat.displayId +
                       "（基线外首次上报；如需固定清单请写入 monitor.json 的 displayIds）");
     }
     SIMAPI_DEBUG("[disp] %s online=1 changed=%d created=%d", beat.displayId.c_str(),
                  changed ? 1 : 0, created ? 1 : 0);
-    if (changed || created) {
+    if ((changed) || (created)) {
         report();                                   // 翻转/新增行即发
     }
 }
@@ -1127,7 +1123,7 @@ void MonitorPlugin::onDisplayBeat(const simapi::DisplayBeatEvent &beat) {
  *         （给对端的表裁掉 Peer* 行），网络组件只按去向原样转发。
  */
 void MonitorPlugin::onPeerTable(const simapi::PeerHealthTableEvent &ev) {
-    if (!active_.load()) {
+    if (!(active_.load())) {
         return;
     }
     const std::string host = ev.table.fromHostId;
@@ -1159,9 +1155,7 @@ void MonitorPlugin::onPeerTable(const simapi::PeerHealthTableEvent &ev) {
         for (std::map<std::string, MonitoredRow>::iterator it = rows_.begin();
              it != rows_.end(); ++it) {
             const MonitoredRow &r = it->second;
-            if ((r.kind == PluginHealthObjKind::PeerPlugin ||
-                 r.kind == PluginHealthObjKind::PeerDisplay) &&
-                startsWith(r.id, host + "/")) {
+            if (((r.kind == PluginHealthObjKind::PeerPlugin) || (r.kind == PluginHealthObjKind::PeerDisplay)) && (startsWith(r.id, host + "/"))) {
                 deadKeys.push_back(it->first);
             }
         }
@@ -1185,13 +1179,13 @@ void MonitorPlugin::onPeerTable(const simapi::PeerHealthTableEvent &ev) {
             }
             nr.id = host + "/" + in.objId;
             nr.everSeen = true;                  // 随表存在
-            nr.offline = !in.online;             // 信任对端自报
+            nr.offline = !(in.online);             // 信任对端自报
             nr.state = in.state;
             nr.reason = in.reason;
             nr.lastSeen = now;                   // 仅展示用（不参与逐行超时）
             rows_[keyOf(nr.kind, nr.id)] = nr;
         }
-        if (cfg_.verbose && ctx_) {
+        if ((cfg_.verbose) && (ctx_)) {
             ctx_->logInfo("收到对端表 host=" + host + " 行数=" +
                           std::to_string(ev.table.rows.size()));
         }
@@ -1216,7 +1210,7 @@ void MonitorPlugin::onPeerTable(const simapi::PeerHealthTableEvent &ev) {
  * （默认 3 = 对端监测视图）时才投喂，避免同一份表重复发。
  */
 void MonitorPlugin::onRoutedHealthTable(const simapi::RoutedHealthTable &routed) {
-    if (!active_.load() || !link_.running()) {
+    if ((!(active_.load())) || (!(link_.running()))) {
         return;                              // 链路未启用：零开销
     }
     uint32_t want = simapi::kLinkRolePeerMonitor;
@@ -1238,7 +1232,7 @@ void MonitorPlugin::onRoutedHealthTable(const simapi::RoutedHealthTable &routed)
  */
 void MonitorPlugin::onLinkTable(const std::string &fromHostId,
                                 const simapi::PluginHealthTable &table) {
-    if (!active_.load() || !ctx_) {
+    if ((!(active_.load())) || (!(ctx_))) {
         return;
     }
     simapi::PluginHealthTable payload = table;
@@ -1267,7 +1261,7 @@ void MonitorPlugin::onLinkDown(const std::string &name, bool outbound, const std
 
 /** @brief 链路日志：0=info 1=warn 2=error。 */
 void MonitorPlugin::onLinkLog(int level, const std::string &msg) {
-    if (!ctx_) {
+    if (!(ctx_)) {
         return;
     }
     if (level >= 1) {
@@ -1292,19 +1286,20 @@ void MonitorPlugin::onLinkLog(int level, const std::string &msg) {
  *
  * 调用时机：状态翻转（即时）与 watchdog 周期全量（cfg.reportEveryTicks）。
  */
-void MonitorPlugin::report() {
-    if (!active_.load() || !ctx_) {
+void MonitorPlugin::report(void) {
+    if ((!(active_.load())) || (!(ctx_))) {
         return;
     }
     simapi::PluginHealthTable all;      // 统一健康表（全局视图）
     {
         std::lock_guard<std::mutex> lock(mu_);
-        if (!active_.load()) {
+        if (!(active_.load())) {
             return;
         }
         const steady_clock::time_point now = steady_clock::now();
         all.fromHostId = cfg_.localHostId;
-        all.tableSeq = ++tableSeq_;              // 单调递增表序号
+        ++tableSeq_;                             // 单调递增表序号
+        all.tableSeq = tableSeq_;
         all.tableWallMs = wallClockMs();
         for (std::map<std::string, MonitoredRow>::iterator it = rows_.begin();
              it != rows_.end(); ++it) {
@@ -1335,7 +1330,7 @@ void MonitorPlugin::report() {
  * 只发布 cfg_.emitTo* 打开的方向。
  */
 void MonitorPlugin::reportRouted(const simapi::PluginHealthTable &all) {
-    if (!ctx_) {
+    if (!(ctx_)) {
         return;
     }
     struct Target {
@@ -1343,14 +1338,14 @@ void MonitorPlugin::reportRouted(const simapi::PluginHealthTable &all) {
         bool enabled;       ///< cfg_.emitTo* 开关
         bool stripPeer;     ///< true=裁掉 Peer* 行（防回环）
     };
-    const Target targets[] = {
+    const Target targets[3] = {
         {simapi::kLinkRoleDisplay,     cfg_.emitToDisplay,     false},
         {simapi::kLinkRolePeer,        cfg_.emitToPeer,        true },
         {simapi::kLinkRolePeerMonitor, cfg_.emitToPeerMonitor, false}
     };
 
     for (std::size_t i = 0; i < sizeof(targets) / sizeof(targets[0]); ++i) {
-        if (!targets[i].enabled) {
+        if (!(targets[i].enabled)) {
             continue;                       // 该去向按配置不发
         }
         simapi::PluginHealthTable routed = all;      // 表头照抄（同 seq / 同墙钟）
@@ -1368,7 +1363,7 @@ void MonitorPlugin::reportRouted(const simapi::PluginHealthTable &all) {
             routed.rows.swap(kept);
         }
         ctx_->eventBus().publish(simapi::RoutedHealthTable(targets[i].role, routed));
-        if (dropped != 0 || cfg_.verbose) {
+        if ((dropped != 0) || (cfg_.verbose)) {
             std::ostringstream oss;
             oss << "分向健康表 → " << roleText(targets[i].role)
                 << "（role=" << targets[i].role << "，rows=" << routed.rows.size();
@@ -1387,7 +1382,7 @@ void MonitorPlugin::reportRouted(const simapi::PluginHealthTable &all) {
 
 /** @brief 判断某行是否为“从对端收到的信息”（kind=Peer*）。 */
 bool MonitorPlugin::isPeerRow(simapi::PluginHealthObjKind kind) {
-    return kind == PluginHealthObjKind::PeerHost || kind == PluginHealthObjKind::PeerPlugin ||
+    return (kind == PluginHealthObjKind::PeerHost) || (kind == PluginHealthObjKind::PeerPlugin) || 
            kind == PluginHealthObjKind::PeerDisplay;
 }
 
@@ -1412,14 +1407,14 @@ const char *MonitorPlugin::roleText(uint32_t role) {
  * 字段类型不符保持默认，数值越界退回保守值并在日志里说明。
  */
 void MonitorPlugin::applyConfigFile(MonitorConfig *cfg) const {
-    if (cfg == nullptr || ctx_ == nullptr) {
+    if ((cfg == nullptr) || (ctx_ == nullptr)) {
         return;
     }
     const std::string hostDir = ctx_->hostDirectory();
     if (hostDir.empty()) {
         return;   // 无宿主目录（例如单测直连）：直接用传入值
     }
-    const char *rel[] = {"/config/monitor.json", "\\config\\monitor.json", "/monitor.json",
+    const char *rel[4] = {"/config/monitor.json", "\\config\\monitor.json", "/monitor.json",
                          "\\monitor.json"};
     simfw::json::Value root;
     std::string path;
@@ -1432,67 +1427,84 @@ void MonitorPlugin::applyConfigFile(MonitorConfig *cfg) const {
             break;
         }
     }
-    if (!ok) {
+    if (!(ok)) {
         ctx_->logInfo("未找到 monitor.json（已用内置默认值：本端ID=" + cfg->localHostId +
                       "，显控自动登记=" + (cfg->displayAutoRegister ? "on" : "off") + "）");
         return;
     }
-    if (!root.isObj()) {
+    if (!(root.isObj())) {
         ctx_->logWarn("monitor.json 根节点不是对象，已用内置默认值：" + path);
         return;
     }
 
     // ---- 逐字段覆盖（类型不符则保持默认） ----
     const simfw::json::Value *v = nullptr;
-    if ((v = root.find("localHostId")) != nullptr && v->isStr() && !v->str.empty()) {
+    v = root.find("localHostId");
+    if ((v != nullptr) && (v->isStr()) && (!(v->str.empty()))) {
         cfg->localHostId = v->str;
     }
-    if ((v = root.find("displayIds")) != nullptr && v->isArr()) {
+    v = root.find("displayIds");
+    if ((v != nullptr) && (v->isArr())) {
         cfg->displayIds = v->asStringList();
     }
-    if ((v = root.find("displayAutoRegister")) != nullptr && v->isBool()) {
+    v = root.find("displayAutoRegister");
+    if ((v != nullptr) && (v->isBool())) {
         cfg->displayAutoRegister = v->b;
     }
-    if ((v = root.find("emitToDisplay")) != nullptr && v->isBool()) {
+    v = root.find("emitToDisplay");
+    if ((v != nullptr) && (v->isBool())) {
         cfg->emitToDisplay = v->b;
     }
-    if ((v = root.find("emitToPeer")) != nullptr && v->isBool()) {
+    v = root.find("emitToPeer");
+    if ((v != nullptr) && (v->isBool())) {
         cfg->emitToPeer = v->b;
     }
-    if ((v = root.find("emitToPeerMonitor")) != nullptr && v->isBool()) {
+    v = root.find("emitToPeerMonitor");
+    if ((v != nullptr) && (v->isBool())) {
         cfg->emitToPeerMonitor = v->b;
     }
-    if ((v = root.find("heartbeatIntervalMs")) != nullptr && v->isNum()) {
+    v = root.find("heartbeatIntervalMs");
+    if ((v != nullptr) && (v->isNum())) {
         cfg->heartbeatIntervalMs = static_cast<uint32_t>(v->asInt(cfg->heartbeatIntervalMs));
     }
-    if ((v = root.find("offlineTimeoutMs")) != nullptr && v->isNum()) {
+    v = root.find("offlineTimeoutMs");
+    if ((v != nullptr) && (v->isNum())) {
         cfg->offlineTimeoutMs = static_cast<uint32_t>(v->asInt(cfg->offlineTimeoutMs));
     }
-    if ((v = root.find("debounceCount")) != nullptr && v->isNum()) {
+    v = root.find("debounceCount");
+    if ((v != nullptr) && (v->isNum())) {
         cfg->debounceCount = static_cast<int32_t>(v->asInt(cfg->debounceCount));
     }
-    if ((v = root.find("graceMs")) != nullptr && v->isNum()) {
+    v = root.find("graceMs");
+    if ((v != nullptr) && (v->isNum())) {
         cfg->graceMs = static_cast<uint32_t>(v->asInt(cfg->graceMs));
     }
-    if ((v = root.find("peerTableTimeoutMs")) != nullptr && v->isNum()) {
+    v = root.find("peerTableTimeoutMs");
+    if ((v != nullptr) && (v->isNum())) {
         cfg->peerTableTimeoutMs = static_cast<uint32_t>(v->asInt(cfg->peerTableTimeoutMs));
     }
-    if ((v = root.find("reportEveryTicks")) != nullptr && v->isNum()) {
+    v = root.find("reportEveryTicks");
+    if ((v != nullptr) && (v->isNum())) {
         cfg->reportEveryTicks = static_cast<uint32_t>(v->asInt(cfg->reportEveryTicks));
     }
-    if ((v = root.find("baselineRefreshTicks")) != nullptr && v->isNum()) {
+    v = root.find("baselineRefreshTicks");
+    if ((v != nullptr) && (v->isNum())) {
         cfg->baselineRefreshTicks = static_cast<uint32_t>(v->asInt(cfg->baselineRefreshTicks));
     }
-    if ((v = root.find("authoritativeBaseline")) != nullptr && v->isBool()) {
+    v = root.find("authoritativeBaseline");
+    if ((v != nullptr) && (v->isBool())) {
         cfg->authoritativeBaseline = v->b;
     }
-    if ((v = root.find("resyncOnPluginStop")) != nullptr && v->isBool()) {
+    v = root.find("resyncOnPluginStop");
+    if ((v != nullptr) && (v->isBool())) {
         cfg->resyncOnPluginStop = v->b;
     }
-    if ((v = root.find("debugLog")) != nullptr && v->isNum()) {
+    v = root.find("debugLog");
+    if ((v != nullptr) && (v->isNum())) {
         cfg->debugLog = static_cast<int>(v->asInt(cfg->debugLog));
     }
-    if ((v = root.find("verbose")) != nullptr && v->isBool()) {
+    v = root.find("verbose");
+    if ((v != nullptr) && (v->isBool())) {
         cfg->verbose = v->b;
     }
 
@@ -1500,63 +1512,80 @@ void MonitorPlugin::applyConfigFile(MonitorConfig *cfg) const {
     // 发送内容取“分向表”里 targetRole == link.reportRole 的那一份（默认 3 = 对端监测视图），
     // 接收到的对端表注入 simfw/peer_health_table —— 与既有链路**共用主题，不新增主题**。
     const simfw::json::Value *link = root.find("link");
-    if (link != nullptr && link->isObj()) {
+    if ((link != nullptr) && (link->isObj())) {
         const simfw::json::Value *lv = nullptr;
-        if ((lv = link->find("enabled")) != nullptr && lv->isBool()) {
+        lv = link->find("enabled");
+        if ((lv != nullptr) && (lv->isBool())) {
             cfg->link.enabled = lv->b;
         }
-        if ((lv = link->find("hostId")) != nullptr && lv->isStr() && !lv->str.empty()) {
+        lv = link->find("hostId");
+        if ((lv != nullptr) && (lv->isStr()) && (!(lv->str.empty()))) {
             cfg->link.hostId = lv->str;      // 留空则由 initialize() 用 localHostId 兜底
         }
-        if ((lv = link->find("listenHost")) != nullptr && lv->isStr() && !lv->str.empty()) {
+        lv = link->find("listenHost");
+        if ((lv != nullptr) && (lv->isStr()) && (!(lv->str.empty()))) {
             cfg->link.listenHost = lv->str;
         }
-        if ((lv = link->find("listenPort")) != nullptr && lv->isNum()) {
+        lv = link->find("listenPort");
+        if ((lv != nullptr) && (lv->isNum())) {
             cfg->link.listenPort = static_cast<int>(lv->asInt(cfg->link.listenPort));
         }
-        if ((lv = link->find("reportRole")) != nullptr && lv->isNum()) {
+        lv = link->find("reportRole");
+        if ((lv != nullptr) && (lv->isNum())) {
             cfg->link.reportRole = static_cast<uint32_t>(lv->asInt(cfg->link.reportRole));
         }
-        if ((lv = link->find("stripPeerRows")) != nullptr && lv->isBool()) {
+        lv = link->find("stripPeerRows");
+        if ((lv != nullptr) && (lv->isBool())) {
             cfg->link.stripPeerRows = lv->b;
         }
-        if ((lv = link->find("connectTimeoutMs")) != nullptr && lv->isNum()) {
+        lv = link->find("connectTimeoutMs");
+        if ((lv != nullptr) && (lv->isNum())) {
             cfg->link.connectTimeoutMs = static_cast<int>(lv->asInt(cfg->link.connectTimeoutMs));
         }
-        if ((lv = link->find("helloTimeoutMs")) != nullptr && lv->isNum()) {
+        lv = link->find("helloTimeoutMs");
+        if ((lv != nullptr) && (lv->isNum())) {
             cfg->link.helloTimeoutMs = static_cast<int>(lv->asInt(cfg->link.helloTimeoutMs));
         }
-        if ((lv = link->find("idleTimeoutMs")) != nullptr && lv->isNum()) {
+        lv = link->find("idleTimeoutMs");
+        if ((lv != nullptr) && (lv->isNum())) {
             cfg->link.idleTimeoutMs = static_cast<int>(lv->asInt(cfg->link.idleTimeoutMs));
         }
-        if ((lv = link->find("pingIntervalMs")) != nullptr && lv->isNum()) {
+        lv = link->find("pingIntervalMs");
+        if ((lv != nullptr) && (lv->isNum())) {
             cfg->link.pingIntervalMs = static_cast<int>(lv->asInt(cfg->link.pingIntervalMs));
         }
-        if ((lv = link->find("reconnectMs")) != nullptr && lv->isNum()) {
+        lv = link->find("reconnectMs");
+        if ((lv != nullptr) && (lv->isNum())) {
             cfg->link.reconnectMs = static_cast<int>(lv->asInt(cfg->link.reconnectMs));
         }
-        if ((lv = link->find("maxBackoffMs")) != nullptr && lv->isNum()) {
+        lv = link->find("maxBackoffMs");
+        if ((lv != nullptr) && (lv->isNum())) {
             cfg->link.maxBackoffMs = static_cast<int>(lv->asInt(cfg->link.maxBackoffMs));
         }
-        if ((lv = link->find("maxLinks")) != nullptr && lv->isNum()) {
+        lv = link->find("maxLinks");
+        if ((lv != nullptr) && (lv->isNum())) {
             cfg->link.maxLinks = static_cast<int>(lv->asInt(cfg->link.maxLinks));
         }
-        if ((lv = link->find("peers")) != nullptr && lv->isArr()) {
+        lv = link->find("peers");
+        if ((lv != nullptr) && (lv->isArr())) {
             cfg->link.peers.clear();
             for (std::size_t i = 0; i < lv->arr.size(); ++i) {
                 const simfw::json::Value &e = lv->arr[i];
-                if (!e.isObj()) {
+                if (!(e.isObj())) {
                     continue;
                 }
                 LinkPeerConfig p;
                 const simfw::json::Value *pv = nullptr;
-                if ((pv = e.find("id")) != nullptr && pv->isStr()) {
+                pv = e.find("id");
+                if ((pv != nullptr) && (pv->isStr())) {
                     p.id = pv->str;
                 }
-                if ((pv = e.find("host")) != nullptr && pv->isStr()) {
+                pv = e.find("host");
+                if ((pv != nullptr) && (pv->isStr())) {
                     p.host = pv->str;
                 }
-                if ((pv = e.find("port")) != nullptr && pv->isNum()) {
+                pv = e.find("port");
+                if ((pv != nullptr) && (pv->isNum())) {
                     p.port = static_cast<int>(pv->asInt(0));
                 }
                 cfg->link.peers.push_back(p);   // host/port 合法性由链路模块启动时校验并提示
@@ -1587,7 +1616,7 @@ void MonitorPlugin::applyConfigFile(MonitorConfig *cfg) const {
         cfg->graceMs = cfg->offlineTimeoutMs * 2;
     }
     // 内建链路参数（越界退回保守值；链路模块运行期还有自己的兜底）
-    if (cfg->link.listenPort < 0 || cfg->link.listenPort > 65535) {
+    if ((cfg->link.listenPort < 0) || (cfg->link.listenPort > 65535)) {
         warn += " link.listenPort 越界→0（不监听）;";
         cfg->link.listenPort = 0;
     }
@@ -1615,7 +1644,7 @@ void MonitorPlugin::applyConfigFile(MonitorConfig *cfg) const {
         warn += " link.maxBackoffMs 小于 reconnectMs→4×reconnectMs;";
         cfg->link.maxBackoffMs = cfg->link.reconnectMs * 4;
     }
-    if (cfg->link.maxLinks <= 0 || cfg->link.maxLinks > 64) {
+    if ((cfg->link.maxLinks <= 0) || (cfg->link.maxLinks > 64)) {
         warn += " link.maxLinks 越界→8;";
         cfg->link.maxLinks = 8;
     }
@@ -1631,7 +1660,7 @@ void MonitorPlugin::applyConfigFile(MonitorConfig *cfg) const {
         << "（监听=" << cfg->link.listenPort << "，主动连=" << cfg->link.peers.size()
         << "，上报去向=" << cfg->link.reportRole << "））";
     ctx_->logInfo(oss.str());
-    if (!warn.empty()) {
+    if (!(warn.empty())) {
         ctx_->logWarn("monitor.json 配置已纠正：" + warn);
     }
 }
@@ -1643,7 +1672,7 @@ void MonitorPlugin::applyConfigFile(MonitorConfig *cfg) const {
 namespace {
 
 /** @brief 构造并返回本插件的静态清单信息。 */
-const simfw::PluginManifest *makeManifest() {
+const simfw::PluginManifest *makeManifest(void) {
     static simfw::PluginManifest m;
     m.id = "monitor.status";
     m.name = "状态监控插件";
@@ -1655,7 +1684,7 @@ const simfw::PluginManifest *makeManifest() {
 #else
     m.os = "linux";
 #endif
-    m.arch = "x86_64";
+    m.arch = simfw::hostArch();
 #if defined(__clang__)
     m.compiler = "mingw-clang";
 #elif defined(__GNUC__)
@@ -1668,19 +1697,21 @@ const simfw::PluginManifest *makeManifest() {
 #else
     m.buildType = "Debug";
 #endif
-    m.dependencies = 0;      // 无强依赖；装载顺序由 plugins.json 决定
+    m.dependencies = nullptr;      // 无强依赖；装载顺序由 plugins.json 决定
     m.dependencyCount = 0;
     return &m;
 }
 
 /** @brief 工厂：创建监控插件实例。 */
-simfw::IPlugin *createPlugin() {
+simfw::IPlugin *createPlugin(void) {
     return new MonitorPlugin();
 }
 
 /** @brief 工厂：销毁插件实例。 */
 void destroyPlugin(simfw::IPlugin *p) {
-    delete p;
+    simfw::IPlugin *doomed = p;
+    delete doomed;
+    doomed = nullptr;
 }
 
 }  // namespace

@@ -47,9 +47,9 @@ struct PluginInfo {
 class SIMFW_API PluginManager {
 public:
     /** @brief 构造管理器并初始化内部上下文。 */
-    PluginManager();
+    PluginManager(void);
     /** @brief 析构时卸载全部已装载插件。 */
-    ~PluginManager();
+    ~PluginManager(void);
 
     /** @brief 设置宿主工作目录（产物根，用于查找配置等）。 */
     void setHostDirectory(const std::string &dir);
@@ -59,7 +59,7 @@ public:
     void setPluginConfigPath(const std::string &path);
 
     /** @brief 返回进程内事件总线。 */
-    EventBus &eventBus() { return bus_; }
+    EventBus &eventBus(void) { return bus_; }
 
     /** @brief 打开插件 DLL 并校验清单，不真正装载实例。 */
     Result checkPlugin(const std::string &path, CheckReport *outReport);
@@ -74,7 +74,7 @@ public:
     /** @brief 卸载指定 id 的插件（若仍被依赖则失败）。 */
     Result unloadPlugin(const std::string &pluginId);
     /** @brief 按相反启动顺序卸载全部插件。进程退出时会释放保留在进程里的动态库。 */
-    Result unloadAll();
+    Result unloadAll(void);
 
     /**
      * @brief 把一次运行期装载请求放进队列。只入队，不在调用线程里装。
@@ -87,12 +87,12 @@ public:
      * @brief 在宿主线程执行队列里的装载和卸载，并向总线发布 PluginOpResultEvent。
      * @return 本次处理的请求数
      */
-    int drainHotplug();
+    int drainHotplug(void);
 
     /** @brief 返回当前已启动插件 id 列表（按启动顺序）。 */
-    std::vector<std::string> listPluginIds() const;
+    std::vector<std::string> listPluginIds(void) const;
     /** @brief 返回已装载插件 id 列表（按 id 字典序），含尚未 onStart 的。 */
-    std::vector<std::string> listLoadedPluginIds() const;
+    std::vector<std::string> listLoadedPluginIds(void) const;
     /** @brief 查询指定插件的生命周期状态。 */
     PluginState pluginState(const std::string &pluginId) const;
     /** @brief 按 id 查找已装载插件实例指针。 */
@@ -124,36 +124,37 @@ private:
         CheckReport lastReport;           ///< 最近一次清单检查报告
 
         /** @brief 默认构造为空/已发现状态。 */
-        LoadedPlugin()
-            : instance(0), createFn(0), destroyFn(0), keepMapped(false), stopInvoked(false),
+        LoadedPlugin(void)
+            : instance(nullptr), createFn(nullptr), destroyFn(nullptr), keepMapped(false), stopInvoked(false),
               state(PluginState::Discovered) {}
     };
 
     /** @brief IPluginContext 的宿主侧实现。 */
     class Context : public IPluginContext {
     public:
+    virtual ~Context(void) {}
         /** @brief 绑定所属 PluginManager。 */
         explicit Context(PluginManager *owner) : owner_(owner) {}
         /** @brief 转发到管理器的事件总线。 */
-        EventBus &eventBus() override { return owner_->bus_; }
+        virtual EventBus &eventBus(void) override { return owner_->bus_; }
         /** @brief 转发到进程默认线程池。 */
-        ThreadPool &threadPool() override;
+        virtual ThreadPool &threadPool(void) override;
         /** @brief 信息日志，转入 SimLogger（文件 + 控制台）。 */
-        void logInfo(const std::string &message) override;
+        virtual void logInfo(const std::string &message) override;
         /** @brief 警告日志，转入 SimLogger。 */
-        void logWarn(const std::string &message) override;
+        virtual void logWarn(const std::string &message) override;
         /** @brief 错误日志，转入 SimLogger。 */
-        void logError(const std::string &message) override;
+        virtual void logError(const std::string &message) override;
         /** @brief 按 id 查找已装载插件。 */
-        IPlugin *findPlugin(const std::string &pluginId) override;
+        virtual IPlugin *findPlugin(const std::string &pluginId) override;
         /** @brief 返回已装载插件 id。 */
-        std::vector<std::string> listLoadedPluginIds() const override;
+        virtual std::vector<std::string> listLoadedPluginIds(void) const override;
         /** @brief 返回宿主目录。 */
-        std::string hostDirectory() const override { return owner_->hostDir_; }
+        virtual std::string hostDirectory(void) const override { return owner_->hostDir_; }
         /** @brief 返回宿主 argc。 */
-        int hostArgc() const override { return owner_->hostArgc_; }
+        virtual int hostArgc(void) const override { return owner_->hostArgc_; }
         /** @brief 返回宿主 argv。 */
-        char **hostArgv() const override { return owner_->hostArgv_; }
+        virtual char **hostArgv(void) const override { return owner_->hostArgv_; }
 
     private:
         PluginManager *owner_; ///< 所属插件管理器
@@ -200,9 +201,9 @@ private:
     /** @brief 比较语义化版本：have 是否 >= need。 */
     static bool versionGreaterEqual(const std::string &have, const std::string &need);
     /** @brief 返回宿主期望的编译器标识。 */
-    static std::string expectedCompiler();
+    static std::string expectedCompiler(void);
     /** @brief 返回宿主期望的构建类型。 */
-    static std::string expectedBuildType();
+    static std::string expectedBuildType(void);
     /** @brief 从路径取出文件名部分。 */
     static std::string fileBaseName(const std::string &path);
     /** @brief 返回字符串的小写副本。 */
@@ -215,7 +216,7 @@ private:
         std::unique_ptr<DynamicLibrary> lib;
         SimfwCreateFn createFn;
         SimfwDestroyFn destroyFn;
-        RetainedModule() : createFn(0), destroyFn(0) {}
+        RetainedModule(void) : createFn(nullptr), destroyFn(nullptr) {}
     };
 
     /** @brief 主线程尚未执行的一次装卸请求。 */
@@ -223,13 +224,13 @@ private:
         std::uint64_t requestId;
         bool unload;
         std::string argument;
-        HotplugJob() : requestId(0), unload(false) {}
+        HotplugJob(void) : requestId(0), unload(false) {}
     };
 
     /** @brief 路径比较用：反斜杠改成斜杠，Windows 上再转成小写。 */
     static std::string normalizePath(const std::string &path);
     /** @brief 进程退出时，对仍留在内存里的保留型库做释放并 detach。 */
-    void releaseRetained();
+    void releaseRetained(void);
 
     EventBus bus_;              ///< 进程内事件总线
     Context ctx_;               ///< 交给插件的上下文实现

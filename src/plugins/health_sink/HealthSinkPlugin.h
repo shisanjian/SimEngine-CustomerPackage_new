@@ -42,26 +42,26 @@ namespace healthsink {
 class HealthSinkPlugin : public simfw::IPlugin {
 public:
     /** @brief 构造：初始为 Discovered，渲染线程停止标志置位。 */
-    HealthSinkPlugin();
+    HealthSinkPlugin(void);
     /** @brief 虚析构（兜底停渲染线程并关文件）。 */
-    ~HealthSinkPlugin() override;
+    virtual ~HealthSinkPlugin(void) override;
 
     /** @brief 插件唯一 id（须与 config/plugins.json 登记一致）。 */
-    const char *id() const override { return "test.health.sink"; }
+    virtual const char *id(void) const override { return "test.health.sink"; }
     /** @brief 当前插件生命周期状态。 */
-    simfw::PluginState state() const override { return state_; }
+    virtual simfw::PluginState state(void) const override { return state_; }
 
     // ---- IPlugin 生命周期 ----
     /** @brief 装载：保存上下文并 hb_.bind()。 */
-    simfw::Result onLoad(simfw::IPluginContext &ctx) override;
+    virtual simfw::Result onLoad(simfw::IPluginContext &ctx) override;
     /** @brief 初始化：打开日志文件 + 订阅健康表 + 挂监控节拍。 */
-    simfw::Result onInit() override;
+    virtual simfw::Result onInit(void) override;
     /** @brief 启动：起渲染任务（心跳靠节拍自动上报）。 */
-    simfw::Result onStart() override;
+    virtual simfw::Result onStart(void) override;
     /** @brief 停止：停渲染线程、写结束标记、补发终态帧。 */
-    simfw::Result onStop() override;
+    virtual simfw::Result onStop(void) override;
     /** @brief 卸载：退订并清空上下文。 */
-    simfw::Result onUnload() override;
+    virtual simfw::Result onUnload(void) override;
 
 private:
     /** @brief 健康表一行的“展示视图”（只留落盘需要的字段）。 */
@@ -76,22 +76,22 @@ private:
     /** @brief 总线回调：只拷贝数据 + 计数（不写文件）。 */
     void onHealthTable(const simapi::PluginHealthTable &table);
     /** @brief 渲染循环（跑在宿主线程池）：每 kRenderIntervalMs 落盘一次。 */
-    void renderLoop();
+    void renderLoop(void);
     /** @brief 单拍渲染：算差异 → 写变化行/摘要行/周期快照。 */
-    void renderOnce();
+    void renderOnce(void);
     /** @brief 通知渲染循环退出并等它真正结束（幂等）。 */
-    void stopRenderLoop();
+    void stopRenderLoop(void);
 
     /** @brief 确保 `<hostDir>/config/logs` 目录存在（已存在时忽略失败）。 */
-    void ensureLogDir() const;
+    void ensureLogDir(void) const;
     /** @brief 打开日志文件；truncate=true 表示轮转重写（截断）。 */
     bool openLogFile(bool truncate);
     /** @brief 写一行（自动补 CRLF）；文件不可用时静默丢弃。 */
     void writeLine(const std::string &line);
     /** @brief 关闭日志文件。 */
-    void closeLogFile();
+    void closeLogFile(void);
     /** @brief 当前本地时间文本：`YYYY-MM-DD HH:MM:SS`。 */
-    static std::string nowText();
+    static std::string nowText(void);
     /** @brief 右补空格到指定宽度（纯 ASCII 表用）。 */
     static std::string padRight(const std::string &s, std::size_t width);
     /** @brief 相对 now 的毫秒数。 */

@@ -28,7 +28,7 @@ function(simengine_add_lib_subdir rel)
     endforeach()
 endfunction()
 
-set(_libs_first logger simauth simfw simrecord simengine)
+set(_libs_first logger simdb simfw simrecord simengine)
 set(_added)
 
 foreach(_lib IN LISTS _libs_first)

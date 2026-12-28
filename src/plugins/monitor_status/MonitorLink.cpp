@@ -9,6 +9,11 @@
  *   - 粘包/半包交给 simapi::wire::FrameStream（与 Python 侧逐字节对偶的同一实现）。
  */
 
+#if !defined(_WIN32)
+#define _DEFAULT_SOURCE 1
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "MonitorLink.h"
 
 #include <simapi/link_wire_map.h>   // 线 ↔ 框架枚举映射（toWire / fromWire）
@@ -21,6 +26,7 @@
 #include <ws2tcpip.h>
 #else
 #include <arpa/inet.h>
+#include <netdb.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <sys/select.h>
@@ -60,7 +66,7 @@ typedef socklen_t ml_socklen_t;
 #endif
 
 /** @brief 单调时钟毫秒（不受系统时间跳变影响）。 */
-uint64_t mlNowMs() {
+uint64_t mlNowMs(void) {
     return static_cast<uint64_t>(
         std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now().time_since_epoch()).count());
@@ -91,18 +97,21 @@ bool mlWsaAcquire(std::string *err) {
 }
 
 /** @brief 释放一次引用；减到 0 时 WSACleanup。 */
-void mlWsaRelease() {
+void mlWsaRelease(void) {
     std::lock_guard<std::mutex> lock(g_mlWsaMutex);
-    if (g_mlWsaRefs > 0 && --g_mlWsaRefs == 0) {
-        ::WSACleanup();
+    if (g_mlWsaRefs > 0) {
+        --g_mlWsaRefs;
+        if (g_mlWsaRefs == 0) {
+            (void)::WSACleanup();
+        }
     }
 }
 
-std::string mlLastErr() { return "错误码 " + std::to_string(::WSAGetLastError()); }
-int mlSockErr() { return ::WSAGetLastError(); }
+std::string mlLastErr(void) { return "错误码 " + std::to_string(::WSAGetLastError()); }
+int mlSockErr(void) { return ::WSAGetLastError(); }
 bool mlIsInProgress(int code) { return code == WSAEWOULDBLOCK || code == WSAEINPROGRESS; }
 bool mlIsRetryable(int code) {
-    return code == WSAEINTR || code == WSAEWOULDBLOCK || code == WSAECONNABORTED;
+    return (code == WSAEINTR) || (code == WSAEWOULDBLOCK) || (code == WSAECONNABORTED);
 }
 void mlSetNonBlocking(ml_socket_t s, bool on) {
     u_long mode = on ? 1 : 0;
@@ -112,9 +121,9 @@ void mlSetNonBlocking(ml_socket_t s, bool on) {
 #else
 
 bool mlWsaAcquire(std::string *) { return true; }
-void mlWsaRelease() {}
-std::string mlLastErr() { return "errno " + std::to_string(errno); }
-int mlSockErr() { return errno; }
+void mlWsaRelease(void) {}
+std::string mlLastErr(void) { return "errno " + std::to_string(errno); }
+int mlSockErr(void) { return errno; }
 bool mlIsInProgress(int code) { return code == EINPROGRESS || code == EWOULDBLOCK || code == EAGAIN; }
 bool mlIsRetryable(int code) { return code == EINTR || code == EAGAIN || code == EWOULDBLOCK; }
 void mlSetNonBlocking(ml_socket_t s, bool on) {
@@ -122,7 +131,7 @@ void mlSetNonBlocking(ml_socket_t s, bool on) {
     if (flags < 0) {
         return;
     }
-    ::fcntl(s, F_SETFL, on ? (flags | O_NONBLOCK) : (flags & ~O_NONBLOCK));
+    ::fcntl(s, F_SETFL, on ? ((flags) | (O_NONBLOCK)) : ((flags) & (~(O_NONBLOCK))));
 }
 
 #endif
@@ -140,7 +149,7 @@ void mlClose(ml_socket_t s) {
     }
 #if defined(_WIN32)
     ::shutdown(s, SD_BOTH);
-    ::closesocket(s);
+    (void)::closesocket(s);
 #else
     ::shutdown(s, SHUT_RDWR);
     ::close(s);
@@ -174,7 +183,7 @@ struct LinkState {
     uint64_t tablesOut = 0;         ///< 发出的健康表数
     uint64_t pongs = 0;             ///< 收到的 PONG 数
 
-    LinkState() : closed(false), finished(false) {}
+    LinkState(void) : closed(false), finished(false) {}
 };
 
 /** @brief 一个出向目标（主动连）的看护状态。 */
@@ -185,7 +194,7 @@ struct OutTargetState {
     uint32_t linkId = 0;            ///< 当前连接号（0=无活连接）
     int yields = 0;                 ///< 让位次数：对端已有另一条链路时本出向主动退让（退避随之放大）
 
-    OutTargetState() {}
+    OutTargetState(void) {}
 };
 
 /** @brief MonitorLink 的实现体：网络线程、连接表、出向目标表都在这里。 */
@@ -217,25 +226,25 @@ struct MonitorLink::Impl {
     std::atomic<uint64_t> reconnects;           ///< 累计重连尝试
 
     /** @brief 构造：未启动。 */
-    Impl() : running(false), stopReq(false), nextLinkId(0), sessionSeq(0),
+    Impl(void) : running(false), stopReq(false), nextLinkId(0), sessionSeq(0),
              framesIn(0), framesOut(0), tablesIn(0), tablesOut(0), reconnects(0) {}
 
     // ---- 生命周期 ----
     bool startAll(std::string *err);
-    void stopAll();
+    void stopAll(void);
 
     // ---- 线程主循环 ----
-    void acceptLoop();
-    void guardLoop();
+    void acceptLoop(void);
+    void guardLoop(void);
     void readerLoop(std::shared_ptr<LinkState> l);
 
     // ---- 连接登记 / 摘除 ----
     bool adoptSocket(ml_socket_t s, const std::string &ip, int port, bool outbound,
                      const std::string &cfgId, std::shared_ptr<LinkState> *out);
     void dropLink(uint32_t linkId, const std::string &why);
-    void pruneRetired();
+    void pruneRetired(void);
     std::shared_ptr<LinkState> findLink(uint32_t linkId) const;
-    std::vector<std::shared_ptr<LinkState> > snapshot() const;
+    std::vector<std::shared_ptr<LinkState> > snapshot(void) const;
     std::size_t countLocked(bool readyOnly) const;
     bool hasInboundFrom(const std::string &peerName) const;
 
@@ -261,9 +270,9 @@ struct MonitorLink::Impl {
 // MonitorLink 公开接口
 // ===========================================================================
 
-MonitorLink::MonitorLink() : impl_(new Impl()) {}
+MonitorLink::MonitorLink(void) : impl_(new Impl()) {}
 
-MonitorLink::~MonitorLink() {
+MonitorLink::~MonitorLink(void) {
     if (impl_ != nullptr) {
         impl_->stopAll();
         delete impl_;
@@ -283,7 +292,7 @@ bool MonitorLink::start(const LinkConfig &cfg, MonitorLinkSink *sink, std::strin
     impl_->sink = sink;
     impl_->hostId = cfg.hostId.empty() ? std::string("M") : cfg.hostId;
 
-    if (!cfg.enabled) {
+    if (!(cfg.enabled)) {
         impl_->log(0, "外部链路未启用（monitor.json 的 link.enabled=false）：不监听、不主动连接");
         if (err) {
             err->clear();
@@ -299,16 +308,16 @@ bool MonitorLink::start(const LinkConfig &cfg, MonitorLinkSink *sink, std::strin
     return impl_->startAll(err);
 }
 
-void MonitorLink::stop() {
+void MonitorLink::stop(void) {
     if (impl_ != nullptr) {
         impl_->stopAll();
     }
 }
 
-bool MonitorLink::running() const { return impl_ != nullptr && impl_->running.load(); }
+bool MonitorLink::running(void) const { return impl_ != nullptr && impl_->running.load(); }
 
 void MonitorLink::sendTable(const simapi::PluginHealthTable &table) {
-    if (impl_ == nullptr || !impl_->running.load()) {
+    if ((impl_ == nullptr) || (!(impl_->running.load()))) {
         return;                            // 未启用/未启动：静默跳过（调用方无须判断）
     }
     simapi::PluginHealthTable payload = table;
@@ -319,9 +328,7 @@ void MonitorLink::sendTable(const simapi::PluginHealthTable &table) {
         kept.reserve(payload.rows.size());
         for (std::size_t i = 0; i < payload.rows.size(); ++i) {
             const simapi::PluginHealthObjKind k = payload.rows[i].kind;
-            if (k == simapi::PluginHealthObjKind::PeerHost ||
-                k == simapi::PluginHealthObjKind::PeerPlugin ||
-                k == simapi::PluginHealthObjKind::PeerDisplay) {
+            if ((k == simapi::PluginHealthObjKind::PeerHost) || (k == simapi::PluginHealthObjKind::PeerPlugin) || (k == simapi::PluginHealthObjKind::PeerDisplay)) {
                 continue;
             }
             kept.push_back(payload.rows[i]);
@@ -334,7 +341,7 @@ void MonitorLink::sendTable(const simapi::PluginHealthTable &table) {
         simapi::wire::encodeTable(simapi::wire::toWire(payload), simapi::wire::MsgHealthTable);
     const std::vector<std::shared_ptr<LinkState> > snap = impl_->snapshot();
     for (std::size_t i = 0; i < snap.size(); ++i) {
-        if (!snap[i]->helloDone) {
+        if (!(snap[i]->helloDone)) {
             continue;                      // 未握手：不发（身份未定）
         }
         if (impl_->sendRaw(snap[i], frame, "HEALTH_TABLE(linkout)")) {
@@ -343,7 +350,7 @@ void MonitorLink::sendTable(const simapi::PluginHealthTable &table) {
     }
 }
 
-std::size_t MonitorLink::linkCount() const {
+std::size_t MonitorLink::linkCount(void) const {
     if (impl_ == nullptr) {
         return 0;
     }
@@ -351,7 +358,7 @@ std::size_t MonitorLink::linkCount() const {
     return impl_->countLocked(false);
 }
 
-std::size_t MonitorLink::readyCount() const {
+std::size_t MonitorLink::readyCount(void) const {
     if (impl_ == nullptr) {
         return 0;
     }
@@ -359,7 +366,7 @@ std::size_t MonitorLink::readyCount() const {
     return impl_->countLocked(true);
 }
 
-std::string MonitorLink::describe() const {
+std::string MonitorLink::describe(void) const {
     if (impl_ == nullptr) {
         return std::string();
     }
@@ -367,15 +374,15 @@ std::string MonitorLink::describe() const {
     std::string out;
     for (std::size_t i = 0; i < snap.size(); ++i) {
         const LinkState &l = *snap[i];
-        if (!out.empty()) {
+        if (!(out.empty())) {
             out += "，";
         }
         out += (l.outbound ? "out→" : "in←");
         out += l.ip + ":" + std::to_string(l.port);
-        if (!l.peerName.empty()) {
+        if (!(l.peerName.empty())) {
             out += "[" + l.peerName + "]";
         }
-        if (!l.helloDone) {
+        if (!(l.helloDone)) {
             out += "(未握手)";
         }
     }
@@ -393,7 +400,7 @@ void MonitorLink::Impl::log(int level, const std::string &msg) {
 }
 
 bool MonitorLink::Impl::startAll(std::string *err) {
-    if (!mlWsaAcquire(err)) {
+    if (!(mlWsaAcquire(err))) {
         return false;
     }
 
@@ -401,7 +408,7 @@ bool MonitorLink::Impl::startAll(std::string *err) {
     targets.clear();
     for (std::size_t i = 0; i < cfg.peers.size(); ++i) {
         const LinkPeerConfig &p = cfg.peers[i];
-        if (p.host.empty() || p.port <= 0 || p.port > 65535) {
+        if ((p.host.empty()) || (p.port <= 0) || (p.port > 65535)) {
             log(1, "忽略非法对端配置（host 为空或端口越界）：" +
                        (p.id.empty() ? p.host : p.id) + ":" + std::to_string(p.port));
             continue;
@@ -417,9 +424,9 @@ bool MonitorLink::Impl::startAll(std::string *err) {
     // ---- ② 监听（可选：listenPort=0 表示只做出向，不接对端连入） ----
     if (cfg.listenPort > 0) {
         char portText[16];
-        std::snprintf(portText, sizeof(portText), "%d", cfg.listenPort);
+        (void)std::snprintf(portText, sizeof(portText), "%d", cfg.listenPort);
         addrinfo hints;
-        std::memset(&hints, 0, sizeof(hints));
+        (void)std::memset(&hints, 0, sizeof(hints));
         hints.ai_family = AF_UNSPEC;
         hints.ai_socktype = SOCK_STREAM;
         hints.ai_protocol = IPPROTO_TCP;
@@ -492,16 +499,15 @@ bool MonitorLink::Impl::startAll(std::string *err) {
     return true;
 }
 
-void MonitorLink::Impl::stopAll() {
+void MonitorLink::Impl::stopAll(void) {
     const bool wasRunning = running.load();
     const bool hadListen = (listenSock != kMlInvalidSock);
     bool hadLinks = false;
     {
         std::lock_guard<std::mutex> lock(linksMutex);
-        hadLinks = !links.empty() || !retired.empty();
+        hadLinks = (!(links.empty())) || (!(retired.empty()));
     }
-    if (!wasRunning && !hadListen && !hadLinks && !acceptThread.joinable() &&
-        !guardThread.joinable()) {
+    if ((!(wasRunning)) && (!(hadListen)) && (!(hadLinks)) && (!(acceptThread.joinable())) && (!(guardThread.joinable()))) {
         return;                            // 从未启动 或 已彻底停过：幂等返回
     }
 
@@ -550,7 +556,7 @@ void MonitorLink::Impl::stopAll() {
     targets.clear();
     running.store(false);
     boundPort = 0;
-    if (wasRunning || hadListen) {
+    if ((wasRunning) || (hadListen)) {
         log(0, "外部链路已停止（累计收帧 " + std::to_string(framesIn.load()) + "，发帧 " +
                    std::to_string(framesOut.load()) + "，收表 " + std::to_string(tablesIn.load()) +
                    "，发表 " + std::to_string(tablesOut.load()) + "）");
@@ -570,7 +576,8 @@ bool MonitorLink::Impl::adoptSocket(ml_socket_t s, const std::string &ip, int po
         return false;                      // 上限：调用方负责回 ERROR 并关闭
     }
     std::shared_ptr<LinkState> l(new LinkState());
-    l->id = ++nextLinkId;
+    ++nextLinkId;
+    l->id = nextLinkId;
     l->sock = s;
     l->ip = ip;
     l->port = port;
@@ -617,7 +624,7 @@ void MonitorLink::Impl::dropLink(uint32_t linkId, const std::string &why) {
                " 帧，收表 " + std::to_string(l->tablesIn) + "）");
 }
 
-void MonitorLink::Impl::pruneRetired() {
+void MonitorLink::Impl::pruneRetired(void) {
     std::vector<std::shared_ptr<LinkState> > done;
     {
         std::lock_guard<std::mutex> lock(linksMutex);
@@ -643,7 +650,7 @@ std::shared_ptr<LinkState> MonitorLink::Impl::findLink(uint32_t linkId) const {
     return (it == links.end()) ? std::shared_ptr<LinkState>() : it->second;
 }
 
-std::vector<std::shared_ptr<LinkState> > MonitorLink::Impl::snapshot() const {
+std::vector<std::shared_ptr<LinkState> > MonitorLink::Impl::snapshot(void) const {
     std::lock_guard<std::mutex> lock(linksMutex);
     std::vector<std::shared_ptr<LinkState> > out;
     out.reserve(links.size());
@@ -655,7 +662,7 @@ std::vector<std::shared_ptr<LinkState> > MonitorLink::Impl::snapshot() const {
 }
 
 std::size_t MonitorLink::Impl::countLocked(bool readyOnly) const {
-    if (!readyOnly) {
+    if (!(readyOnly)) {
         return links.size();
     }
     std::size_t n = 0;
@@ -675,7 +682,7 @@ bool MonitorLink::Impl::hasInboundFrom(const std::string &peerName) const {
     std::lock_guard<std::mutex> lock(linksMutex);
     for (std::map<uint32_t, std::shared_ptr<LinkState> >::const_iterator it = links.begin();
          it != links.end(); ++it) {
-        if (!it->second->outbound && it->second->helloDone && it->second->peerName == peerName) {
+        if ((!(it->second->outbound)) && (it->second->helloDone) && (it->second->peerName == peerName)) {
             return true;                   // 对端已经连进来过：出向连接让位（避免重复上报）
         }
     }
@@ -688,7 +695,7 @@ bool MonitorLink::Impl::hasInboundFrom(const std::string &peerName) const {
 
 bool MonitorLink::Impl::sendRaw(const std::shared_ptr<LinkState> &l, const std::string &frame,
                                 const char *what) {
-    if (!l || l->closed.load() || l->sock == kMlInvalidSock) {
+    if ((!(l)) || (l->closed.load()) || (l->sock == kMlInvalidSock)) {
         return false;
     }
     std::lock_guard<std::mutex> lock(l->wmut);
@@ -717,7 +724,7 @@ void MonitorLink::Impl::sendHello(const std::shared_ptr<LinkState> &l) {
 
 void MonitorLink::Impl::onFrame(const std::shared_ptr<LinkState> &l, uint16_t msgType,
                                 const std::string &body) {
-    if (!l || !running.load()) {
+    if ((!(l)) || (!(running.load()))) {
         return;                            // 已停止：迟到的帧直接丢弃
     }
     l->recvFrames += 1;
@@ -731,7 +738,7 @@ void MonitorLink::Impl::onFrame(const std::shared_ptr<LinkState> &l, uint16_t ms
         handleHelloAck(l, body);
         break;
     case simapi::wire::MsgHealthTable:
-        if (!l->helloDone) {
+        if (!(l->helloDone)) {
             sendRaw(l, simapi::wire::encodeError(simapi::wire::ErrHelloRequired,
                                                  "未握手就发 HEALTH_TABLE"),
                     "ERROR");
@@ -773,7 +780,7 @@ void MonitorLink::Impl::handleHello(const std::shared_ptr<LinkState> &l, const s
     uint32_t role = 0;
     uint32_t protoVer = 0;
     std::string name;
-    if (!simapi::wire::decodeHello(body, role, protoVer, name)) {
+    if (!(simapi::wire::decodeHello(body, role, protoVer, name))) {
         sendRaw(l, simapi::wire::encodeError(simapi::wire::ErrBadFrame, "HELLO 解码失败"), "ERROR");
         dropLink(l->id, "HELLO 解码失败");
         return;
@@ -803,7 +810,8 @@ void MonitorLink::Impl::handleHello(const std::shared_ptr<LinkState> &l, const s
     }
     l->peerName = name;
     l->helloDone = true;
-    sendRaw(l, simapi::wire::encodeHelloAck(simapi::wire::AckOk, ++sessionSeq, "ok:" + hostId),
+    ++sessionSeq;
+    sendRaw(l, simapi::wire::encodeHelloAck(simapi::wire::AckOk, sessionSeq, "ok:" + hostId),
             "HELLO_ACK");
     log(0, "入向链路握手成功 #" + std::to_string(l->id) + " " + l->ip + ":" +
                std::to_string(l->port) + "[" + name + "]（对端主动连入）");
@@ -819,11 +827,11 @@ void MonitorLink::Impl::handleHelloAck(const std::shared_ptr<LinkState> &l,
     uint32_t code = 0;
     uint32_t sessionId = 0;
     std::string info;
-    if (!simapi::wire::decodeHelloAck(body, code, sessionId, info)) {
+    if (!(simapi::wire::decodeHelloAck(body, code, sessionId, info))) {
         dropLink(l->id, "HELLO_ACK 解码失败");
         return;
     }
-    if (!l->outbound) {
+    if (!(l->outbound)) {
         dropLink(l->id, "入向链路收到 HELLO_ACK（对端是客户端？）");
         return;
     }
@@ -834,7 +842,7 @@ void MonitorLink::Impl::handleHelloAck(const std::shared_ptr<LinkState> &l,
 
     // info 约定为 "ok:<对端 hostId>"（net.bridge 的同一约定），去掉前缀得到对端名
     std::string name = info;
-    if (name.size() > 3 && name.compare(0, 3, "ok:") == 0) {
+    if ((name.size() > 3) && (name.compare(0, 3, "ok:") == 0)) {
         name = name.substr(3);
     }
     if (name.empty()) {
@@ -866,7 +874,7 @@ void MonitorLink::Impl::handleHelloAck(const std::shared_ptr<LinkState> &l,
 
 void MonitorLink::Impl::handleTable(const std::shared_ptr<LinkState> &l, const std::string &body) {
     simapi::wire::Table wireTable;
-    if (!simapi::wire::decodeTable(body, wireTable)) {
+    if (!(simapi::wire::decodeTable(body, wireTable))) {
         sendRaw(l, simapi::wire::encodeError(simapi::wire::ErrBadFrame, "HEALTH_TABLE 解码失败"),
                 "ERROR");
         dropLink(l->id, "HEALTH_TABLE 解码失败");
@@ -888,10 +896,10 @@ void MonitorLink::Impl::handleTable(const std::shared_ptr<LinkState> &l, const s
 // Impl：accept 线程 + reader 线程
 // ===========================================================================
 
-void MonitorLink::Impl::acceptLoop() {
-    while (!stopReq.load()) {
+void MonitorLink::Impl::acceptLoop(void) {
+    while (!(stopReq.load())) {
         sockaddr_storage ss;
-        std::memset(&ss, 0, sizeof(ss));
+        (void)std::memset(&ss, 0, sizeof(ss));
         ml_socklen_t len = static_cast<ml_socklen_t>(sizeof(ss));
         const ml_socket_t s = ::accept(listenSock, reinterpret_cast<sockaddr *>(&ss), &len);
         if (s == kMlInvalidSock) {
@@ -915,7 +923,7 @@ void MonitorLink::Impl::acceptLoop() {
             char host[NI_MAXHOST] = {0};
             char serv[NI_MAXSERV] = {0};
             if (::getnameinfo(reinterpret_cast<sockaddr *>(&ss), len, host, sizeof(host), serv,
-                              sizeof(serv), NI_NUMERICHOST | NI_NUMERICSERV) == 0) {
+                              sizeof(serv), (NI_NUMERICHOST) | (NI_NUMERICSERV)) == 0) {
                 peerIp = host;
                 peerPort = std::atoi(serv);
             }
@@ -923,7 +931,7 @@ void MonitorLink::Impl::acceptLoop() {
         mlSetNoDelay(s);
 
         std::shared_ptr<LinkState> l;
-        if (!adoptSocket(s, peerIp, peerPort, false, std::string(), &l)) {
+        if (!(adoptSocket(s, peerIp, peerPort, false, std::string(), &l))) {
             // 连接数上限：回一帧 ERROR 再关（绝不挤掉已有连接）
             const std::string frame = simapi::wire::encodeError(
                 simapi::wire::ErrTooManyClients,
@@ -956,7 +964,7 @@ void MonitorLink::Impl::readerLoop(std::shared_ptr<LinkState> l) {
     std::vector<char> buf(kMlRecvChunk);
     std::string why = "对端关闭连接";
 
-    while (!stopReq.load() && !l->closed.load()) {
+    while ((!(stopReq.load())) && (!(l->closed.load()))) {
         const int n =
             static_cast<int>(::recv(l->sock, buf.data(), static_cast<int>(buf.size()), 0));
         if (n == 0) {
@@ -964,7 +972,7 @@ void MonitorLink::Impl::readerLoop(std::shared_ptr<LinkState> l) {
             break;
         }
         if (n < 0) {
-            if (stopReq.load() || l->closed.load()) {
+            if ((stopReq.load()) || (l->closed.load())) {
                 why = "本地关闭";
                 break;
             }
@@ -975,7 +983,7 @@ void MonitorLink::Impl::readerLoop(std::shared_ptr<LinkState> l) {
 
         frames.clear();
         std::string err;
-        if (!stream.feed(buf.data(), static_cast<std::size_t>(n), frames, err)) {
+        if (!(stream.feed(buf.data(), static_cast<std::size_t>(n), frames, err))) {
             sendRaw(l, simapi::wire::encodeError(simapi::wire::ErrBadFrame, err), "ERROR");
             why = "协议错：" + err;
             break;
@@ -997,14 +1005,14 @@ void MonitorLink::Impl::readerLoop(std::shared_ptr<LinkState> l) {
 // Impl：看护线程（保活 / 超时 / 出向重连）
 // ===========================================================================
 
-void MonitorLink::Impl::guardLoop() {
+void MonitorLink::Impl::guardLoop(void) {
     const int sliceMs = 50;
     const int pingMs = cfg.pingIntervalMs > 0 ? cfg.pingIntervalMs : 1000;
     const int slices = (pingMs + sliceMs - 1) / sliceMs;
 
-    while (!stopReq.load()) {
+    while (!(stopReq.load())) {
         // 分片睡眠：stop 时最多等 50ms 就能退出，不必等满一个 PING 周期
-        for (int i = 0; i < slices && !stopReq.load(); ++i) {
+        for (int i = 0; (i < slices) && (!(stopReq.load())); ++i) {
             std::this_thread::sleep_for(std::chrono::milliseconds(sliceMs));
         }
         if (stopReq.load()) {
@@ -1016,7 +1024,7 @@ void MonitorLink::Impl::guardLoop() {
         const std::vector<std::shared_ptr<LinkState> > snap = snapshot();
         for (std::size_t i = 0; i < snap.size(); ++i) {
             const LinkState &l = *snap[i];
-            if (!l.helloDone) {
+            if (!(l.helloDone)) {
                 if (now >= l.connectedMs + static_cast<uint64_t>(cfg.helloTimeoutMs)) {
                     log(1, "握手超时 #" + std::to_string(l.id) + "（" + l.ip + ":" +
                                std::to_string(l.port) + "，" +
@@ -1039,7 +1047,7 @@ void MonitorLink::Impl::guardLoop() {
             const std::shared_ptr<OutTargetState> &t = targets[i];
             if (t->linkId != 0) {
                 std::shared_ptr<LinkState> live = findLink(t->linkId);
-                if (live && !live->closed.load()) {
+                if ((live) && (!(live->closed.load()))) {
                     continue;              // 链路还活着
                 }
                 t->linkId = 0;
@@ -1072,10 +1080,10 @@ void MonitorLink::Impl::guardLoop() {
 
 bool MonitorLink::Impl::connectOne(const std::shared_ptr<OutTargetState> &t, std::string *err) {
     char portText[16];
-    std::snprintf(portText, sizeof(portText), "%d", t->cfg.port);
+    (void)std::snprintf(portText, sizeof(portText), "%d", t->cfg.port);
 
     addrinfo hints;
-    std::memset(&hints, 0, sizeof(hints));
+    (void)std::memset(&hints, 0, sizeof(hints));
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
     hints.ai_protocol = IPPROTO_TCP;
@@ -1105,7 +1113,7 @@ bool MonitorLink::Impl::connectOne(const std::shared_ptr<OutTargetState> &t, std
         const int rc = ::connect(cand, it->ai_addr, static_cast<ml_socklen_t>(it->ai_addrlen));
         if (rc != 0) {
             const int code = mlSockErr();
-            if (!mlIsInProgress(code)) {
+            if (!(mlIsInProgress(code))) {
                 lastErr = "connect 失败：" + mlLastErr();
                 mlClose(cand);
                 continue;
@@ -1125,9 +1133,8 @@ bool MonitorLink::Impl::connectOne(const std::shared_ptr<OutTargetState> &t, std
             }
             int soErr = 0;
             ml_socklen_t soLen = static_cast<ml_socklen_t>(sizeof(soErr));
-            if (::getsockopt(cand, SOL_SOCKET, SO_ERROR, reinterpret_cast<char *>(&soErr), &soLen) !=
-                    0 ||
-                soErr != 0) {
+            if ((::getsockopt(cand, SOL_SOCKET, SO_ERROR, reinterpret_cast<char *>(&soErr), &soLen) !=
+                    0) || (soErr != 0)) {
                 lastErr = "connect 未完成：错误码 " + std::to_string(soErr);
                 mlClose(cand);
                 continue;
@@ -1150,19 +1157,18 @@ bool MonitorLink::Impl::connectOne(const std::shared_ptr<OutTargetState> &t, std
     {
         // 反查对端 IP（日志/诊断用）
         sockaddr_storage ss;
-        std::memset(&ss, 0, sizeof(ss));
+        (void)std::memset(&ss, 0, sizeof(ss));
         ml_socklen_t len = static_cast<ml_socklen_t>(sizeof(ss));
         char host[NI_MAXHOST] = {0};
         char serv[NI_MAXSERV] = {0};
-        if (::getpeername(s, reinterpret_cast<sockaddr *>(&ss), &len) == 0 &&
-            ::getnameinfo(reinterpret_cast<sockaddr *>(&ss), len, host, sizeof(host), serv,
-                          sizeof(serv), NI_NUMERICHOST | NI_NUMERICSERV) == 0) {
+        if ((::getpeername(s, reinterpret_cast<sockaddr *>(&ss), &len) == 0) && (::getnameinfo(reinterpret_cast<sockaddr *>(&ss), len, host, sizeof(host), serv,
+                          sizeof(serv), (NI_NUMERICHOST) | (NI_NUMERICSERV)) == 0)) {
             peerIp = host;
         }
     }
 
     std::shared_ptr<LinkState> l;
-    if (!adoptSocket(s, peerIp, t->cfg.port, true, t->cfg.id, &l)) {
+    if (!(adoptSocket(s, peerIp, t->cfg.port, true, t->cfg.id, &l))) {
         if (err) {
             *err = "已达连接数上限 " + std::to_string(cfg.maxLinks);
         }
@@ -1205,11 +1211,11 @@ void MonitorLink::Impl::yieldOutboundTo(const std::string &peerName) {
     }
     const std::vector<std::shared_ptr<LinkState> > snap = snapshot();
     for (std::size_t i = 0; i < snap.size(); ++i) {
-        if (!snap[i]->outbound || snap[i]->peerName != peerName) {
+        if ((!(snap[i]->outbound)) || (snap[i]->peerName != peerName)) {
             continue;
         }
         // 只让位“已握手且对端名相同”的出向链路，避免误伤正在握手中的连接
-        if (!snap[i]->helloDone) {
+        if (!(snap[i]->helloDone)) {
             continue;
         }
         for (std::size_t k = 0; k < targets.size(); ++k) {

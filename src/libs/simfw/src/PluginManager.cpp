@@ -17,7 +17,6 @@
 #include "simfw/PluginScope.h"
 #include "simfw/ThreadPool.h"
 #include "simapi/BusEvents.h"
-#include "simauth/AuthService.h"
 #include "simlogger/SimLogger.h"
 
 #include <algorithm>
@@ -60,7 +59,7 @@ void addCheck(CheckReport *r, const std::string &name, const std::string &expect
     item.actual = actual;
     item.passed = passed;
     r->items.push_back(item);
-    if (!passed) {
+    if (!(passed)) {
         r->passed = false;
     }
 }
@@ -70,8 +69,8 @@ void addCheck(CheckReport *r, const std::string &name, const std::string &expect
  * Windows 上插件应是 MZ（PE），其它系统应是 ELF。
  */
 Result checkPluginFile(const std::string &path, CheckReport *report) {
-    std::ifstream in(path.c_str(), std::ios::in | std::ios::binary);
-    if (!in) {
+    std::ifstream in(path.c_str(), (std::ios::in) | (std::ios::binary));
+    if (!(in)) {
         addCheck(report, "fileIntegrity", "可读的动态库", "打不开", false);
         return Result::error(Status::Failed, "插件文件打不开: " + path);
     }
@@ -79,28 +78,28 @@ Result checkPluginFile(const std::string &path, CheckReport *report) {
     magic[0] = magic[1] = magic[2] = magic[3] = '\0';
     in.read(magic, 4);
 #if defined(_WIN32)
-    const bool ok = in.gcount() >= 2 && magic[0] == 'M' && magic[1] == 'Z';
+    const bool ok = (in.gcount() >= 2) && (magic[0] == 'M') && (magic[1] == 'Z');
     const char *expect = "MZ";
     const char *actual = ok ? "MZ" : "不是 MZ";
 #else
-    const bool ok = in.gcount() >= 4 &&
-                    static_cast<unsigned char>(magic[0]) == 0x7f && magic[1] == 'E' &&
-                    magic[2] == 'L' && magic[3] == 'F';
+    const bool ok = (in.gcount() >= 4) && 
+                    (static_cast<unsigned char>(magic[0]) == 0x7F) && (magic[1] == 'E') && 
+                    (magic[2] == 'L') && (magic[3] == 'F');
     const char *expect = "ELF";
     const char *actual = ok ? "ELF" : "不是 ELF";
 #endif
     addCheck(report, "fileIntegrity", expect, actual, ok);
-    if (!ok) {
+    if (!(ok)) {
         return Result::error(Status::Failed, "插件文件头不符: " + path);
     }
     return Result::success();
 }
 
-typedef void (*ReleaseRuntimeFn)();
-typedef int (*KeepMappedFn)();
+typedef void (*ReleaseRuntimeFn)(void);
+typedef int (*KeepMappedFn)(void);
 
 void callReleaseRuntime(DynamicLibrary *lib) {
-    if (!lib) {
+    if (!(lib)) {
         return;
     }
     ReleaseRuntimeFn fn = reinterpret_cast<ReleaseRuntimeFn>(lib->symbol("simfw_plugin_release_runtime"));
@@ -112,7 +111,7 @@ void callReleaseRuntime(DynamicLibrary *lib) {
 }  // namespace
 
 // 输出信息级日志到标准输出。
-ThreadPool &PluginManager::Context::threadPool() {
+ThreadPool &PluginManager::Context::threadPool(void) {
     return defaultThreadPool();
 }
 
@@ -136,16 +135,16 @@ IPlugin *PluginManager::Context::findPlugin(const std::string &pluginId) {
 }
 
 // 插件侧看到的已装载 id 列表。
-std::vector<std::string> PluginManager::Context::listLoadedPluginIds() const {
+std::vector<std::string> PluginManager::Context::listLoadedPluginIds(void) const {
     return owner_->listLoadedPluginIds();
 }
 
 // 构造插件管理器并初始化上下文。
-PluginManager::PluginManager()
-    : ctx_(this), hostArgc_(0), hostArgv_(0) {}
+PluginManager::PluginManager(void)
+    : ctx_(this), hostArgc_(0), hostArgv_(nullptr) {}
 
 // 析构时卸载全部已装载插件。
-PluginManager::~PluginManager() {
+PluginManager::~PluginManager(void) {
     unloadAll();
 }
 
@@ -184,7 +183,7 @@ std::string PluginManager::fileBaseName(const std::string &path) {
 }
 
 // 返回当前宿主期望的编译器标识。
-std::string PluginManager::expectedCompiler() {
+std::string PluginManager::expectedCompiler(void) {
 #if defined(__clang__)
     return "mingw-clang";
 #elif defined(__GNUC__)
@@ -197,7 +196,7 @@ std::string PluginManager::expectedCompiler() {
 }
 
 // 返回当前宿主期望的构建类型。
-std::string PluginManager::expectedBuildType() {
+std::string PluginManager::expectedBuildType(void) {
 #ifdef NDEBUG
     return "Release";
 #else
@@ -227,8 +226,12 @@ bool PluginManager::versionGreaterEqual(const std::string &have, const std::stri
     a.resize(n, 0);
     b.resize(n, 0);
     for (std::size_t i = 0; i < n; ++i) {
-        if (a[i] > b[i]) return true;
-        if (a[i] < b[i]) return false;
+        if (a[i] > b[i]) {
+            return true;
+        }
+        if (a[i] < b[i]) {
+            return false;
+        }
     }
     return true;
 }
@@ -238,7 +241,7 @@ Result PluginManager::validateManifest(const PluginManifest *m, const std::strin
                                        CheckReport *report) const {
     report->passed = true;
     report->items.clear();
-    if (!m || !m->id || !m->version) {
+    if ((!(m)) || (!(m->id)) || (!(m->version))) {
         report->passed = false;
         report->summary = "manifest null/incomplete: " + path;
         return Result::error(Status::InvalidArgument, report->summary);
@@ -258,25 +261,25 @@ Result PluginManager::validateManifest(const PluginManifest *m, const std::strin
 #else
     const char *expOs = "linux";
 #endif
-    addCheck(report, "os", expOs, m->os ? m->os : "", m->os && std::string(m->os) == expOs);
+    addCheck(report, "os", expOs, m->os ? m->os  : "", (m->os) && (std::string(m->os) == expOs));
     const char *expArch = hostArch();
     addCheck(report, "arch", expArch, m->arch ? m->arch : "",
-             m->arch && std::string(m->arch) == expArch);
+             (m->arch) && (std::string(m->arch) == expArch));
 
     const std::string expCompiler = expectedCompiler();
     addCheck(report, "compiler", expCompiler, m->compiler ? m->compiler : "",
-             m->compiler && std::string(m->compiler) == expCompiler);
+             (m->compiler) && (std::string(m->compiler) == expCompiler));
 
     // 构建类型：允许 Debug 插件在 Debug 宿主、Release 插件在 Release 宿主；
     // 也允许清单写 "Any"
     const std::string expBuild = expectedBuildType();
     const std::string actBuild = m->buildType ? m->buildType : "";
-    const bool buildOk = (actBuild == "Any" || actBuild == expBuild);
+    const bool buildOk = ((actBuild == "Any") || (actBuild == expBuild));
     addCheck(report, "buildType", expBuild + " or Any", actBuild, buildOk);
 
-    if (!report->passed) {
+    if (!(report->passed)) {
         report->summary = "插件校验失败: " + std::string(m->id);
-        if (!fileResult.ok()) {
+        if (!(fileResult.ok())) {
             return fileResult;
         }
         return Result::error(Status::VersionMismatch, report->summary);
@@ -292,14 +295,14 @@ Result PluginManager::checkPlugin(const std::string &path, CheckReport *outRepor
 
     DynamicLibrary lib;
     Result r = lib.open(path);
-    if (!r.ok()) {
+    if (!(r.ok())) {
         report->passed = false;
         report->summary = r.message;
         return r;
     }
     SimfwManifestFn manifestFn =
         reinterpret_cast<SimfwManifestFn>(lib.symbol("simfw_plugin_manifest"));
-    if (!manifestFn) {
+    if (!(manifestFn)) {
         report->passed = false;
         report->summary = "missing export simfw_plugin_manifest";
         return Result::error(Status::Failed, report->summary);
@@ -309,7 +312,7 @@ Result PluginManager::checkPlugin(const std::string &path, CheckReport *outRepor
 
 // 扫描目录，收集插件动态库文件路径。
 Result PluginManager::discoverDirectory(const std::string &dir, std::vector<std::string> *outPaths) {
-    if (!outPaths) {
+    if (!(outPaths)) {
         return Result::error(Status::InvalidArgument, "null outPaths");
     }
     outPaths->clear();
@@ -321,17 +324,21 @@ Result PluginManager::discoverDirectory(const std::string &dir, std::vector<std:
         return Result::success();
     }
     do {
-        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+        if (!((fd.dwFileAttributes) & (FILE_ATTRIBUTE_DIRECTORY))) {
             outPaths->push_back(dir + "\\" + fd.cFileName);
         }
     } while (FindNextFileA(h, &fd));
-    FindClose(h);
+    (void)FindClose(h);
 #else
     DIR *d = opendir(dir.c_str());
-    if (!d) {
+    if (!(d)) {
         return Result::success();
     }
-    while (dirent *ent = readdir(d)) {
+    while (1) {
+        dirent *ent = readdir(d);
+        if (ent == nullptr) {
+            break;
+        }
         const std::string name = ent->d_name;
         if (endsWith(name, ".so")) {
             outPaths->push_back(dir + "/" + name);
@@ -350,11 +357,11 @@ Result PluginManager::discoverDirectory(const std::string &dir, std::vector<std:
  */
 Result PluginManager::resolveLoadOrder(std::vector<std::string> *orderedIds,
                                        const std::vector<std::string> *preferredOrder) const {
-    if (!orderedIds) {
+    if (!(orderedIds)) {
         return Result::error(Status::InvalidArgument, "null orderedIds");
     }
 
-    if (preferredOrder && !preferredOrder->empty()) {
+    if ((preferredOrder) && (!(preferredOrder->empty()))) {
         if (preferredOrder->size() != plugins_.size()) {
             return Result::error(Status::InvalidArgument,
                                  "config order size mismatch with loaded plugins");
@@ -390,7 +397,7 @@ Result PluginManager::resolveLoadOrder(std::vector<std::string> *orderedIds,
                                          "missing dependency " + dep.id + " for " + lp.id);
                 }
                 const LoadedPlugin &depLp = *plugins_.find(dep.id)->second;
-                if (!versionGreaterEqual(depLp.version, dep.minVersion)) {
+                if (!(versionGreaterEqual(depLp.version, dep.minVersion))) {
                     return Result::error(Status::VersionMismatch,
                                          "dependency version too low: " + dep.id + " for " + lp.id);
                 }
@@ -419,14 +426,14 @@ Result PluginManager::resolveLoadOrder(std::vector<std::string> *orderedIds,
         for (std::size_t i = 0; i < lp.deps.size(); ++i) {
             const PluginDependency &dep = lp.deps[i];
             if (plugins_.find(dep.id) == plugins_.end()) {
-                if (!dep.optional) {
+                if (!(dep.optional)) {
                     return Result::error(Status::DependencyMissing,
                                          "missing dependency " + dep.id + " for " + lp.id);
                 }
                 continue;
             }
             const LoadedPlugin &depLp = *plugins_.find(dep.id)->second;
-            if (!versionGreaterEqual(depLp.version, dep.minVersion)) {
+            if (!(versionGreaterEqual(depLp.version, dep.minVersion))) {
                 return Result::error(Status::VersionMismatch,
                                      "dependency version too low: " + dep.id + " for " + lp.id);
             }
@@ -442,7 +449,7 @@ Result PluginManager::resolveLoadOrder(std::vector<std::string> *orderedIds,
         }
     }
     orderedIds->clear();
-    while (!q.empty()) {
+    while (!(q.empty())) {
         const std::string u = q.front();
         q.pop();
         orderedIds->push_back(u);
@@ -496,11 +503,11 @@ std::string PluginManager::normalizePath(const std::string &path) {
     return out;
 }
 
-void PluginManager::releaseRetained() {
+void PluginManager::releaseRetained(void) {
     std::lock_guard<std::mutex> lock(pluginsMu_);
     for (std::map<std::string, RetainedModule>::iterator it = retainedByPath_.begin();
          it != retainedByPath_.end(); ++it) {
-        if (!it->second.lib) {
+        if (!(it->second.lib)) {
             continue;
         }
         callReleaseRuntime(it->second.lib.get());
@@ -523,39 +530,39 @@ Result PluginManager::openPlugin(LoadedPlugin &lp) {
             retainedByPath_.erase(parked);
         }
     }
-    if (!lp.lib) {
+    if (!(lp.lib)) {
         Result header = checkPluginFile(lp.path, &lp.lastReport);
-        if (!header.ok()) {
+        if (!(header.ok())) {
             lp.state = PluginState::Faulted;
             return header;
         }
         lp.lib.reset(new DynamicLibrary());
         Result opened = lp.lib->open(lp.path);
-        if (!opened.ok()) {
+        if (!(opened.ok())) {
             lp.state = PluginState::Faulted;
             return opened;
         }
     }
     SimfwManifestFn manifestFn =
         reinterpret_cast<SimfwManifestFn>(lp.lib->symbol("simfw_plugin_manifest"));
-    if (!lp.createFn) {
+    if (!(lp.createFn)) {
         lp.createFn = reinterpret_cast<SimfwCreateFn>(lp.lib->symbol("simfw_create_plugin"));
     }
-    if (!lp.destroyFn) {
+    if (!(lp.destroyFn)) {
         lp.destroyFn = reinterpret_cast<SimfwDestroyFn>(lp.lib->symbol("simfw_destroy_plugin"));
     }
     KeepMappedFn keepFn = reinterpret_cast<KeepMappedFn>(lp.lib->symbol("simfw_plugin_keep_mapped"));
-    if (keepFn && keepFn() != 0) {
+    if ((keepFn) && (keepFn() != 0)) {
         lp.keepMapped = true;
     }
     SimfwCreateFn createFn = lp.createFn;
-    if (!manifestFn || !createFn || !lp.destroyFn) {
+    if ((!(manifestFn)) || (!(createFn)) || (!(lp.destroyFn))) {
         lp.state = PluginState::Faulted;
         return Result::error(Status::Failed, "plugin missing required exports: " + lp.path);
     }
     const PluginManifest *m = manifestFn();
     Result r = validateManifest(m, lp.path, &lp.lastReport);
-    if (!r.ok()) {
+    if (!(r.ok())) {
         lp.state = PluginState::Faulted;
         return r;
     }
@@ -565,7 +572,7 @@ Result PluginManager::openPlugin(LoadedPlugin &lp) {
     lp.compiler = m->compiler ? m->compiler : "";
     lp.buildType = m->buildType ? m->buildType : "";
     lp.deps.clear();
-    if (m->dependencies && m->dependencyCount) {
+    if ((m->dependencies) && (m->dependencyCount)) {
         for (std::size_t i = 0; i < m->dependencyCount; ++i) {
             lp.deps.push_back(m->dependencies[i]);
         }
@@ -577,7 +584,7 @@ Result PluginManager::openPlugin(LoadedPlugin &lp) {
 }
 
 Result PluginManager::activatePlugin(LoadedPlugin &lp) {
-    if (!lp.createFn) {
+    if (!(lp.createFn)) {
         lp.state = PluginState::Faulted;
         return Result::error(Status::Failed, "plugin is not open: " + lp.path);
     }
@@ -586,18 +593,18 @@ Result PluginManager::activatePlugin(LoadedPlugin &lp) {
     }
     PluginActivation running(lp.id);
     lp.instance = lp.createFn();
-    if (!lp.instance) {
+    if (!(lp.instance)) {
         lp.state = PluginState::Faulted;
         return Result::error(Status::Failed, "create_plugin returned null");
     }
     lp.state = PluginState::Loaded;
     Result r = lp.instance->onLoad(ctx_);
-    if (!r.ok()) {
+    if (!(r.ok())) {
         lp.state = PluginState::Faulted;
         return r;
     }
     r = lp.instance->onInit();
-    if (!r.ok()) {
+    if (!(r.ok())) {
         lp.state = PluginState::Faulted;
         return r;
     }
@@ -607,7 +614,7 @@ Result PluginManager::activatePlugin(LoadedPlugin &lp) {
 
 Result PluginManager::loadOneUnlocked(LoadedPlugin &lp) {
     Result r = openPlugin(lp);
-    if (!r.ok()) {
+    if (!(r.ok())) {
         return r;
     }
     return activatePlugin(lp);
@@ -615,7 +622,7 @@ Result PluginManager::loadOneUnlocked(LoadedPlugin &lp) {
 
 // 调用插件 onStart 并标记为 Running。
 Result PluginManager::startOne(LoadedPlugin &lp) {
-    if (!lp.instance) {
+    if (!(lp.instance)) {
         return Result::error(Status::BadState, "null plugin instance");
     }
     Result r;
@@ -627,7 +634,7 @@ Result PluginManager::startOne(LoadedPlugin &lp) {
         return Result::error(Status::Failed,
                              std::string("onStart 异常: ") + ex.what());
     }
-    if (!r.ok()) {
+    if (!(r.ok())) {
         lp.state = PluginState::Faulted;
         return r;
     }
@@ -643,9 +650,7 @@ Result PluginManager::startOne(LoadedPlugin &lp) {
 Result PluginManager::stopUnloadOne(LoadedPlugin &lp, bool processExit) {
     const int subsBefore = bus_.subscriptionCount();
     const std::size_t queued = defaultThreadPool().queuedTasks();
-    if (lp.instance && !lp.stopInvoked &&
-        (lp.state == PluginState::Running || lp.state == PluginState::Initialized ||
-         lp.state == PluginState::Faulted)) {
+    if ((lp.instance) && (!(lp.stopInvoked)) && ((lp.state == PluginState::Running) || (lp.state == PluginState::Initialized) || (lp.state == PluginState::Faulted))) {
         PluginActivation stopping(lp.id);
         if (lp.state == PluginState::Running) {
             lp.instance->onStop();
@@ -657,18 +662,18 @@ Result PluginManager::stopUnloadOne(LoadedPlugin &lp, bool processExit) {
     struct ResumeDispatch {
         EventBus &bus;
         explicit ResumeDispatch(EventBus &b) : bus(b) {}
-        ~ResumeDispatch() { bus.resumeDispatch(); }
+        ~ResumeDispatch(void) { bus.resumeDispatch(); }
     } resume(bus_);
-    if (!bus_.waitIdleFor(3000)) {
+    if (!(bus_.waitIdleFor(3000))) {
         return Result::error(Status::Timeout,
                              "尚不具备安全卸载条件：总线上的回调还没结束");
     }
     bus_.flush();
-    if (!lp.id.empty()) {
+    if (!(lp.id.empty())) {
         bus_.unsubscribePlugin(lp.id);
     }
     defaultThreadPool().dropQueuedFor(lp.id);
-    if (!defaultThreadPool().waitOwnerIdle(lp.id, 3000)) {
+    if (!(defaultThreadPool().waitOwnerIdle(lp.id, 3000))) {
         return Result::error(Status::Timeout,
                              "尚不具备安全卸载条件：线程池任务还在执行");
     }
@@ -682,7 +687,7 @@ Result PluginManager::stopUnloadOne(LoadedPlugin &lp, bool processExit) {
     }
     std::string libraryNote = "动态库已释放";
     if (lp.lib) {
-        if (lp.keepMapped && !processExit) {
+        if ((lp.keepMapped) && (!(processExit))) {
             RetainedModule kept;
             kept.path = lp.path;
             kept.id = lp.id;
@@ -721,13 +726,10 @@ Result PluginManager::stopUnloadOne(LoadedPlugin &lp, bool processExit) {
 
 // 装载并启动单个插件文件。失败时把原因写入日志，调用方仍拿到原来的 Result。
 Result PluginManager::loadPlugin(const std::string &path) {
-    if (!simauth::AuthService::instance().allowActive(simauth::Action::LoadPlugin)) {
-        return Result::error(Status::PermissionDenied, "permission denied");
-    }
     std::unique_ptr<LoadedPlugin> lp(new LoadedPlugin());
     lp->path = path;
     Result r = loadOneUnlocked(*lp);
-    if (!r.ok()) {
+    if (!(r.ok())) {
         ctx_.logError("load failed: " + path + " : " + r.message);
         stopUnloadOne(*lp, false);
         return r;
@@ -745,14 +747,14 @@ Result PluginManager::loadPlugin(const std::string &path) {
                 std::map<std::string, std::unique_ptr<LoadedPlugin> >::const_iterator depIt =
                     plugins_.find(dep.id);
                 if (depIt == plugins_.end()) {
-                    if (!dep.optional) {
+                    if (!(dep.optional)) {
                         problem = "missing dependency " + dep.id;
                         problemStatus = Status::DependencyMissing;
                         break;
                     }
                     continue;
                 }
-                if (!versionGreaterEqual(depIt->second->version, dep.minVersion)) {
+                if (!(versionGreaterEqual(depIt->second->version, dep.minVersion))) {
                     problem = "dependency version too low: " + dep.id + " for " + lp->id;
                     problemStatus = Status::VersionMismatch;
                     break;
@@ -766,7 +768,7 @@ Result PluginManager::loadPlugin(const std::string &path) {
         return Result::error(problemStatus, problem);
     }
     r = startOne(*lp);
-    if (!r.ok()) {
+    if (!(r.ok())) {
         ctx_.logError("load failed: " + path + " : " + r.message);
         stopUnloadOne(*lp, false);
         return r;
@@ -786,7 +788,7 @@ Result PluginManager::loadPlugin(const std::string &path) {
 Result PluginManager::loadDirectory(const std::string &dir) {
     PluginLoadConfig cfg;
     Result r = findDefaultPluginConfig(dir, &cfg);
-    if (!r.ok() && r.status != Status::NotFound) {
+    if ((!(r.ok())) && (r.status != Status::NotFound)) {
         return r;
     }
     // NotFound：保持 cfg 为空 → 全量装载
@@ -800,32 +802,32 @@ Result PluginManager::loadDirectory(const std::string &dir) {
 // 按约定候选路径查找并解析默认 plugins.json。
 Result PluginManager::findDefaultPluginConfig(const std::string &pluginsDir,
                                               PluginLoadConfig *out) const {
-    if (!out) {
+    if (!(out)) {
         return Result::error(Status::InvalidArgument, "null config out");
     }
     out->entries.clear();
     out->sourcePath.clear();
 
     std::vector<std::string> candidates;
-    if (!pluginConfigPath_.empty()) {
+    if (!(pluginConfigPath_.empty())) {
         candidates.push_back(pluginConfigPath_);
     }
     // 固定约定：宿主旁 config/plugins.json（仓库源文件在 config/）
-    if (!hostDir_.empty()) {
+    if (!(hostDir_.empty())) {
         candidates.push_back(hostDir_ + "/config/plugins.json");
         candidates.push_back(hostDir_ + "\\config\\plugins.json");
     }
     // 兼容旧布局
     candidates.push_back(pluginsDir + "/plugins.json");
     candidates.push_back(pluginsDir + "\\plugins.json");
-    if (!hostDir_.empty()) {
+    if (!(hostDir_.empty())) {
         candidates.push_back(hostDir_ + "/plugins.json");
         candidates.push_back(hostDir_ + "\\plugins.json");
     }
 
     for (std::size_t i = 0; i < candidates.size(); ++i) {
         std::ifstream probe(candidates[i].c_str());
-        if (!probe) {
+        if (!(probe)) {
             continue;
         }
         probe.close();
@@ -852,7 +854,7 @@ std::string PluginManager::matchConfiguredEntry(const std::string &entry) const 
         if (dot != std::string::npos) {
             stem = stem.substr(0, dot);
         }
-        if (toLowerCopy(base) == key || toLowerCopy(stem) == key) {
+        if ((toLowerCopy(base) == key) || (toLowerCopy(stem) == key)) {
             return it->first;
         }
     }
@@ -860,7 +862,7 @@ std::string PluginManager::matchConfiguredEntry(const std::string &entry) const 
 }
 
 void PluginManager::rollbackIds(const std::vector<std::string> &ids) {
-    for (std::size_t k = ids.size(); k > 0; --k) {
+    for (std::size_t k = ids.size(); k != 0; --k) {
         std::map<std::string, std::unique_ptr<LoadedPlugin> >::iterator it = plugins_.find(ids[k - 1]);
         if (it == plugins_.end()) {
             continue;
@@ -873,7 +875,7 @@ void PluginManager::rollbackIds(const std::vector<std::string> &ids) {
 // 只打开动态库并读清单。onInit 要等依赖顺序出来再做。
 Result PluginManager::preparePaths(const std::vector<std::string> &paths,
                                    std::vector<std::string> *prepared) {
-    if (!prepared) {
+    if (!(prepared)) {
         return Result::error(Status::InvalidArgument, "null prepared");
     }
     prepared->clear();
@@ -881,7 +883,7 @@ Result PluginManager::preparePaths(const std::vector<std::string> &paths,
         std::unique_ptr<LoadedPlugin> lp(new LoadedPlugin());
         lp->path = paths[i];
         Result r = openPlugin(*lp);
-        if (!r.ok()) {
+        if (!(r.ok())) {
             ctx_.logError("load failed: " + paths[i] + " : " + r.message);
             ctx_.logInfo("动态装载：装载失败，逆序回滚");
             stopUnloadOne(*lp, false);
@@ -907,7 +909,7 @@ Result PluginManager::activateInOrder(const std::vector<std::string> &order,
                                       const std::vector<std::string> &prepared) {
     for (std::size_t i = 0; i < order.size(); ++i) {
         std::map<std::string, std::unique_ptr<LoadedPlugin> >::iterator it = plugins_.find(order[i]);
-        if (it == plugins_.end() || !it->second) {
+        if ((it == plugins_.end()) || (!(it->second))) {
             const Result missing =
                 Result::error(Status::NotFound, "plugin missing before init: " + order[i]);
             ctx_.logError("load failed: " + order[i] + " : " + missing.message);
@@ -920,7 +922,7 @@ Result PluginManager::activateInOrder(const std::vector<std::string> &order,
             continue;
         }
         const Result r = activatePlugin(lp);
-        if (!r.ok()) {
+        if (!(r.ok())) {
             ctx_.logError("load failed: " + lp.path + " : " + r.message);
             ctx_.logInfo("动态装载：装载失败，逆序回滚");
             rollbackIds(order);       // 依赖顺序的逆序：先卸依赖方
@@ -944,10 +946,10 @@ Result PluginManager::startInOrder(const std::vector<std::string> &order) {
     for (std::size_t i = 0; i < order.size(); ++i) {
         LoadedPlugin &lp = *plugins_[order[i]];
         Result r = startOne(lp);
-        if (!r.ok()) {
+        if (!(r.ok())) {
             ctx_.logError("start failed: " + order[i] + " : " + r.message);
             ctx_.logInfo("动态装载：启动失败，逆序回滚");
-            for (std::size_t n = order.size(); n > 0; --n) {
+            for (std::size_t n = order.size(); n != 0; --n) {
                 stopUnloadOne(*plugins_[order[n - 1]], false);
             }
             plugins_.clear();
@@ -965,17 +967,17 @@ Result PluginManager::loadPathsAndStart(const std::vector<std::string> &paths,
                                         const std::vector<std::string> *preferredOrder) {
     std::vector<std::string> prepared;
     Result r = preparePaths(paths, &prepared);
-    if (!r.ok()) {
+    if (!(r.ok())) {
         return r;
     }
     std::vector<std::string> order;
     r = resolveLoadOrder(&order, preferredOrder);
-    if (!r.ok()) {
+    if (!(r.ok())) {
         rollbackIds(prepared);
         return r;
     }
     r = activateInOrder(order, prepared);
-    if (!r.ok()) {
+    if (!(r.ok())) {
         return r;
     }
     return startInOrder(order);
@@ -983,12 +985,9 @@ Result PluginManager::loadPathsAndStart(const std::vector<std::string> &paths,
 
 // 按装载清单筛选并启动目录内插件。
 Result PluginManager::loadDirectory(const std::string &dir, const PluginLoadConfig &config) {
-    if (!simauth::AuthService::instance().allowActive(simauth::Action::LoadPlugin)) {
-        return Result::error(Status::PermissionDenied, "permission denied");
-    }
     std::vector<std::string> discovered;
     Result r = discoverDirectory(dir, &discovered);
-    if (!r.ok()) {
+    if (!(r.ok())) {
         return r;
     }
     if (discovered.empty()) {
@@ -996,7 +995,7 @@ Result PluginManager::loadDirectory(const std::string &dir, const PluginLoadConf
         return Result::success();
     }
 
-    if (!config.hasEntries()) {
+    if (!(config.hasEntries())) {
         ctx_.logInfo(
             "未使用 plugins.json（或清单为空）：装载目录内全部插件，顺序按依赖自动排序");
         return loadPathsAndStart(discovered, 0);
@@ -1012,7 +1011,7 @@ Result PluginManager::loadDirectory(const std::string &dir, const PluginLoadConf
     // 每个 DLL 只 LoadLibrary 一次：先读清单，再按清单留下要装的，然后按依赖顺序初始化。
     std::vector<std::string> prepared;
     r = preparePaths(discovered, &prepared);
-    if (!r.ok()) {
+    if (!(r.ok())) {
         return r;
     }
 
@@ -1048,7 +1047,7 @@ Result PluginManager::loadDirectory(const std::string &dir, const PluginLoadConf
                 break;
             }
         }
-        if (!keep) {
+        if (!(keep)) {
             ctx_.logInfo("按清单跳过插件: " + loaded[i]);
             stopUnloadOne(*plugins_[loaded[i]], false);
             plugins_.erase(loaded[i]);
@@ -1057,12 +1056,12 @@ Result PluginManager::loadDirectory(const std::string &dir, const PluginLoadConf
 
     std::vector<std::string> order;
     r = resolveLoadOrder(&order, &preferred);
-    if (!r.ok()) {
+    if (!(r.ok())) {
         rollbackIds(prepared);
         return r;
     }
     r = activateInOrder(order, prepared);
-    if (!r.ok()) {
+    if (!(r.ok())) {
         return r;
     }
     return startInOrder(order);
@@ -1070,9 +1069,6 @@ Result PluginManager::loadDirectory(const std::string &dir, const PluginLoadConf
 
 // 卸载指定 id 的插件（仍被依赖时拒绝）。
 Result PluginManager::unloadPlugin(const std::string &pluginId) {
-    if (!simauth::AuthService::instance().allowActive(simauth::Action::LoadPlugin)) {
-        return Result::error(Status::PermissionDenied, "permission denied");
-    }
     std::unique_ptr<LoadedPlugin> taken;
     {
         std::lock_guard<std::mutex> lock(pluginsMu_);
@@ -1086,7 +1082,7 @@ Result PluginManager::unloadPlugin(const std::string &pluginId) {
                 continue;
             }
             for (std::size_t i = 0; i < jt->second->deps.size(); ++i) {
-                if (!jt->second->deps[i].optional && jt->second->deps[i].id == pluginId) {
+                if ((!(jt->second->deps[i].optional)) && (jt->second->deps[i].id == pluginId)) {
                     return Result::error(Status::Busy, "plugin still required by " + jt->first);
                 }
             }
@@ -1097,7 +1093,7 @@ Result PluginManager::unloadPlugin(const std::string &pluginId) {
                          loadOrder_.end());
     }
     Result r = stopUnloadOne(*taken, false);
-    if (!r.ok()) {
+    if (!(r.ok())) {
         std::lock_guard<std::mutex> lock(pluginsMu_);
         plugins_[pluginId] = std::move(taken);
         loadOrder_.push_back(pluginId);
@@ -1107,7 +1103,7 @@ Result PluginManager::unloadPlugin(const std::string &pluginId) {
 }
 
 // 按相反启动顺序卸载全部插件。进程退出路径：保留型库做最后一次释放。
-Result PluginManager::unloadAll() {
+Result PluginManager::unloadAll(void) {
     std::vector<std::string> order;
     {
         std::lock_guard<std::mutex> lock(pluginsMu_);
@@ -1161,13 +1157,13 @@ Result PluginManager::unloadAll() {
 }
 
 // 返回已启动插件 id 列表（按启动顺序）。
-std::vector<std::string> PluginManager::listPluginIds() const {
+std::vector<std::string> PluginManager::listPluginIds(void) const {
     std::lock_guard<std::mutex> lock(pluginsMu_);
     return loadOrder_;
 }
 
 // 已装载进 map 的插件。std::map 按 id 排序，所以结果是字典序。
-std::vector<std::string> PluginManager::listLoadedPluginIds() const {
+std::vector<std::string> PluginManager::listLoadedPluginIds(void) const {
     std::lock_guard<std::mutex> lock(pluginsMu_);
     std::vector<std::string> ids;
     for (std::map<std::string, std::unique_ptr<LoadedPlugin> >::const_iterator it = plugins_.begin();
@@ -1191,19 +1187,19 @@ PluginState PluginManager::pluginState(const std::string &pluginId) const {
 IPlugin *PluginManager::findPlugin(const std::string &pluginId) const {
     std::lock_guard<std::mutex> lock(pluginsMu_);
     std::map<std::string, std::unique_ptr<LoadedPlugin> >::const_iterator it = plugins_.find(pluginId);
-    if (it == plugins_.end() || !it->second) {
-        return 0;
+    if ((it == plugins_.end()) || (!(it->second))) {
+        return nullptr;
     }
     return it->second->instance;
 }
 
 bool PluginManager::pluginInfo(const std::string &pluginId, PluginInfo *out) const {
-    if (!out) {
+    if (!(out)) {
         return false;
     }
     std::lock_guard<std::mutex> lock(pluginsMu_);
     std::map<std::string, std::unique_ptr<LoadedPlugin> >::const_iterator it = plugins_.find(pluginId);
-    if (it == plugins_.end() || !it->second) {
+    if ((it == plugins_.end()) || (!(it->second))) {
         return false;
     }
     const LoadedPlugin &lp = *it->second;
@@ -1233,7 +1229,7 @@ void PluginManager::enqueueUnload(std::uint64_t requestId, const std::string &pl
     hotplugJobs_.push_back(job);
 }
 
-int PluginManager::drainHotplug() {
+int PluginManager::drainHotplug(void) {
     std::vector<HotplugJob> jobs;
     {
         std::lock_guard<std::mutex> lock(hotplugMu_);

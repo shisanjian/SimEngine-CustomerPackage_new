@@ -19,6 +19,8 @@ namespace models {  // 进入本工程模型命名空间，与阻塞式 Radar �
  * 仿真时钟仍可推进，其它模块可继续处理事件。
  */
 class RadarNonBlocking : public omnetpp::cSimpleModule {  // 声明非阻塞雷达模块，同样作为 OMNeT++ 简单模块参与事件调度
+public:
+    virtual ~RadarNonBlocking(void) {}
 protected:  // 保护段：成员仅供本类及派生类使用
     std::string radarId_;                      // 雷达唯一标识，来自参数 radarId，用于日志区分多部雷达
     double latitude_ = 0.0;                    // 雷达纬度（度），默认 0，initialize 时从参数读取
@@ -33,19 +35,34 @@ protected:  // 保护段：成员仅供本类及派生类使用
     int scanCount_ = 0;                        // 已发起的扫描次数，startScan 入口自增
     int detectCount_ = 0;                      // 累计半径内命中次数，由 applyScanResult 更新
 
-    void initialize() override;                        // 覆盖初始化：读参数、创建 scan/poll 两则消息、调度首次扫描
-    void handleMessage(omnetpp::cMessage *msg) override;  // 覆盖消息处理：区分 scanEvent_ 与 pollEvent_，其它消息删除
-    void finish() override;                            // 覆盖结束回调：取消并删除 pollEvent_、清空 future、打印统计
+    /**
+     * @brief 覆盖初始化：读参数、创建 scan/poll 两则消息、调度首次扫描
+     */
+    virtual void initialize(void) override;
+    /**
+     * @brief 覆盖消息处理：区分 scanEvent_ 与 pollEvent_，其它消息删除
+     */
+    virtual void handleMessage(omnetpp::cMessage *msg) override;
+    /**
+     * @brief 覆盖结束回调：取消并删除 pollEvent_、清空 future、打印统计
+     */
+    virtual void finish(void) override;
 
     /** @brief 收集快照并 submit；不等待，交给 pollPendingScans。 */
-    void startScan();  // 开始一次扫描：收集飞机快照、提交线程池、立即调用一次 poll（可能尚未就绪）
+    /**
+     * @brief 开始一次扫描：收集飞机快照、提交线程池、立即调用一次 poll（可能尚未就绪）
+     */
+    void startScan(void);
 
     /**
      * @brief 非阻塞查看 pendingFutures_。
      * @return true  全部算完并已打印，可以安排下一拍扫描
      * @return false 还在算，已预约 pollEvent_
      */
-    bool pollPendingScans();  // 用 wait_for(0) 轮询；未齐则 schedule 下一次 pollEvent_，齐了则 get 打印并清空列表
+    /**
+     * @brief 用 wait_for(0) 轮询；未齐则 schedule 下一次 pollEvent_，齐了则 get 打印并清空列表
+     */
+    bool pollPendingScans(void);
 };
 
 }  // namespace models  // 结束 models 命名空间

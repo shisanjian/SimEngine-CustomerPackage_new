@@ -28,7 +28,7 @@
 
 namespace {
 
-void setupConsoleUtf8() {
+void setupConsoleUtf8(void) {
 #if defined(_WIN32)
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
@@ -38,11 +38,75 @@ void setupConsoleUtf8() {
 struct IsoEvent {
     int n;
 
-    IsoEvent() : n(0) {}
+    IsoEvent(void) : n(0) {}
     explicit IsoEvent(int v) : n(v) {}
 
-    static const char *topic() { return "test/isolate"; }
+    static const char *topic(void) { return "test/isolate"; }
 };
+
+struct LeftTypeEvent {
+    static const char *topic(void) { return "test/type_left"; }
+};
+
+struct RightTypeEvent {
+    static const char *topic(void) { return "test/type_right"; }
+};
+
+bool waitHits(const std::atomic<int> &hits, int need, double timeoutSec);
+
+bool testTypeMismatch(void) {
+    simfw::EventBus bus;
+    std::atomic<int> leftHits(0);
+    std::atomic<int> rightHits(0);
+    const std::string topic = "test/same";
+    bus.subscribe<LeftTypeEvent>(topic, [&](const LeftTypeEvent &) { leftHits.fetch_add(1); });
+    bus.subscribe<LeftTypeEvent>(topic, [&](const LeftTypeEvent &) { leftHits.fetch_add(1); });
+    bus.publish(topic, LeftTypeEvent());
+    if (!(waitHits(leftHits, 2, 5.0))) {
+        std::cerr << "相同类型订阅没有都收到\n";
+        return false;
+    }
+    if (bus.typeMismatchCount() != 0) {
+        std::cerr << "相同类型被当成冲突\n";
+        return false;
+    }
+
+    simfw::EventBus::Handle rightSub =
+        bus.subscribe<RightTypeEvent>(topic, [&](const RightTypeEvent &) { rightHits.fetch_add(1); });
+    const std::string subscribed = bus.lastTypeMismatch();
+    if ((bus.typeMismatchCount() < 1) || (subscribed.find("已有类型=") == std::string::npos) || (subscribed.find("新订阅类型=") == std::string::npos)) {
+        std::cerr << "订阅不同类型没有报错: " << subscribed << "\n";
+        return false;
+    }
+
+    const int beforePublish = bus.typeMismatchCount();
+    bus.publish(topic, LeftTypeEvent());
+    if ((!(waitHits(leftHits, 4, 5.0))) || (rightHits.load() != 0)) {
+        std::cerr << "类型不一致时匹配的订阅没有继续收到\n";
+        return false;
+    }
+    const std::string published = bus.lastTypeMismatch();
+    if ((bus.typeMismatchCount() <= beforePublish) || (published.find("发布类型=") == std::string::npos) || (published.find("订阅类型=") == std::string::npos)) {
+        std::cerr << "发布不同类型没有报错: " << published << "\n";
+        return false;
+    }
+
+    bus.publish(topic, RightTypeEvent());
+    if ((!(waitHits(rightHits, 1, 5.0))) || (leftHits.load() != 4)) {
+        std::cerr << "另一类型的发布没有只交给自己的订阅\n";
+        return false;
+    }
+
+    bus.unsubscribe(topic, rightSub);
+    const int afterUnsubscribe = bus.typeMismatchCount();
+    bus.publish(topic, LeftTypeEvent());
+    if ((!(waitHits(leftHits, 6, 5.0))) || (bus.typeMismatchCount() != afterUnsubscribe)) {
+        std::cerr << "退订后仍在报类型冲突\n";
+        return false;
+    }
+    std::cout << "类型检查 : " << published << "\n";
+    return true;
+}
 
 bool waitHits(const std::atomic<int> &hits, int need, double timeoutSec) {
     const auto deadline = std::chrono::steady_clock::now() +
@@ -70,7 +134,7 @@ std::string joinOrder(const std::vector<std::string> &v) {
 
 }  // namespace
 
-int main() {
+int main(void) {
     setupConsoleUtf8();
     std::cout << std::unitbuf;
 
@@ -100,12 +164,12 @@ int main() {
     bus.subscribe<IsoEvent>([&](const IsoEvent &) { record("C"); });
 
     bus.publish(IsoEvent(1));
-    if (!waitHits(hits, 2, 5.0)) {
+    if (!(waitHits(hits, 2, 5.0))) {
         std::cerr << "第一条事件超时，hits=" << hits.load() << "\n";
         ok = false;
     } else {
     bus.publish(IsoEvent(2));
-    if (!waitHits(hits, 5, 5.0)) {
+    if (!(waitHits(hits, 5, 5.0))) {
         std::cerr << "第二条事件超时，hits=" << hits.load() << "\n";
         ok = false;
     } else {
@@ -116,7 +180,7 @@ int main() {
         }
     });
     bus.publish(IsoEvent(3));
-    if (!waitHits(hits, 8, 5.0)) {
+    if (!(waitHits(hits, 8, 5.0))) {
         std::cerr << "第三条事件超时，hits=" << hits.load() << "\n";
         ok = false;
     } else {
@@ -128,11 +192,13 @@ int main() {
     }
     faults = bus.isolatedListenerFaults();
     last = bus.lastListenerFault();
-    ok = got == expected && faults == 2 && last == "non-std exception";
+    ok = (got == expected) && (faults == 2) && (last == "non-std exception");
     }
     }
     }
     }
+    const bool typeOk = testTypeMismatch();
+    ok = ok && typeOk;
     simlogger::SimLogger::instance().shutdown();
 
     std::cout << "处理顺序 : " << joinOrder(got) << "\n"

@@ -8,7 +8,6 @@
 #include "Codec.h"
 #include "RecordIo.h"
 #include "simrecord/RecordQuery.h"
-#include "simauth/AuthService.h"
 #include "simfw/EventBus.h"
 
 #include <algorithm>
@@ -57,21 +56,21 @@ void appendSerializedFrame(std::vector<unsigned char> *out, const StoredFrame &f
     io::appendU32(out, frame.flags);
     io::appendStr(out, frame.topic);
     io::appendU32(out, static_cast<uint32_t>(frame.payload.size()));
-    if (!frame.payload.empty()) {
+    if (!(frame.payload.empty())) {
         out->insert(out->end(), frame.payload.begin(), frame.payload.end());
     }
 }
 
 /** @brief 从内存文件里按小端读一个 u32。调用方保证剩下的字节够。 */
 uint32_t readU32(const unsigned char *p) {
-    return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) |
-           (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
+    return (static_cast<uint32_t>(p[0])) | ((static_cast<uint32_t>(p[1])) << (8)) |
+           ((static_cast<uint32_t>(p[2])) << (16)) | ((static_cast<uint32_t>(p[3])) << (24));
 }
 
 uint64_t readU64(const unsigned char *p) {
     uint64_t v = 0;
     for (int i = 0; i < 8; ++i) {
-        v |= static_cast<uint64_t>(p[i]) << (8 * i);
+        v |= ((static_cast<uint64_t>(p[i])) << (8 * i));
     }
     return v;
 }
@@ -89,7 +88,7 @@ bool readFrame(const std::vector<unsigned char> &file, uint64_t offset, Frame *f
         return false;
     }
     p += 4;
-    std::memcpy(&frame->simTime, p, 8);
+    (void)std::memcpy(&frame->simTime, p, 8);
     p += 8;
     frame->seq = readU64(p);
     p += 8;
@@ -98,8 +97,7 @@ bool readFrame(const std::vector<unsigned char> &file, uint64_t offset, Frame *f
     const uint32_t topicLen = readU32(p);
     p += 4;
     const std::size_t used = static_cast<std::size_t>(p - (file.data() + static_cast<std::size_t>(offset)));
-    if (topicLen > 1024u * 1024u || used + topicLen + 4 > file.size() - static_cast<std::size_t>(offset) &&
-                                         used + topicLen + 4 > file.size()) {
+    if ((topicLen > 1024U * 1024U) || ((used + topicLen + 4 > file.size() - static_cast<std::size_t>(offset)) && (used + topicLen + 4 > file.size()))) {
         return false;
     }
     if (static_cast<std::size_t>(offset) + used + topicLen + 4 > file.size()) {
@@ -109,7 +107,7 @@ bool readFrame(const std::vector<unsigned char> &file, uint64_t offset, Frame *f
     p += topicLen;
     const uint32_t payloadLen = readU32(p);
     p += 4;
-    if (payloadLen > 8u * 1024u * 1024u) {
+    if (payloadLen > 8U * 1024U * 1024U) {
         return false;
     }
     if (static_cast<std::size_t>(p - file.data()) + payloadLen + 4 > file.size()) {
@@ -123,7 +121,7 @@ bool readFrame(const std::vector<unsigned char> &file, uint64_t offset, Frame *f
         const unsigned char *start = file.data() + static_cast<std::size_t>(offset) + 4;  // 跳过魔数
         actual = io::crc32(start, static_cast<std::size_t>(crcAt - start));
     } else {
-        actual = io::crc32(frame->payload.empty() ? 0 : frame->payload.data(), frame->payload.size());
+        actual = io::crc32(frame->payload.empty() ? nullptr : frame->payload.data(), frame->payload.size());
     }
     return stored == actual;                         // 时刻或载荷被改过就整帧作废
 }
@@ -132,8 +130,8 @@ bool readFrame(const std::vector<unsigned char> &file, uint64_t offset, Frame *f
 
 class ReplaySession::Impl {
 public:  // 外层回放类要读写这些字段
-    Impl()
-        : bus(0),
+    Impl(void)
+        : bus(nullptr),
           scale(0.0),
           allowCommands(false),
           playing(false),
@@ -145,11 +143,11 @@ public:  // 外层回放类要读写这些字段
           frameCoversHeader(false) {}
 
     /** @brief 暂停时停在这里。停止会把暂停标志清掉，然后从这里返回。 */
-    bool waitIfPaused() {
-        while (pauseFlag.load() && !stopFlag.load()) {
+    bool waitIfPaused(void) {
+        while ((pauseFlag.load()) && (!(stopFlag.load()))) {
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
         }
-        return !stopFlag.load();
+        return !(stopFlag.load());
     }
 
     /**
@@ -162,7 +160,7 @@ public:  // 外层回放类要读写这些字段
             left = 1;
         }
         while (left > 0) {
-            if (!waitIfPaused()) {
+            if (!(waitIfPaused())) {
                 return false;
             }
             const int slice = left < 20 ? left : 20;
@@ -172,17 +170,17 @@ public:  // 外层回放类要读写这些字段
         return waitIfPaused();
     }
 
-    void loop() {
+    void loop(void) {
         double previous = -1.0;                     // 上一帧仿真时刻，用来算要睡多久
         for (std::size_t i = cursor; i < index.size(); ++i) {
             if (stopFlag.load()) {
                 break;
             }
-            if (!waitIfPaused()) {
+            if (!(waitIfPaused())) {
                 break;
             }
             Frame frame;
-            if (!readFrame(file, index[i].offset, &frame, frameCoversHeader)) {
+            if (!(readFrame(file, index[i].offset, &frame, frameCoversHeader))) {
                 std::lock_guard<std::mutex> lock(mu);
                 lastError = "记录帧校验失败";
                 break;
@@ -192,24 +190,24 @@ public:  // 外层回放类要读写这些字段
                 std::lock_guard<std::mutex> lock(mu);
                 scaleNow = scale;
             }
-            if (scaleNow > 0.0 && previous >= 0.0) {
+            if ((scaleNow > 0.0) && (previous >= 0.0)) {
                 const double delta = frame.simTime - previous;  // 两帧之间的仿真秒
                 if (delta > 0.0) {
                     double waitSec = delta / scaleNow;
                     if (waitSec > 60.0) {            // 单次等待封顶，避免坏时刻把线程睡死
                         waitSec = 60.0;
                     }
-                    if (!waitFrameGap(waitSec)) {    // 暂停时停住，不把下一帧发出去
+                    if (!(waitFrameGap(waitSec))) {    // 暂停时停住，不把下一帧发出去
                         break;
                     }
                 }
             }
             previous = frame.simTime;
-            if ((frame.flags & io::kFlagCommand) != 0 && !allowCommands.load()) {
+            if ((((frame.flags) & (io::kFlagCommand)) != 0) && (!(allowCommands.load()))) {
                 skipped.fetch_add(1);               // 留在文件里，但不重发去改引擎
                 continue;
             }
-            if (!bus || !codec::publishPayload(*bus, frame.topic, frame.payload.data(), frame.payload.size())) {
+            if ((!(bus)) || (!(codec::publishPayload(*bus, frame.topic, frame.payload.data(), frame.payload.size())))) {
                 std::lock_guard<std::mutex> lock(mu);
                 lastError = "无法重发主题 " + frame.topic;
                 break;
@@ -236,17 +234,17 @@ public:  // 外层回放类要读写这些字段
     std::thread worker;
 };
 
-ReplaySession::ReplaySession() : impl_(new Impl()) {}
+ReplaySession::ReplaySession(void) : impl_(new Impl()) {}
 
-ReplaySession::~ReplaySession() {
+ReplaySession::~ReplaySession(void) {
     stop();
     delete impl_;
-    impl_ = 0;
+    impl_ = nullptr;
 }
 
 bool ReplaySession::open(const std::string &path) {
     std::ifstream in(path.c_str(), std::ios::binary);
-    if (!in) {
+    if (!(in)) {
         std::lock_guard<std::mutex> lock(impl_->mu);
         impl_->lastError = "打不开记录文件";
         return false;
@@ -258,7 +256,7 @@ bool ReplaySession::open(const std::string &path) {
         impl_->lastError = "记录文件太短";
         return false;
     }
-    if (length > static_cast<std::streamoff>(512ull * 1024ull * 1024ull)) {
+    if (length > static_cast<std::streamoff>(512ULL * 1024ULL * 1024ULL)) {
         std::lock_guard<std::mutex> lock(impl_->mu);
         impl_->lastError = "记录文件超过 512MB";
         return false;
@@ -266,7 +264,7 @@ bool ReplaySession::open(const std::string &path) {
     in.seekg(0, std::ios::beg);
     impl_->file.resize(static_cast<std::size_t>(length));
     in.read(reinterpret_cast<char *>(impl_->file.data()), length);
-    if (!in) {
+    if (!(in)) {
         std::lock_guard<std::mutex> lock(impl_->mu);
         impl_->lastError = "读记录文件失败";
         return false;
@@ -292,7 +290,7 @@ bool ReplaySession::open(const std::string &path) {
     const uint32_t indexBytes = readU32(footer + 16);
     const uint32_t storedCrc = readU32(footer + 24);
     const uint32_t frameScheme = readU32(footer + 28);
-    if (frameScheme != io::kFrameCrcPayload && frameScheme != io::kFrameCrcHeader) {
+    if ((frameScheme != io::kFrameCrcPayload) && (frameScheme != io::kFrameCrcHeader)) {
         std::lock_guard<std::mutex> lock(impl_->mu);
         impl_->lastError = "记录文件版本不支持";
         return false;
@@ -309,14 +307,14 @@ bool ReplaySession::open(const std::string &path) {
         impl_->lastError = "索引校验失败";
         return false;
     }
-    if (indexBytes < 12 || std::memcmp(indexPtr, io::kIndexMagic, 8) != 0) {
+    if ((indexBytes < 12) || (std::memcmp(indexPtr, io::kIndexMagic, 8) != 0)) {
         std::lock_guard<std::mutex> lock(impl_->mu);
         impl_->lastError = "索引头不对";
         return false;
     }
     const uint32_t count = readU32(indexPtr + 8);
     const std::size_t entryBytes = 8 + 8 + 8 + 4 + 4;  // 时刻、序号、偏移、标志、保留
-    if (12ull + static_cast<uint64_t>(count) * entryBytes != indexBytes) {
+    if (12ULL + static_cast<uint64_t>(count) * entryBytes != indexBytes) {
         std::lock_guard<std::mutex> lock(impl_->mu);
         impl_->lastError = "索引长度和条数不一致";
         return false;
@@ -326,12 +324,12 @@ bool ReplaySession::open(const std::string &path) {
     const unsigned char *entry = indexPtr + 12;
     for (uint32_t i = 0; i < count; ++i) {
         IndexEntry item;
-        std::memcpy(&item.simTime, entry, 8);
+        (void)std::memcpy(&item.simTime, entry, 8);
         item.seq = readU64(entry + 8);
         item.offset = readU64(entry + 16);
         item.flags = readU32(entry + 24);
         Frame frame;
-        if (!readFrame(impl_->file, item.offset, &frame, impl_->frameCoversHeader)) {
+        if (!(readFrame(impl_->file, item.offset, &frame, impl_->frameCoversHeader))) {
             std::lock_guard<std::mutex> lock(impl_->mu);
             impl_->lastError = "记录帧校验失败";
             impl_->index.clear();
@@ -384,13 +382,8 @@ bool ReplaySession::seek(double simTimeSec) {
     return true;
 }
 
-bool ReplaySession::play() {
-    if (!simauth::AuthService::instance().allowActive(simauth::Action::ReplayQuery)) {
-        std::lock_guard<std::mutex> lock(impl_->mu);
-        impl_->lastError = "没有回放权限";
-        return false;
-    }
-    if (!impl_->bus) {
+bool ReplaySession::play(void) {
+    if (!(impl_->bus)) {
         std::lock_guard<std::mutex> lock(impl_->mu);
         impl_->lastError = "还没有绑定 EventBus";
         return false;
@@ -419,11 +412,11 @@ bool ReplaySession::play() {
     return true;
 }
 
-void ReplaySession::pause() { impl_->pauseFlag.store(true); }
+void ReplaySession::pause(void) { impl_->pauseFlag.store(true); }
 
-void ReplaySession::resume() { impl_->pauseFlag.store(false); }
+void ReplaySession::resume(void) { impl_->pauseFlag.store(false); }
 
-void ReplaySession::stop() {
+void ReplaySession::stop(void) {
     impl_->stopFlag.store(true);
     impl_->pauseFlag.store(false);
     if (impl_->worker.joinable()) {
@@ -431,19 +424,19 @@ void ReplaySession::stop() {
     }
 }
 
-void ReplaySession::wait() {
+void ReplaySession::wait(void) {
     if (impl_->worker.joinable()) {                     // 只等这场放完，不提前置停止标志
         impl_->worker.join();
     }
 }
 
-bool ReplaySession::playing() const { return impl_->playing.load(); }
+bool ReplaySession::playing(void) const { return impl_->playing.load(); }
 
-int ReplaySession::published() const { return impl_->published.load(); }
+int ReplaySession::published(void) const { return impl_->published.load(); }
 
-int ReplaySession::skippedCommands() const { return impl_->skipped.load(); }
+int ReplaySession::skippedCommands(void) const { return impl_->skipped.load(); }
 
-std::string ReplaySession::lastError() const {
+std::string ReplaySession::lastError(void) const {
     std::lock_guard<std::mutex> lock(impl_->mu);
     return impl_->lastError;
 }
@@ -451,7 +444,7 @@ std::string ReplaySession::lastError() const {
 bool ReplaySession::collectStored(const std::string &topic, double tBeginSec, double tEndSec,
                                   std::vector<StoredFrame> *out) const {
     std::vector<std::string> topics;
-    if (!topic.empty()) {
+    if (!(topic.empty())) {
         topics.push_back(topic);
     }
     return collectStored(topics, tBeginSec, tEndSec, TimeOrder::Ascending, out);
@@ -459,7 +452,7 @@ bool ReplaySession::collectStored(const std::string &topic, double tBeginSec, do
 
 bool ReplaySession::collectStored(const std::vector<std::string> &topics, double tBeginSec, double tEndSec,
                                   TimeOrder order, std::vector<StoredFrame> *out) const {
-    if (!out) {
+    if (!(out)) {
         return false;
     }
     out->clear();
@@ -470,14 +463,14 @@ bool ReplaySession::collectStored(const std::vector<std::string> &topics, double
         if (impl_->index[i].simTime + 1e-9 < tBeginSec) {
             continue;                                       // 早于查询起点
         }
-        if (tEndSec >= 0.0 && impl_->index[i].simTime > tEndSec + 1e-9) {
+        if ((tEndSec >= 0.0) && (impl_->index[i].simTime > tEndSec + 1e-9)) {
             continue;                                       // tEndSec < 0 表示不设上限
         }
         Frame frame;
-        if (!readFrame(impl_->file, impl_->index[i].offset, &frame, impl_->frameCoversHeader)) {
+        if (!(readFrame(impl_->file, impl_->index[i].offset, &frame, impl_->frameCoversHeader))) {
             return false;                                   // 载荷 CRC 不对，不把半截帧交出去
         }
-        if (!topicSelected(frame.topic, topics)) {
+        if (!(topicSelected(frame.topic, topics))) {
             continue;
         }
         StoredFrame stored;
@@ -497,7 +490,7 @@ bool ReplaySession::collectStored(const std::vector<std::string> &topics, double
 bool ReplaySession::collectSerialized(const std::string &topic, double tBeginSec, double tEndSec,
                                       TimeOrder order, std::vector<unsigned char> *out) const {
     std::vector<std::string> topics;
-    if (!topic.empty()) {
+    if (!(topic.empty())) {
         topics.push_back(topic);
     }
     return collectSerialized(topics, tBeginSec, tEndSec, order, out);
@@ -506,11 +499,11 @@ bool ReplaySession::collectSerialized(const std::string &topic, double tBeginSec
 bool ReplaySession::collectSerialized(const std::vector<std::string> &topics, double tBeginSec,
                                       double tEndSec, TimeOrder order,
                                       std::vector<unsigned char> *out) const {
-    if (!out) {
+    if (!(out)) {
         return false;
     }
     std::vector<StoredFrame> frames;
-    if (!collectStored(topics, tBeginSec, tEndSec, order, &frames)) {
+    if (!(collectStored(topics, tBeginSec, tEndSec, order, &frames))) {
         return false;
     }
     out->clear();
@@ -524,13 +517,13 @@ bool ReplaySession::collectSerialized(const std::vector<std::string> &topics, do
 bool queryEngineFile(const std::string &path, const std::string &topic, double tBeginSec, double tEndSec,
                      std::vector<StoredFrame> *out, std::string *error) {
     ReplaySession session;                                  // 只用来校验并读索引，不启动回放线程
-    if (!session.open(path)) {
+    if (!(session.open(path))) {
         if (error) {
             *error = session.lastError();
         }
         return false;
     }
-    if (!session.collectStored(topic, tBeginSec, tEndSec, out)) {
+    if (!(session.collectStored(topic, tBeginSec, tEndSec, out))) {
         if (error) {
             *error = session.lastError().empty() ? std::string("查询记录失败") : session.lastError();
         }
@@ -544,22 +537,22 @@ bool queryEngineFile(const std::string &path, const std::string &topic, double t
 
 bool decodeStoredManeuver(const StoredFrame &frame, ManeuverFact *out) {
     // 主题不对就不要按机动去解，避免把探测载荷误读成位置
-    return frame.topic == ManeuverFact::topic() &&
+    return (frame.topic == ManeuverFact::topic()) && 
            codec::decodeManeuverBytes(frame.payload.data(), frame.payload.size(), out);
 }
 
 bool decodeStoredDetection(const StoredFrame &frame, DetectionFact *out) {
-    return frame.topic == DetectionFact::topic() &&
+    return (frame.topic == DetectionFact::topic()) && 
            codec::decodeDetectionBytes(frame.payload.data(), frame.payload.size(), out);
 }
 
 bool decodeStoredLaunch(const StoredFrame &frame, LaunchFact *out) {
-    return frame.topic == LaunchFact::topic() &&
+    return (frame.topic == LaunchFact::topic()) && 
            codec::decodeLaunchBytes(frame.payload.data(), frame.payload.size(), out);
 }
 
 bool decodeStoredHit(const StoredFrame &frame, HitFact *out) {
-    return frame.topic == HitFact::topic() &&
+    return (frame.topic == HitFact::topic()) && 
            codec::decodeHitBytes(frame.payload.data(), frame.payload.size(), out);
 }
 
@@ -569,7 +562,7 @@ bool openAndQuery(const std::string &path, const std::vector<std::string> &topic
                   double tEndSec, TimeOrder order, std::vector<StoredFrame> *frames,
                   std::vector<unsigned char> *bytes, std::string *error) {
     ReplaySession session;
-    if (!session.open(path)) {
+    if (!(session.open(path))) {
         if (error) {
             *error = session.lastError();
         }
@@ -577,7 +570,7 @@ bool openAndQuery(const std::string &path, const std::vector<std::string> &topic
     }
     const bool ok = frames ? session.collectStored(topics, tBeginSec, tEndSec, order, frames)
                            : session.collectSerialized(topics, tBeginSec, tEndSec, order, bytes);
-    if (!ok) {
+    if (!(ok)) {
         if (error) {
             *error = session.lastError().empty() ? std::string("查询记录失败") : session.lastError();
         }
@@ -591,7 +584,7 @@ bool openAndQuery(const std::string &path, const std::vector<std::string> &topic
 
 std::vector<std::string> oneTopic(const std::string &topic) {
     std::vector<std::string> topics;
-    if (!topic.empty()) {
+    if (!(topic.empty())) {
         topics.push_back(topic);
     }
     return topics;
@@ -622,21 +615,20 @@ bool querySerializedBySimTime(const std::string &path, const std::vector<std::st
 }
 
 bool decodeSerializedFrames(const std::vector<unsigned char> &bytes, std::vector<StoredFrame> *out) {
-    if (!out) {
+    if (!(out)) {
         return false;
     }
     out->clear();
-    io::Cursor cur(bytes.empty() ? 0 : bytes.data(), bytes.size());
+    io::Cursor cur(bytes.empty() ? nullptr : bytes.data(), bytes.size());
     uint32_t count = 0;
-    if (!cur.u32(&count)) {
+    if (!(cur.u32(&count))) {
         return false;
     }
     for (uint32_t i = 0; i < count; ++i) {
         StoredFrame frame;
         uint32_t flags = 0;
         std::string payload;
-        if (!cur.f64(&frame.simTimeSec) || !cur.u64(&frame.seq) || !cur.u32(&flags) || !cur.str(&frame.topic) ||
-            !cur.str(&payload)) {
+        if ((!(cur.f64(&frame.simTimeSec))) || (!(cur.u64(&frame.seq))) || (!(cur.u32(&flags))) || (!(cur.str(&frame.topic))) || (!(cur.str(&payload)))) {
             out->clear();
             return false;
         }

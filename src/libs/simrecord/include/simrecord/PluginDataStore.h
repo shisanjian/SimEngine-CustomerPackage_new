@@ -50,8 +50,8 @@ SIMRECORD_API bool deserializePluginPayload(const std::vector<unsigned char> &pa
  */
 class SIMRECORD_API PluginDataStore {
 public:
-    PluginDataStore();
-    ~PluginDataStore();
+    PluginDataStore(void);
+    ~PluginDataStore(void);
 
     /**
      * @brief 在 directory/<pluginId>/ 下按墙钟时间戳新建 .plg。
@@ -62,10 +62,10 @@ public:
     /** @brief 追加一条。仿真可以正在跑，这里不看录制暂停标志。 */
     bool append(const std::string &typeName, double simTimeSec, const std::vector<unsigned char> &payload);
 
-    bool close();     ///< 写上索引和文件尾。没打开时直接成功
-    bool isOpen() const;
-    std::string path() const;
-    std::string lastError() const;
+    bool close(void);     ///< 写上索引和文件尾。没打开时直接成功
+    bool isOpen(void) const;
+    std::string path(void) const;
+    std::string lastError(void) const;
 
     /**
      * @brief 按类型名和仿真时刻过滤。typeName 空表示全部。tEndSec < 0 表示不设上限。

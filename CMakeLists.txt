@@ -14,9 +14,19 @@ project(SimEngine VERSION 0.2.0 LANGUAGES CXX)
 #   cmake/ doc/ package/ scripts/ third_party/ tools/
 # ---------------------------------------------------------------------------
 
-set(CMAKE_CXX_STANDARD 14)
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+
+# 麒麟用 gnu++17，glibc 的 getaddrinfo、readlink 才能用。
+# 可执行文件和插件从自身目录或上一级找 libsim*.so、libopp*.so。
+if(UNIX)
+    set(CMAKE_CXX_EXTENSIONS ON)
+    add_compile_definitions(_DEFAULT_SOURCE)
+    set(CMAKE_BUILD_RPATH_USE_ORIGIN TRUE)
+    set(CMAKE_INSTALL_RPATH "$ORIGIN;$ORIGIN/..")
+    set(CMAKE_BUILD_RPATH "$ORIGIN;$ORIGIN/..")
+endif()
 
 # 所有运行产物统一到 <build>/bin；config 与 bin 同级：<build>/config
 set(SIMENGINE_BIN_DIR "${CMAKE_BINARY_DIR}/bin")
@@ -37,7 +47,13 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
 include(SimEngineHelpers)
 
 if(NOT OMNETPP_ROOT)
-    set(OMNETPP_ROOT "${CMAKE_SOURCE_DIR}/third_party/omnetpp-6.0.3")
+    set(_omnet_linux "${CMAKE_SOURCE_DIR}/third_party/omnetpp-6.0.3-linux")
+    set(_omnet_plain "${CMAKE_SOURCE_DIR}/third_party/omnetpp-6.0.3")
+    if(UNIX AND EXISTS "${_omnet_linux}")
+        set(OMNETPP_ROOT "${_omnet_linux}")
+    else()
+        set(OMNETPP_ROOT "${_omnet_plain}")
+    endif()
 endif()
 set(OMNETPP_ROOT "${OMNETPP_ROOT}" CACHE PATH "Extracted OMNeT++ SDK root")
 
@@ -57,7 +73,7 @@ set(SPDLOG_BUILD_PIC ON CACHE BOOL "" FORCE)
 add_subdirectory(third_party/spdlog EXCLUDE_FROM_ALL)
 
 # GoogleTest 1.15.2 随仓库放在 third_party/googletest，配置阶段不访问网络。
-# 固定这一版，以便 Windows MinGW 与银河麒麟 V10 都按 C++14 编译。
+# 固定这一版。Windows MinGW 与银河麒麟都按工程的 C++17 编译。1.16 及更新版本抬高了语言要求，不能直接替换。
 set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
 set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
@@ -82,8 +98,12 @@ simengine_sync_vs2022()
 
 install(DIRECTORY config/ned/ DESTINATION config/ned)
 install(DIRECTORY config/scenarios/ DESTINATION config/scenarios)
-install(DIRECTORY "${OMNETPP_ROOT}/bin/" DESTINATION bin)
-install(DIRECTORY "${OMNETPP_ROOT}/runtime/" DESTINATION bin)
+if(EXISTS "${OMNETPP_ROOT}/bin")
+    install(DIRECTORY "${OMNETPP_ROOT}/bin/" DESTINATION bin)
+endif()
+if(EXISTS "${OMNETPP_ROOT}/runtime")
+    install(DIRECTORY "${OMNETPP_ROOT}/runtime/" DESTINATION bin)
+endif()
 install(FILES config/plugins.json config/logger.json config/netbridge.json config/monitor.json config/record.json config/database.json DESTINATION config)
 install(FILES config/auth/users.json DESTINATION config/auth)
 install(DIRECTORY doc/ DESTINATION share/doc FILES_MATCHING PATTERN "*.md")

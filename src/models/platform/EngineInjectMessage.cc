@@ -42,7 +42,7 @@ std::string EngineInjectMessage::field(const std::string &key) const {
 }
 
 bool EngineInjectMessage::fieldAsDouble(const std::string &key, double *out) const {
-    if (!out || !hasField(key)) {
+    if ((!(out)) || (!(hasField(key)))) {
         return false;
     }
     const std::string &s = fields_.find(key)->second;
@@ -52,7 +52,7 @@ bool EngineInjectMessage::fieldAsDouble(const std::string &key, double *out) con
     std::istringstream is(s);
     double v = 0.0;
     is >> v;
-    if (!is) {
+    if (!(is)) {
         return false;
     }
     *out = v;

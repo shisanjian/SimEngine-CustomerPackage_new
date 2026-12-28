@@ -35,7 +35,7 @@ static const char *kRecordQueryIid = "simrecord.IRecordQuery/1.0";
  */
 class IRecordQuery {
 public:
-    virtual ~IRecordQuery() {}
+    virtual ~IRecordQuery(void) {}
 
     /** @brief 已记录的机动。结构与总线上的 ManeuverFact 相同。 */
     virtual std::vector<ManeuverFact> maneuvers(double tBeginSec, double tEndSec) const = 0;
@@ -47,7 +47,7 @@ public:
     virtual std::vector<HitFact> hits(double tBeginSec, double tEndSec) const = 0;
 
     /** @brief 当前这场 .srec 的路径。还没打开文件时为空。 */
-    virtual std::string recordFile() const = 0;
+    virtual std::string recordFile(void) const = 0;
 };
 
 }  // namespace simrecord
